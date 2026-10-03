@@ -1544,3 +1544,11 @@ Source: [tasks/claude-md-split.md](../tasks/claude-md-split.md)
 **Why** — the release after a press on a button can land off a bar that moved under it, and the click then targets a common ancestor; where the press began is the only thing that says the person was using the bar.
 
 Source: [tasks/format-bar-click-away.md](../tasks/format-bar-click-away.md)
+
+## D71 · 2026-10-03 · A stray `$` is judged by asking the parser about the whole block
+
+**Decision** — after a block's leaves are emitted, each unescaped `$` in fresh text whose escaping changes the block's sequence of `math` tokens takes a backslash, leftmost first, repeated until none does; only fresh bytes are ever escaped.
+**Rejected** — escaping every typed `$`, which writes `\$5` for every price a person types; extending `modelEscapeText`'s per-leaf judgement, which cannot see a partner `$` in another leaf; escaping the untouched `$` of a pair, which rewrites bytes nobody edited.
+**Why** — maths pairs straight through a mark's delimiters, so only the whole block can say whether a `$` pairs, and the parser is the only judge that agrees with the parser.
+
+Source: [tasks/typed-dollar-whole-block.md](../tasks/typed-dollar-whole-block.md)

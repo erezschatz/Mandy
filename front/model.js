@@ -736,7 +736,9 @@ function modelEscapeSilentTriggers(text) {
  * opens, a code span's backticks start, a link's `[`, or wherever a stray `$`
  * paired into maths. That position depends on nothing to its right, which is
  * what makes it safe to escape and move on rather than re-deriving the whole
- * string's flanking rules from scratch.
+ * string's flanking rules from scratch. Nothing to its right *within this
+ * candidate*, that is: a `$` can still pair with one in another leaf, which
+ * is `modelEscapeStrayDollars`'s question rather than this one's.
  *
  * Assumes there is nothing left for `modelScanEscaped` to fail on — no
  * unescaped backslash-before-punctuation, no entity — which is exactly what
@@ -803,7 +805,11 @@ function modelFirstConstruct(md, candidate) {
  *
  * What this does not reach: a character that is only ambiguous alongside a
  * *sibling* node's content (two texts either side of an untouched mark, say)
- * is judged on this node's own text alone, and a leading block marker (`#`,
+ * is judged on this node's own text alone — except a `$`, which
+ * `modelInlineSource` judges again against the whole block through
+ * `modelEscapeStrayDollars`, since maths pairs straight through a mark's
+ * delimiters (a code span's backticks do too, and are not judged again) —
+ * and a leading block marker (`#`,
  * `>`, a list marker) is not this function's question at all — only the
  * block emitter that places a leaf at a block's true start can answer that,
  * which is `modelEscapeLineStarts`, called from `modelEmitLeaf`.
@@ -906,13 +912,34 @@ function modelRebuildTail(token, destAttr, defines = () => true) {
  * of the same fallback, one level up: a link or image whose destination
  * changed, or one built fresh, has no `tail` either, and is rebuilt from its
  * token's `attrs` instead of the bytes nobody wrote yet.
+ *
+ * Then one pass over the whole result, because a `$` cannot be judged
+ * inside its own leaf — see `modelEscapeStrayDollars`. The pass reaches every
+ * caller: the save path, the drag fragment, table cells and the format
+ * commands' readback all judge the escaped result. Untouched
+ * leaves are never part of it, so on a tree nothing has touched this is the
+ * concatenation and nothing more.
  */
 function modelInlineSource(nodes, md, defines) {
-  let out = "";
+  const emit = { out: "", fresh: [] };
+  modelInlineSourceInto(emit, nodes, md, defines);
+  return modelEscapeStrayDollars(md, emit.out, emit.fresh);
+}
+
+// Escaped plain text, with where it landed recorded: these are the only bytes
+// `modelEscapeStrayDollars` may add a backslash to.
+function modelEmitFresh(emit, md, content) {
+  const start = emit.out.length;
+  emit.out += modelEscapeText(md, content);
+  emit.fresh.push([start, emit.out.length]);
+}
+
+function modelInlineSourceInto(emit, nodes, md, defines) {
   for (const node of nodes || []) {
     switch (node.kind) {
       case "text":
-        out += node.raw ?? modelEscapeText(md, node.content);
+        if (node.raw != null) emit.out += node.raw;
+        else modelEmitFresh(emit, md, node.content);
         break;
       case "code-span":
         // An edited span has lost its `raw`, and its old run may no longer
@@ -920,35 +947,101 @@ function modelInlineSource(nodes, md, defines) {
         // `` `a`b` ``. So the run and the padding are computed afresh.
         if (node.raw == null) {
           const fence = modelCodeSpanFence(node.content);
-          out += fence.markup + fence.raw + fence.markup;
-        } else out += node.markup + node.raw + node.markup;
+          emit.out += fence.markup + fence.raw + fence.markup;
+        } else emit.out += node.markup + node.raw + node.markup;
         break;
       case "softbreak":
-        out += node.raw ?? "\n";
+        emit.out += node.raw ?? "\n";
         break;
       case "hardbreak":
-        out += node.raw ?? "  \n";
+        emit.out += node.raw ?? "  \n";
         break;
       case "math":
-        out += node.markup + node.content + node.markup;
+        emit.out += node.markup + node.content + node.markup;
         break;
       case "image":
-        out += "![" + (node.raw ?? modelEscapeText(md, node.content)) + "]" +
-          (node.tail ?? modelRebuildTail(node.token, "src", defines));
+        emit.out += "![";
+        if (node.raw != null) emit.out += node.raw;
+        else modelEmitFresh(emit, md, node.content);
+        emit.out += "]" + (node.tail ?? modelRebuildTail(node.token, "src", defines));
         break;
       case "link":
-        if (node.markup === "autolink") out += "<" + modelInlineSource(node.children, md, defines) + ">";
-        else {
-          out += "[" + modelInlineSource(node.children, md, defines) + "]" +
-            (node.tail ?? modelRebuildTail(node.token, "href", defines));
+        if (node.markup === "autolink") {
+          emit.out += "<";
+          modelInlineSourceInto(emit, node.children, md, defines);
+          emit.out += ">";
+        } else {
+          emit.out += "[";
+          modelInlineSourceInto(emit, node.children, md, defines);
+          emit.out += "]" + (node.tail ?? modelRebuildTail(node.token, "href", defines));
         }
         break;
       default:
-        if (node.children) out += node.markup + modelInlineSource(node.children, md, defines) + node.markup;
-        else out += node.raw ?? modelEscapeText(md, node.content);
+        if (node.children) {
+          emit.out += node.markup;
+          modelInlineSourceInto(emit, node.children, md, defines);
+          emit.out += node.markup;
+        } else if (node.raw != null) emit.out += node.raw;
+        else modelEmitFresh(emit, md, node.content);
     }
   }
-  return out;
+}
+
+/**
+ * The second half of `modelEscapeText`, for a character it cannot settle
+ * inside a single leaf. `mathSpan` scans the raw source and walks straight through a
+ * mark's delimiters: a fresh `$` inside `**b$**` and another after it each
+ * reparse flat alone, and together `a **b$** c$` is an equation that swallows
+ * the closing `**`. The same reach lets a fresh `$` pair with an untouched
+ * equation's opener, or close an untouched price's `$` further left.
+ *
+ * So each unescaped `$` in fresh text is judged against the whole emitted
+ * block, by the same means `modelFirstConstruct` judges a leaf — asking the
+ * real parser: if escaping it changes the block's sequence of `math` tokens, it
+ * was taking part in one, and it takes the backslash. Leftmost first, then
+ * again from the top, until no fresh `$` makes a difference. A fresh `$` can
+ * never belong to an equation the tree holds, since those are emitted from
+ * `math` nodes, so any `$` that matters is one that should not. Only fresh
+ * bytes are candidates, which is what keeps an untouched leaf's `raw` — and
+ * D1 — intact: where a `$` in an untouched leaf and a fresh one pair, it is
+ * the fresh one that is escaped. A leaf that was edited is fresh as a whole,
+ * though, so an older `$` in it is a candidate too, and leftmost-first may
+ * escape that one instead.
+ *
+ * Not reached: a typed backtick pairs through a mark's delimiters the same
+ * way, and a `$` typed inside a code span can close a price to its left, which
+ * no backslash inside the span can prevent. Both are open in
+ * docs/REWRITE.md, slice 2, step 4.
+ *
+ * Costs nothing on the common path: no fresh `$`, no parse.
+ */
+function modelEscapeStrayDollars(md, source, fresh) {
+  let candidates = [];
+  for (const [start, end] of fresh) {
+    for (let i = start; i < end; i++) {
+      if (source[i] !== "$") continue;
+      let slashes = 0;
+      while (i - slashes - 1 >= 0 && source[i - slashes - 1] === "\\") slashes++;
+      if (slashes % 2 === 0) candidates.push(i);
+    }
+  }
+  if (!candidates.length) return source;
+
+  const maths = (text) => JSON.stringify(
+    (md.parseInline(text, {})[0]?.children || [])
+      .filter((token) => token.type === "math")
+      .map((token) => token.markup + token.content),
+  );
+  const escapeAt = (text, at) => text.slice(0, at) + "\\" + text.slice(at);
+
+  let current = maths(source);
+  for (;;) {
+    const at = candidates.find((pos) => maths(escapeAt(source, pos)) !== current);
+    if (at === undefined) return source;
+    source = escapeAt(source, at);
+    current = maths(source);
+    candidates = candidates.filter((pos) => pos !== at).map((pos) => (pos > at ? pos + 1 : pos));
+  }
 }
 
 // The one character an atom occupies in the offset space below: U+FFFC OBJECT

@@ -108,6 +108,19 @@ test("typing over plain text just after a bold word stays plain", async ({ page 
   expect(await markdown(page)).toBe("Alpha **beta** delta.\n");
 });
 
+// A `$` pairs straight through a mark's delimiters, so two typed either side
+// of `**` would save as an equation swallowing the closer. The one inside the
+// bold takes the backslash, and the file reads back as typed.
+test("two typed dollars either side of a bold word save as text, not an equation", async ({ page }) => {
+  await open(page, "a **bb** c\n");
+  await doubleClickWord(page, 0, "bb");
+  await page.keyboard.type("b$");
+  await page.keyboard.press(LINE_END);
+  await page.keyboard.type("$");
+  await expect(paragraph(page)).toHaveText("a b$ c$");
+  expect(await markdown(page)).toBe("a **b\\$** c$\n");
+});
+
 // The Format menu says which marks are on where the caret is, stamped as it
 // opens. Found missing by the Firefox hand run on 2026-10-24: with the caret
 // in bold text, or a Bold pending at a bare caret, nothing said so.

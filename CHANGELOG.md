@@ -11872,7 +11872,7 @@ about 1,060. The file says a parked tab coming back through
 section, whose two doors are the arrivals, agrees with it and is unchanged.
 Also fills `37daae7` into the previous entry's header.
 
-## 2026-12-07 — Pressing a format button no longer counts as clicking away
+## 2026-12-07 — `69767ac` — Pressing a format button no longer counts as clicking away
 
 Written 2026-11-12 in a worktree branch that was never merged, and landed now,
 rebased onto `06d1c05` with `format-bar.js` unchanged; `sw.js` goes to v1.113.
@@ -11912,3 +11912,41 @@ Deno suite can see this, because the stub has no layout and no event timing. The
 Firefox.
 
 Also fills `06d1c05` into the previous entry's header.
+
+## 2026-12-07 — A typed `$` is judged against the whole block
+
+Written 2026-10-03 on a worktree branch that was never merged, and landed now.
+In the meantime it became a bug that writes into files: since stage 4 the
+model's emitter is the save path, and on `main` a `$` typed inside `**b**`
+with another typed after it saved `a **b$** c$`, which reopens as an equation
+swallowing the closing `**`. A typed `$` could likewise pair with an untouched
+equation's opener, or close an untouched price further left.
+
+The emitter escaped fresh text one leaf at a time, and a `$` cannot be judged
+that way, because `mathSpan` scans the raw source straight through a mark's
+delimiters. `modelInlineSource` now records where fresh text lands, and
+`modelEscapeStrayDollars` asks the real parser about each unescaped `$` in it
+against the whole emitted block: one whose escaping changes the block's `math`
+tokens takes a backslash, leftmost first, until none does. Only fresh bytes
+are candidates, so an untouched leaf keeps its `raw`, and where a `$` in an
+untouched leaf pairs with a typed one it is the typed one that is escaped; in a
+leaf that was edited, an older `$` can be the one escaped instead. Every caller
+of `modelInlineSource` gets the pass, so table cells are judged the same way,
+and Bold over `b$` in a typed `a b$ c$`, refused before, now applies. A block with
+no typed `$` costs no extra parse. The one conflict with today's code was the
+code-span case, which now recomputes its fence and writes it through the same
+recorded emit.
+
+The `model` suite gains four checks: the mark case, the untouched equation, the
+untouched price, and a typed `$5` that has nothing to pair with and stays bare.
+The first three fail against `main`'s `model.js`, and so does a new
+`format-marks.spec.mjs` case that types the mark case with real keys in all
+three engines. A backslash typed straight
+before an untouched equation still escapes its opener, a digit typed straight
+after one still reopens it as text, two typed backticks either side of `**`
+still pair into a code span, and a `$` typed inside a code span can still close
+a price to its left; docs/REWRITE.md's slice 2, step 4 keeps all four open, and the review that found the last two is in the task
+file. docs/architecture/model.md's emitter section gains the rule. `sw.js`'s `VERSION` goes to `v1.114`. The task
+file has the hand check.
+
+Also fills `69767ac` into the previous entry's header.

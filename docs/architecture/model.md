@@ -322,6 +322,25 @@ The decisions in its structure:
   markdown-it's `link` rule and nothing else, so an image carries no stamp; an
   untouched one round-trips on its recorded tail and a rebuilt one comes back
   inline.
+- **A typed `$` is judged against the whole block, not its own leaf.**
+  `modelEscapeText` escapes fresh text one leaf at a time, and that is enough
+  for every construct that pairs inside the mark it sits in. `mathSpan` does
+  not: it scans the raw source straight through a mark's delimiters, so `$`
+  typed inside `**b**` and another after it each look literal alone and
+  together save as `a **b$** c$`, an equation swallowing the closer. So
+  `modelInlineSource` records where fresh text lands, and
+  `modelEscapeStrayDollars` escapes, leftmost first and until none does, each
+  unescaped `$` in it whose escaping changes the block's `math` tokens, asking
+  the real parser. Only fresh bytes are candidates, so an untouched leaf keeps
+  its `raw` (D1); a leaf that was edited is fresh as a whole, so an older `$` in
+  it can be the one escaped. No fresh `$`, no parse. Every caller of
+  `modelInlineSource` gets it — the save path, the drag fragment, table cells
+  and the format commands' readback. Four neighbours stay open, all listed
+  in docs/REWRITE.md's slice 2, step 4: a digit typed straight after an
+  untouched equation (`$x$5`) reopens it as text, a backslash typed before one
+  escapes its opener, backticks pair through a mark the same way, and a `$`
+  typed inside a code span can close a price to its left. The last two are
+  also open boxes in `tasks/typed-dollar-whole-block.md`.
 - **Re-wrapping is applied to one block.** `modelEmitLeaf` takes a width and
   hands each over-long composed line to `wrapMarkdownLine` — **with the
   prefixes it recorded at parse rather than letting the wrapper read them back

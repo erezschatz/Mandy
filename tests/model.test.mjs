@@ -1592,6 +1592,47 @@ export default function run(check) {
     );
   }
 
+  // A `$` is judged against the whole block rather than its own leaf, because
+  // `mathSpan` scans the raw source straight through a mark's delimiters: two
+  // fresh dollars either side of `**` each reparse flat alone and pair into an
+  // equation together. Each case types into a parsed block and asks the real
+  // parser what the emitted bytes mean — no maths beyond what the tree holds —
+  // and pins the bytes, which is what shows the untouched leaves kept theirs.
+  {
+    const emitted = (src, edits) => {
+      const doc = parse(src);
+      const block = doc.blocks[0];
+      for (const [at, text] of edits) modelInlineSplice(block, at, at, text);
+      const out = modelEmitLeaf(block, md, doc);
+      const tokens = md.parseInline(out, {})[0]?.children || [];
+      return { out, maths: tokens.filter((t) => t.type === "math").map((t) => t.content) };
+    };
+
+    const across = emitted("a **b** c\n", [[3, "$"], [6, "$"]]);
+    check(
+      `two typed dollars either side of a mark's closer do not pair into an equation (${JSON.stringify(across.out)})`,
+      across.out === "a **b\\$** c$" && across.maths.length === 0,
+    );
+
+    const before = emitted("a $x$ b\n", [[2, "$b "]]);
+    check(
+      `a typed dollar does not pair with an untouched equation's opener and break it (${JSON.stringify(before.out)})`,
+      before.out === "a \\$b $x$ b" && before.maths.length === 1 && before.maths[0] === "x",
+    );
+
+    const closer = emitted("costs $5 **and** more\n", [[19, "x$"]]);
+    check(
+      `an untouched dollar is left alone and the typed one that would close it is escaped (${JSON.stringify(closer.out)})`,
+      closer.out === "costs $5 **and** morex\\$" && closer.maths.length === 0,
+    );
+
+    const price = emitted("a **b** c\n", [[3, "$"], [6, "$5"]]);
+    check(
+      `a typed dollar with nothing to pair with stays bare (${JSON.stringify(price.out)})`,
+      price.out === "a **b$** c$5" && price.maths.length === 0,
+    );
+  }
+
   // The oracle: every text node's own content, run through `modelEscapeText`
   // and decoded back through the real parser, has to reproduce that content
   // exactly — the same fixpoint property step 3's offset space is checked

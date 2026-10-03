@@ -1248,6 +1248,51 @@ table's. Each line says where it stands — *done and tested*, *done, untested*,
             escapes to something that decodes back to itself**, run through the real parser rather than trusted
             on the function's own say-so.
 
+            **A `$` is a character this step judged too locally —
+            reopened 2026-10-03, done and tested the same day, and landed on
+            `main` 2026-12-07 from a branch it had been stranded on.** Most
+            constructs pair inside the bounds of the mark they sit in, so
+            judging one text leaf alone is enough for them; `mathSpan` scans the raw source and does not stop
+            at a mark's delimiters. A fresh `$` inside `**b$**` and another
+            after it each reparse flat on their own, and together they read as
+            an equation that swallows the closing `**`. The fix judges every
+            unescaped `$` in fresh text against the whole emitted block: after
+            the leaves are emitted, any such `$` whose escaping changes the
+            block's sequence of `math` tokens takes a backslash, leftmost
+            first, until none does. Only fresh text is ever touched, so an
+            untouched leaf keeps its `raw` and D1 holds. It applies wherever a
+            whole tree is emitted — `modelEmitLeaf`, the drag fragment
+            `modelInlineSourceRange` builds, table cells, and the readback
+            the format commands judge their result by, so Bold over `b$` in a
+            typed `a b$ c$`, refused before, now applies and writes
+            `a **b\$** c$` — and the `model` suite pins it with checks that
+            fail before the fix. A leaf that was edited is fresh as a whole,
+            so an older `$` in it is a candidate too: type ` x$` after
+            `costs $5 and`, make `and` italic, and it is the price that takes
+            the backslash.
+
+            **Two more of the same family were measured the same day and are
+            still open**, because neither is a `$` in fresh text and so
+            neither is this fix's to make. A digit typed straight after an
+            untouched equation emits `$x$5`, and a closing `$` before a digit
+            is not one, so the equation reopens as text. A backslash typed at
+            the end of a leaf, straight before an untouched equation, emits
+            `\$x$` and escapes the equation's opener. Both are a fresh leaf's
+            *edge* changing what an untouched neighbour means, and the remedy
+            is not obvious for the first: no backslash makes `$5` after a
+            closing `$` safe, so it is a question for step 10's typing rules
+            as much as for the emitter.
+
+            **Two more were found by the review that landed it, on
+            2026-12-07, and are open too.** Maths is not the only construct
+            that pairs through a mark: a backtick typed after `b` in `a **b**
+            c` and another after ` c` save as `` a **b`** c` ``, which reopens
+            as a code span holding `** c`. And a `$` typed inside a code span
+            after an untouched price — `` costs $5 `x$` y `` — closes the
+            price into an equation, where neither the span's bytes nor the
+            untouched `$` may take a backslash. Both behave the same before
+            the fix; tasks/typed-dollar-whole-block.md keeps them.
+
         5.  **Links — done and tested, 2026-09-15.** The one construct whose
             spelling is not in `markup` at all: re-emitting the tree naively
             reproduces `inline.content` for 86.8% of blocks, and **every single
