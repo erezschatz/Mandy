@@ -464,8 +464,27 @@ document.addEventListener("selectionchange", () => {
 // with barRect's scroll read.
 window.addEventListener("scroll", hideFormatBar, { passive: true });
 
+// A click is judged by where the press began, not by its target. A format
+// button acts on mousedown, which hides the bar and re-renders, and the
+// selectionchange that follows puts it back somewhere else — the code span is
+// wider than the word was. So the release can land off the bar, and the click
+// then targets their common ancestor, which this listener used to read as a
+// click away. Whether it did depended on whether the selectionchange came
+// before the release: in Gecko it does, and Code over a word left no bar to
+// press again. Capture, so the flag is set before any handler below runs.
+// The flag describes one press and is spent by the click it produced: a click
+// made from the keyboard (Enter on a menu item or a tab) has no press of its
+// own, `detail` 0, and must not inherit the last mouse press's answer.
+let pressBeganInBar = false;
+document.addEventListener("mousedown", (e) => {
+  pressBeganInBar = formatBar.contains(e.target);
+}, true);
+
 document.addEventListener("click", (e) => {
+  const fromBar = pressBeganInBar && e.detail > 0;
+  pressBeganInBar = false;
   if (
+    !fromBar &&
     !formatBar.contains(e.target) &&
     e.target !== editor &&
     !editor.contains(e.target)

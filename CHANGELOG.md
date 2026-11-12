@@ -11844,7 +11844,7 @@ every module deliberately left out of `ASSETS`. docs/SPEC.md no longer
 mentions subsystems still in CLAUDE.md. CLAUDE.md is 394 lines, from 2,702.
 Also fills `915f335` into the previous entry's header.
 
-## 2026-12-07 — docs/architecture/model.md describes the running code
+## 2026-12-07 — `06d1c05` — docs/architecture/model.md describes the running code
 
 `docs/architecture/model.md`, moved verbatim out of CLAUDE.md that morning, is
 rewritten as a description of the model, the input layer, the save path and
@@ -11871,3 +11871,44 @@ about 1,060. The file says a parked tab coming back through
 `modelRestoreDocument` is not an arrival, so CLAUDE.md's "The document model"
 section, whose two doors are the arrivals, agrees with it and is unchanged.
 Also fills `37daae7` into the previous entry's header.
+
+## 2026-12-07 — Pressing a format button no longer counts as clicking away
+
+Written 2026-11-12 in a worktree branch that was never merged, and landed now,
+rebased onto `06d1c05` with `format-bar.js` unchanged; `sw.js` goes to v1.113.
+
+In Firefox, after Code made a code span over a double-clicked word, the format
+bar was gone, so pressing Code again to turn the span back meant selecting the
+word again. `inline-code-links.spec.mjs` failed on it in Firefox every time, at
+`dfe0f14` and after. The spec's gesture was right. The bug was in
+`format-bar.js`, and it was in every engine. Only the timing hid it in two of
+them.
+
+A format button acts on `mousedown`. Code is not one of the formats that keep
+the bar up, so `applyFormat` hides it, and the model re-renders the paragraph.
+The `selectionchange` that follows shows the bar again, centred on the new
+selection. The code span is wider than the word was, so the bar moves. The
+release then lands off the bar, and the `click` goes to the common ancestor of
+the press and the release, `.container`. The document's click-away listener
+read that as a click outside the bar and hid it. In Gecko the
+`selectionchange` arrives before the release, so the click-away had the last
+word. In Blink it arrives after the click, which is why the bar came back
+there. WebKit's release still landed on the bar. Measured in all three under
+Playwright: the order of hide, show, `mouseup` and `click`, and each target.
+
+The click-away listener now judges a click by where its press began. A
+capture-phase `mousedown` listener records whether the press started inside the
+bar, and a click whose press did is never a click away. Every press resets the
+flag, and the click spends it, so a drag off the bar that produces no click
+leaves nothing behind. A click made from the keyboard, Enter on a menu item or
+a tab, has no press of its own (`detail` 0) and never reads the flag, so it
+is a click away like any other — the first version of this let it inherit the
+last mouse press's answer, which the review caught.
+
+`inline-code-links.spec.mjs` passes in all three engines, and so do the other
+specs that press the bar (`block-kinds`, `format-marks`, `final-pass`,
+`lists`), and a new case in `inline-code-links` pins the keyboard click. No
+Deno suite can see this, because the stub has no layout and no event timing. The task file has the recipe for checking it by hand in real
+Firefox.
+
+Also fills `06d1c05` into the previous entry's header.

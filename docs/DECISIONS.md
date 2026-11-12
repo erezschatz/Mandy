@@ -1536,3 +1536,11 @@ must not be missed stays in CLAUDE.md as a line, with the detail one link away.
 Supersedes: D16
 
 Source: [tasks/claude-md-split.md](../tasks/claude-md-split.md)
+
+## D70 · 2026-11-12 · A click is judged by where its press began
+
+**Decision** — the document's click-away listener ignores a click whose press began inside the format bar, through a capture-phase `mousedown` flag that the click spends and a keyboard click (`detail` 0) never reads.
+**Rejected** — changing `inline-code-links.spec.mjs`'s gesture for Gecko, which would have hidden a bug present in every engine; making the format buttons act on `click` instead of `mousedown`, which would let the press take the editor's selection; not re-showing the bar after Code, which would leave nothing to press a second time.
+**Why** — the release after a press on a button can land off a bar that moved under it, and the click then targets a common ancestor; where the press began is the only thing that says the person was using the bar.
+
+Source: [tasks/format-bar-click-away.md](../tasks/format-bar-click-away.md)

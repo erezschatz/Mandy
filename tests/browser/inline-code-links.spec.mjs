@@ -37,6 +37,20 @@ test("Code over a word makes a code span, and again turns it back", async ({ pag
   expect(await markdown(page)).toBe("Run npm now.\n");
 });
 
+// The bar judges a click by where its press began, so the release after a
+// press on Code may land off the re-shown bar without hiding it. That answer
+// belongs to the press: a click made from the keyboard afterwards, Enter on a
+// menu-bar trigger, has no press and is a click away like any other.
+test("a keyboard click after a press on the bar still hides it", async ({ page }) => {
+  await open(page, "Run npm now.\n");
+  await doubleClickWord(page, 0, "npm");
+  await bar(page, "bold");
+  await expect(page.locator("#formatBar")).toHaveClass(/visible/);
+  await page.locator('[data-menu="insertMenu"]').focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#formatBar")).not.toHaveClass(/visible/);
+});
+
 // Until step 5 this left the paragraph alone; since then it is the code block,
 // and block-kinds.spec.mjs covers the rest of that half.
 test("Code over a whole paragraph makes it a code block", async ({ page }) => {
