@@ -11604,7 +11604,8 @@ failure. `sw.js` goes to `v1.108`.
 **What no suite reaches**: a document in daily use. Open a file with a heading
 on a bullet's own line, type into the heading, Save As to a scratch file and
 diff it against the original: the typed letters should be the only difference.
-## 2026-11-29 — Reload all shows one toast
+
+## 2026-11-29 — `914eaf5` — Reload all shows one toast
 
 Reload all from disk shows one toast for the whole run in place of one per tab
 (task 4.14, stage 3). `reloadFile` takes `{ announce }`, true by default, and
@@ -11619,3 +11620,14 @@ The File menu's Reload is registered as `() => reloadFile()`, so the item the
 toolbar passes a handler is never read as options. sw.js VERSION v1.109. The
 `tabs` suite gains four checks and `file-path` four. Also fills `f2bdad6` into
 the previous entry's header.
+
+## 2026-11-29 — Task 4.14 closed
+
+Reload all from disk is done. Erez checked four things by hand in a browser:
+one summary toast for five tabs, Discard and reload on an edited tab, "Nothing
+was reloaded." when nothing was, and a deleted file's failed read reported in
+its own error toast beside the summary. The cover in both themes, whether any
+switching shows through before it, and the keyboard under it were not in his
+report, and the task file says so. The task file gains its closing section and
+nothing else changes. Also fills `914eaf5` into the
+previous entry's header.
