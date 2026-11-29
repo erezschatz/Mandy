@@ -682,15 +682,21 @@ async function openFileBody(filePath, tab) {
 // Re-reads the open file, discarding whatever the editor holds — which is the
 // point of it, since this is also the only way to throw local changes away. So
 // it asks when there are edits to lose.
-async function reloadFile() {
+//
+// Returns true when the file was reloaded. `announce: false` skips the success
+// toast and nothing else, for Reload all, which shows one toast for the whole
+// run. The toolbar hands a handler the item it was clicked on, so the menu's
+// Reload is registered as `() => reloadFile()` and the item is never read as
+// options.
+async function reloadFile({ announce = true } = {}) {
   const tab = operationTab();
-  return duringFileOperation(() => reloadFileBody(tab));
+  return duringFileOperation(() => reloadFileBody(tab, announce));
 }
 
-async function reloadFileBody(tab) {
+async function reloadFileBody(tab, announce) {
   if (!currentFilePath) {
     notify("No file is open to reload.", { severity: "info" });
-    return;
+    return false;
   }
 
   const name = currentFilePath.split("/").pop();
@@ -698,7 +704,7 @@ async function reloadFileBody(tab) {
     title: "Reload from disk?",
     discardLabel: "Discard and reload",
   });
-  if (!proceed) return;
+  if (!proceed) return false;
   if (!stillOnTab(tab)) return reportTabMoved("reloaded");
 
   // A reload of an unchanged file changes nothing on screen, so without this
@@ -709,8 +715,9 @@ async function reloadFileBody(tab) {
   // behind the click long before any flash on it would be seen.
   // Nested, so it takes its own turn of the counter. It binds the tab it finds
   // here, which the check above has just confirmed is the one this reload began on.
-  if (!(await openFile(currentFilePath))) return;
-  notify(`Reloaded ${name} from disk.`, { severity: "success" });
+  if (!(await openFile(currentFilePath))) return false;
+  if (announce) notify(`Reloaded ${name} from disk.`, { severity: "success" });
+  return true;
 }
 
 async function statFile(filePath) {
@@ -939,7 +946,7 @@ onToolbarAction("open-file-tab", () => {
   openDialogTab = id;
   return showOpenDialog();
 });
-onToolbarAction("reload-file", reloadFile);
+onToolbarAction("reload-file", () => reloadFile());
 onToolbarAction("save-file", saveCurrentOrPrompt);
 onToolbarAction("save-as-file", saveFileAs);
 

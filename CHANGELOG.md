@@ -11538,7 +11538,7 @@ and is older than both tasks.
 either side out of a web page, paste it into the middle of a bullet, Save As to
 a scratch file and reopen it: the heading should still be inside the bullet.
 
-## 2026-11-28 — Task 1.17: a heading in a list item is written from where it sits
+## 2026-11-28 — `f2bdad6` — Task 1.17: a heading in a list item is written from where it sits
 
 Typing one letter into a heading that opens a list item, `- # h`, made the
 emitter throw, so Save reported the document could not be written and the
@@ -11604,3 +11604,18 @@ failure. `sw.js` goes to `v1.108`.
 **What no suite reaches**: a document in daily use. Open a file with a heading
 on a bullet's own line, type into the heading, Save As to a scratch file and
 diff it against the original: the typed letters should be the only difference.
+## 2026-11-29 — Reload all shows one toast
+
+Reload all from disk shows one toast for the whole run in place of one per tab
+(task 4.14, stage 3). `reloadFile` takes `{ announce }`, true by default, and
+returns whether it reloaded. With `announce: false` it skips only its own
+"Reloaded … from disk." toast. Reload all passes that and counts what comes
+back. At the end of the run it says "Reloaded *n* files from
+disk.", "Reloaded *k* of *n* files from disk." when a Cancel, a failed read or a
+refused switch left some, or "Nothing was reloaded." With one file the toast
+names it, as a plain Reload does. Errors still come from the reload that hit
+them, since each names its own file, and a run that throws shows no summary.
+The File menu's Reload is registered as `() => reloadFile()`, so the item the
+toolbar passes a handler is never read as options. sw.js VERSION v1.109. The
+`tabs` suite gains four checks and `file-path` four. Also fills `f2bdad6` into
+the previous entry's header.

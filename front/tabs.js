@@ -630,6 +630,10 @@ async function requestCloseTab(id) {
 // question, because the question is about the tab behind it, and goes back up
 // after the answer. The finally is what keeps a throw from leaving the app
 // covered.
+//
+// Each reload is told not to announce itself, and the run shows one toast for
+// all of them once it is back where it started. Errors still come from the
+// reload that hit them, since each one names its own file.
 async function reloadAllTabs() {
   if (activeTabId === null) return reloadFile();
 
@@ -638,6 +642,7 @@ async function reloadAllTabs() {
   if (!targets.length) return;
 
   const label = (n) => `Reloading ${n} of ${targets.length}\u2026`;
+  const reloaded = [];
   let cover = busy(label(1));
   try {
     for (const [index, id] of targets.entries()) {
@@ -649,12 +654,25 @@ async function reloadAllTabs() {
         cover.done();
         cover = null;
       }
-      await reloadFile();
+      if (await reloadFile({ announce: false })) reloaded.push(tabDescriptor(findTab(id)).path);
     }
     if (findTab(start)) switchToTab(start);
   } finally {
     if (cover) cover.done();
   }
+  notify(...reloadAllSummary(reloaded, targets.length));
+}
+
+// The one toast a Reload all shows, as notify's two arguments.
+function reloadAllSummary(reloaded, total) {
+  if (!reloaded.length) return ["Nothing was reloaded.", { severity: "info" }];
+  if (reloaded.length < total) {
+    return [`Reloaded ${reloaded.length} of ${total} files from disk.`, { severity: "success" }];
+  }
+  if (total === 1) {
+    return [`Reloaded ${reloaded[0].split("/").pop()} from disk.`, { severity: "success" }];
+  }
+  return [`Reloaded ${total} files from disk.`, { severity: "success" }];
 }
 
 onToolbarAction("reload-all-files", reloadAllTabs);

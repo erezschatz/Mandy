@@ -1298,8 +1298,8 @@ export default async function run(check) {
       app.activeTab() === 2 && app.editor.innerHTML === "");
     check("a starting tab with no file is not reloaded, so says nothing about it",
       !app.notices.some((n) => n.startsWith("No file is open")));
-    check("each tab with a file reports its own reload",
-      app.notices.length === 2 && app.notices.every((n) => n.startsWith("Reloaded ")));
+    check("the run shows one toast for the two files it reloaded",
+      same(app.notices, ["Reloaded 2 files from disk."]));
     check("and asks nothing when nothing is edited", app.asked.length === 0);
     app.switchToTab(1);
     check("the first tab with a file has its file's new bytes",
@@ -1322,9 +1322,12 @@ export default async function run(check) {
     disk.set("/home/x/a.md", "a two\n");
     disk.set("/home/x/b.md", "b two\n");
 
+    app.notices.length = 0;
     await app.reloadAllTabs();
     check("an edited tab is asked about, by name",
       app.asked.length === 1 && app.asked[0].message.includes("a.md"));
+    check("and a Cancel shows in the one toast as a file not reloaded",
+      same(app.notices, ["Reloaded 1 of 2 files from disk."]));
     check("the clean tab is reloaded anyway, and the run ends where it began",
       app.activeTab() === 2 && app.editor.innerHTML === "b two\n");
     app.switchToTab(1);
@@ -1341,7 +1344,7 @@ export default async function run(check) {
     app.notices.length = 0;
     await app.reloadAllTabs();
     check("a background tab with no file is skipped, with no notice",
-      app.notices.length === 1 && app.notices[0].startsWith("Reloaded a.md") &&
+      same(app.notices, ["Reloaded a.md from disk."]) &&
       app.activeTab() === 2 && app.model.renders === 0);
   }
 
@@ -1363,6 +1366,8 @@ export default async function run(check) {
     await app.reloadAllTabs();
     check("a lock taken mid-run stops it on the tab it last reloaded",
       app.asked.length === 1 && app.activeTab() === 1);
+    check("and the toast still comes, where the run stopped",
+      same(app.notices.filter((n) => /reloaded/i.test(n)), ["Nothing was reloaded."]));
     app.setOperations(0);
     app.switchToTab(2);
     check("and no later tab is reloaded", app.editor.innerHTML === "b one\n");
@@ -1418,6 +1423,7 @@ export default async function run(check) {
     }
     check("a reload that throws takes the cover down with it",
       threw === true && app.cover.up === 0 && app.cover.messages.length > 0);
+    check("and shows no summary", !app.notices.some((n) => /reloaded/i.test(n)));
   }
 
   // A switch the lock refuses ends the run rather than reloading a tab that is
@@ -1429,9 +1435,12 @@ export default async function run(check) {
     app.newTab();
     disk.set("/home/x/a.md", "a two\n");
     app.setOperations(1);
+    app.notices.length = 0;
     await app.reloadAllTabs();
     app.setOperations(0);
     check("a refused switch stops the run where it was", app.activeTab() === 2);
+    check("and the toast says nothing was reloaded",
+      same(app.notices, ["Nothing was reloaded."]));
     app.switchToTab(1);
     check("and reloads nothing", app.editor.innerHTML === "a one\n");
   }

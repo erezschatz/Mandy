@@ -590,8 +590,19 @@ export default async function run(check) {
 
   confirmAnswer = true;
   r = changedUnderneath();
-  await r.reloadFile();
+  const reloadedOk = await r.reloadFile();
   check("reload re-reads the open file", r.reads.includes(`read:${OPEN}`));
+  check("and says so, and reports it reloaded",
+    reloadedOk === true && r.toasts.at(-1) === "Reloaded plan.md from disk.");
+  // Reload all's form: everything the same except the toast.
+  r = changedUnderneath();
+  const toastsBefore = r.toasts.length;
+  const quietOk = await r.reloadFile({ announce: false });
+  check("a reload told not to announce reloads just the same",
+    quietOk === true && r.html() === "# Fresh" && r.mtimeNow() === T2);
+  check("and shows no toast of its own", r.toasts.length === toastsBefore);
+  r = changedUnderneath();
+  await r.reloadFile();
   check("and the document comes from disk", r.html() === "# Fresh");
   check("and the file's mtime becomes the new baseline", r.mtimeNow() === T2);
   check("which is persisted like the path", r.store.get("mandy-file-mtime") === T2);
@@ -617,8 +628,9 @@ export default async function run(check) {
   check("confirming discards them", r.labelNow() === "plan.md");
 
   r = changedUnderneath({ disk: new Map() });
-  await r.reloadFile();
+  const goneOk = await r.reloadFile();
   check("reloading a file that is gone keeps the open path", r.pathNow() === OPEN);
+  check("and reports that it did not reload", goneOk === false);
   check("and does not move the baseline", r.mtimeNow() === T1);
   check(
     "and does not claim to have reloaded",

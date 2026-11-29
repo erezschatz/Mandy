@@ -1382,3 +1382,17 @@ second (`- - pp`, Enter, writes two outer items for one inner list). A loud
 refusal is better than joining them.
 
 Source: [tasks/1.17-heading-opening-an-item.md](../tasks/1.17-heading-opening-an-item.md)
+
+## D61 · 2026-11-29 · Reload all silences each reload with an option on reloadFile
+
+**Decision** — `reloadFile({ announce })`, true by default, with Reload all
+passing `false` and showing one summary toast of its own.
+**Rejected** — a second reload function for Reload all to call, and swapping
+out `notify` for the length of the run.
+**Why** — a second function would be a second Reload to keep in step with the
+first, which is what stage 1 set out not to have. Swapping a global for the
+length of an async run would also silence any toast another part of the app
+raised meanwhile, errors included. The option leaves one Reload, which still
+decides every other notice itself.
+
+Source: [tasks/4.14-reload-all.md](../tasks/4.14-reload-all.md)
