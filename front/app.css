@@ -1462,6 +1462,19 @@
         overflow-wrap: anywhere;
       }
 
+      /* How many times the same toast has been raised while it was up. */
+      .notify-count {
+        display: inline-block;
+        margin-top: 2px;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--ink-soft);
+      }
+
+      .notify-count[hidden] {
+        display: none;
+      }
+
       .notify-toast-actions {
         display: flex;
         gap: 0.5rem;

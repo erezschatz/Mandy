@@ -11632,7 +11632,7 @@ report, and the task file says so. The task file gains its closing section and
 nothing else changes. Also fills `914eaf5` into the
 previous entry's header.
 
-## 2026-11-30 — Task 4.14: the cover checked by hand
+## 2026-11-30 — `9ac25a8` — Task 4.14: the cover checked by hand
 
 Erez checked Reload all's cover by hand: it is right in the dark theme, and no
 tab switching shows through before it goes up. He could not use the keyboard
@@ -11640,3 +11640,27 @@ fast enough during a run to check the keyboard under the cover, so that still
 rests on the code path and the `notify` suite. The light theme
 was not reported. The task file gains a section saying so, and nothing else
 changes. Also fills `a162806` into the previous entry's header.
+
+## 2026-11-30 — A repeated error is one toast, and names its file
+
+Three Reload all runs over one deleted file left three identical toasts
+reading "Failed to open file: File not found" (task 4.15). Errors never
+dismiss themselves, so each run added another to close by hand, and none said
+which file. Two changes. **The open error names its file**: "Failed to open
+~/notes/plan.md: File not found", for Open, Reload and Reload all alike. **`notify()`
+does not stack a toast already on screen**: the same message at the same
+severity adds a count to the one showing ("×2", "×3"), and a toast that
+dismisses itself starts its timer again unless the pointer is on it. A toast
+with actions is never merged, and one on its way out is not reused. Errors
+still stay until closed.
+
+Every call gets a handle of its own, and a merged toast goes by its handles
+only when all of them have let go, so the first of two overlapping PDF exports
+cannot take the other's "Generating PDF…" away. The close button and the timer
+remove it at once. The error names the file by its path, shortened to `~` under
+home, so two missing README.md files in different folders stay two toasts. The
+message and its count are now the toast's live region, read whole, with the
+close button outside it, so a repeat is read as its message and not as "×2".
+sw.js VERSION v1.110. The `notify` suite gains seventeen checks and
+`file-path` one. Also fills `9ac25a8` into the
+previous entry's header.

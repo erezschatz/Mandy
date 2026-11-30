@@ -150,12 +150,20 @@ export default async function run(check) {
   check("and its severity", errorToast.className.includes("notify-error"));
   // alert() was assertive whether it deserved to be. This keeps that only where
   // it is earned, so a screen reader is not interrupted by "Copied!".
-  check("an error interrupts assistive tech", errorToast.getAttribute("role") === "alert");
+  // The live region is the message and its count, read whole, not the toast:
+  // a repeat changes only the count, and the close button is not news.
+  const liveOf = (toast) => walk(toast).find((n) => n.className === "notify-body");
+  check("an error interrupts assistive tech",
+    liveOf(errorToast).getAttribute("role") === "alert" &&
+    liveOf(errorToast).getAttribute("aria-live") === "assertive");
+  check("and is read whole, so a repeat reads the message and not just its count",
+    liveOf(errorToast).getAttribute("aria-atomic") === "true" && !errorToast.getAttribute("role"));
   check("an error does not dismiss itself", timers.length === 0);
 
   api.notify("Saved!", { severity: "success" });
   check("a non-error does", timers.length === 1 && timers[0].ms === 3000);
-  check("and does not interrupt", find(doc, "notify-success").getAttribute("role") === "status");
+  check("and does not interrupt",
+    liveOf(find(doc, "notify-success")).getAttribute("role") === "status");
 
   const stack = find(doc, "notify-stack");
   check("both toasts stack", stack.children.length === 2);
@@ -172,6 +180,103 @@ export default async function run(check) {
   dismiss();
   timers.at(-1).fn();
   check("the returned handle takes it back", stack.children.length === 1);
+
+  // --- the same toast raised again -----------------------------------------
+
+  {
+    const repeatDoc = makeDoc();
+    const { api: r, timers: rt } = load(repeatDoc);
+    const toasts = () => find(repeatDoc, "notify-stack").children;
+    const countOf = (toast) => walk(toast).find((n) => n.className === "notify-count");
+
+    r.notify("Failed to open plan.md: File not found", { severity: "error" });
+    check("a toast raised once shows no count", countOf(toasts()[0]).hidden === true);
+    r.notify("Failed to open plan.md: File not found", { severity: "error" });
+    const handle = r.notify("Failed to open plan.md: File not found", { severity: "error" });
+    check("the same error raised three times is one toast",
+      toasts().length === 1);
+    check("counting how many times",
+      countOf(toasts()[0]).hidden === false && countOf(toasts()[0]).textContent === "\u00d73");
+    check("and it still does not dismiss itself", rt.length === 0);
+
+    r.notify("Failed to open notes.md: File not found", { severity: "error" });
+    r.notify("Failed to open plan.md: File not found", { severity: "warn" });
+    check("a different message, or the same one at another severity, stacks",
+      toasts().length === 3);
+
+    const act = { label: "Retry", onSelect() {} };
+    r.notify("Could not reach the server.", { severity: "error", actions: [act] });
+    r.notify("Could not reach the server.", { severity: "error", actions: [act] });
+    check("a toast with actions is never merged", toasts().length === 5);
+
+    // The three calls each hold the error; it goes when all three let go.
+    // Nobody holds an error's handle in practice; the close button is how one
+    // goes, and it removes it outright.
+    handle();
+    check("one call letting go of a toast others merged into leaves it up",
+      toasts().some((t) => countOf(t).textContent === "\u00d73"));
+    const merged = toasts().find((t) => countOf(t).textContent === "\u00d73");
+    walk(merged).find((n) => n.className === "notify-close").dispatchEvent({ type: "click" });
+    rt.at(-1).fn();
+    check("the close button takes a merged toast away outright", !toasts().includes(merged));
+  }
+
+  // Two overlapping PDF exports: each holds "Generating PDF…", and the first to
+  // finish must not take it away while the second is still working.
+  {
+    const progressDoc = makeDoc();
+    const { api: r, timers: rt } = load(progressDoc);
+    const toasts = () => find(progressDoc, "notify-stack").children;
+    const first = r.notify("Generating PDF\u2026", { severity: "info", timeout: 0 });
+    const second = r.notify("Generating PDF\u2026", { severity: "info", timeout: 0 });
+    check("two overlapping progress notices are one toast", toasts().length === 1);
+    first();
+    first();
+    check("the first to finish leaves it up for the second, even called twice",
+      toasts().length === 1 && rt.length === 0);
+    second();
+    rt.at(-1).fn();
+    check("and it goes when the second finishes", toasts().length === 0);
+
+    const lone = r.notify("Generating Word document\u2026", { severity: "info", timeout: 0 });
+    lone();
+    rt.at(-1).fn();
+    check("one progress notice still goes when its one caller lets go", toasts().length === 0);
+  }
+
+  // A repeat under the pointer must not start the timer that hovering holds off.
+  {
+    const hoverDoc = makeDoc();
+    const { api: r, timers: rt } = load(hoverDoc);
+    const toasts = () => find(hoverDoc, "notify-stack").children;
+    r.notify("Copied!", { severity: "success" });
+    const toast = toasts()[0];
+    toast.dispatchEvent({ type: "mouseenter" });
+    const before = rt.length;
+    r.notify("Copied!", { severity: "success" });
+    check("a repeat while hovered counts up and starts no timer",
+      rt.length === before && rt.every((t) => t.cleared === true) &&
+      walk(toast).find((n) => n.className === "notify-count").textContent === "\u00d72");
+    toast.dispatchEvent({ type: "mouseleave" });
+    check("leaving starts its full life", rt.length === before + 1 && rt.at(-1).ms === 3000);
+  }
+
+  {
+    const timerDoc = makeDoc();
+    const { api: r, timers: rt } = load(timerDoc);
+    const toasts = () => find(timerDoc, "notify-stack").children;
+    r.notify("Saved!", { severity: "success" });
+    r.notify("Saved!", { severity: "success" });
+    check("a repeat of a toast that dismisses itself starts its timer again",
+      toasts().length === 1 && rt.length === 2 && rt[0].cleared === true &&
+      rt[1].cleared !== true && rt[1].ms === 3000);
+
+    // Run whichever dismissal timer is live, so the next call meets a toast on
+    // its way out.
+    rt.filter((t) => !t.cleared).at(-1).fn();
+    r.notify("Saved!", { severity: "success" });
+    check("a toast on its way out is not reused", toasts().length === 2);
+  }
 
   // --- the busy cover --------------------------------------------------------
 

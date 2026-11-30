@@ -631,6 +631,11 @@ export default async function run(check) {
   const goneOk = await r.reloadFile();
   check("reloading a file that is gone keeps the open path", r.pathNow() === OPEN);
   check("and reports that it did not reload", goneOk === false);
+  // By path: two missing README.md files in different folders must not read as
+  // one file failing twice. This harness's home is /home/x, so nothing here is
+  // shortened to ~; that is tildeCollapse's, as on the toolbar.
+  check("and the error names the file it could not open, by its path",
+    r.toasts.at(-1) === "Failed to open /home/erez/notes/plan.md: File not found");
   check("and does not move the baseline", r.mtimeNow() === T1);
   check(
     "and does not claim to have reloaded",

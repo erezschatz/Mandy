@@ -19,8 +19,9 @@
 // notify(), is a third for one narrow case: hiding an operation's steps):
 //
 //   notify(message, opts)  a toast. Non-blocking, corner of the screen, does
-//                          not interrupt. Returns nothing. This is for "that
-//                          happened", failures included.
+//                          not interrupt. Returns a function that takes it
+//                          back. This is for "that happened", failures
+//                          included.
 //   ask(message, opts)     a modal dialog. Returns a Promise of the chosen
 //                          action's value, or the dismiss value. This is for
 //                          "something is about to be destroyed".
@@ -95,6 +96,16 @@ function notifyContainer() {
   return notifyStack;
 }
 
+// The toast on screen saying exactly this, if there is one. One on its way out
+// does not count: it is about to disappear, and a count added to it would go
+// with it.
+function notifyShowing(message, severity) {
+  if (!notifyStack || !notifyStack.parentNode) return null;
+  const key = `${severity}\n${message}`;
+  return Array.from(notifyStack.children)
+    .find((toast) => toast.notifyKey === key && !toast.notifyLeaving) || null;
+}
+
 function notifyRemove(toast) {
   if (toast.notifyLeaving) return;
   toast.notifyLeaving = true;
@@ -111,22 +122,61 @@ function notifyRemove(toast) {
  *
  * Returns a function that dismisses it, for a caller that wants to take one
  * back (a progress notice, say). Ignoring it is the normal case.
+ *
+ * A toast already on screen with the same message and severity is not stacked
+ * again: it gains a count ("×2") and, if it dismisses itself and is not being
+ * hovered, starts its timer again. Errors never dismiss themselves, so before
+ * this the same failure raised three times left three identical toasts to close
+ * one by one. A toast with actions is never merged, since its buttons may do
+ * something different each time.
+ *
+ * Every call gets a handle of its own, and a merged toast is taken back only
+ * when every call that merged into it has let go. Two overlapping PDF exports
+ * share one "Generating PDF…" toast, and the first to finish must not take it
+ * away while the second is still working. The close button and the timer
+ * remove it outright, as before.
  */
 function notify(message, { severity = "info", actions = [], timeout } = {}) {
+  const repeat = actions.length ? null : notifyShowing(message, severity);
+  if (repeat) {
+    repeat.notifyCount += 1;
+    repeat.notifyCountEl.textContent = `\u00d7${repeat.notifyCount}`;
+    repeat.notifyCountEl.hidden = false;
+    if (!repeat.notifyHovered) {
+      clearTimeout(repeat.notifyTimer);
+      repeat.notifyArm();
+    }
+    return notifyHandle(repeat);
+  }
+
   const toast = document.createElement("div");
+  toast.notifyKey = `${severity}\n${message}`;
+  toast.notifyCount = 1;
+  toast.notifyHolds = 0;
   toast.className = `notify-toast notify-${severity}`;
-  toast.setAttribute("role", severity === "error" ? "alert" : "status");
-  toast.setAttribute("aria-live", severity === "error" ? "assertive" : "polite");
 
   toast.appendChild(notifyIcon(severity));
 
+  // The live region is the message and its count, read whole, rather than the
+  // toast: a repeat changes only the count, and a region read in part would
+  // announce "×2" alone, while the whole toast would read "Dismiss" with it.
   const body = document.createElement("div");
   body.className = "notify-body";
+  body.setAttribute("role", severity === "error" ? "alert" : "status");
+  body.setAttribute("aria-live", severity === "error" ? "assertive" : "polite");
+  body.setAttribute("aria-atomic", "true");
 
   const text = document.createElement("p");
   text.className = "notify-message";
   text.textContent = message;
   body.appendChild(text);
+
+  // Hidden until the same toast is raised a second time.
+  const count = document.createElement("span");
+  count.className = "notify-count";
+  count.hidden = true;
+  body.appendChild(count);
+  toast.notifyCountEl = count;
 
   if (actions.length) {
     const row = document.createElement("div");
@@ -159,10 +209,18 @@ function notify(message, { severity = "info", actions = [], timeout } = {}) {
   const arm = () => {
     if (life > 0) toast.notifyTimer = setTimeout(() => notifyRemove(toast), life);
   };
+  toast.notifyArm = arm;
   // Hovering holds it open: a message long enough to be worth reading is long
-  // enough to outlast its own timer while being read.
-  toast.addEventListener("mouseenter", () => clearTimeout(toast.notifyTimer));
-  toast.addEventListener("mouseleave", arm);
+  // enough to outlast its own timer while being read. A repeat reads the flag,
+  // so it cannot restart the timer under the pointer either.
+  toast.addEventListener("mouseenter", () => {
+    toast.notifyHovered = true;
+    clearTimeout(toast.notifyTimer);
+  });
+  toast.addEventListener("mouseleave", () => {
+    toast.notifyHovered = false;
+    arm();
+  });
 
   notifyContainer().appendChild(toast);
   if (typeof requestAnimationFrame === "function") {
@@ -172,7 +230,19 @@ function notify(message, { severity = "info", actions = [], timeout } = {}) {
   }
   arm();
 
-  return () => notifyRemove(toast);
+  return notifyHandle(toast);
+}
+
+// One caller's hold on a toast. Calling it twice counts once.
+function notifyHandle(toast) {
+  toast.notifyHolds += 1;
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    toast.notifyHolds -= 1;
+    if (toast.notifyHolds <= 0) notifyRemove(toast);
+  };
 }
 
 /**

@@ -659,7 +659,10 @@ async function openFileBody(filePath, tab) {
     data = await res.json();
     if (!res.ok) throw new Error(data.error || res.statusText);
   } catch (err) {
-    notify("Failed to open file: " + err.message, { severity: "error" });
+    // By path, because Reload all can raise this for several tabs in one run.
+    // A name alone would merge two missing README.md files in different
+    // folders into one toast that reads as one file failing twice.
+    notify(`Failed to open ${tildeCollapse(filePath)}: ${err.message}`, { severity: "error" });
     return false;
   }
 

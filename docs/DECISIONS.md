@@ -1396,3 +1396,31 @@ raised meanwhile, errors included. The option leaves one Reload, which still
 decides every other notice itself.
 
 Source: [tasks/4.14-reload-all.md](../tasks/4.14-reload-all.md)
+
+## D62 · 2026-11-30 · A repeated toast is merged in notify(), for every toast
+
+**Decision** — `notify()` merges a toast into one already on screen with the
+same message and severity and no actions, showing a count, for every caller.
+**Rejected** — merging only Reload all's errors inside `reloadAllTabs()`, and
+dismissing errors on a timer.
+**Why** — the same message stacking is a property of the toast, not of Reload
+all: a failing save pressed three times stacks the same way. Doing it in the one
+place every toast is built covers them all. Errors staying until closed is the
+rule that makes them readable, and a count keeps it without the pile.
+
+Source: [tasks/4.15-repeated-error-toasts.md](../tasks/4.15-repeated-error-toasts.md)
+
+## D63 · 2026-11-30 · Every call holds a merged toast, and it goes when all let go
+
+**Decision** — each `notify()` call gets a handle of its own, and a merged
+toast is taken back by its handles only when every call that merged into it has
+let go. The close button and the timer remove it outright.
+**Rejected** — one shared handle, where any caller's handle removes the toast,
+which the review's case "closed with the handle from any one of the calls"
+describes.
+**Why** — two overlapping PDF exports share one "Generating PDF…" toast, and a
+shared handle let the first to finish take it away while the second was still
+working. Nobody takes an error back through its handle, so for the errors this
+task is about the close button is what removes one, and it still does at once.
+
+Source: [tasks/4.15-repeated-error-toasts.md](../tasks/4.15-repeated-error-toasts.md)
