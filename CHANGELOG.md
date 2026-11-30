@@ -11621,7 +11621,7 @@ toolbar passes a handler is never read as options. sw.js VERSION v1.109. The
 `tabs` suite gains four checks and `file-path` four. Also fills `f2bdad6` into
 the previous entry's header.
 
-## 2026-11-29 — Task 4.14 closed
+## 2026-11-29 — `a162806` — Task 4.14 closed
 
 Reload all from disk is done. Erez checked four things by hand in a browser:
 one summary toast for five tabs, Discard and reload on an edited tab, "Nothing
@@ -11631,3 +11631,12 @@ switching shows through before it, and the keyboard under it were not in his
 report, and the task file says so. The task file gains its closing section and
 nothing else changes. Also fills `914eaf5` into the
 previous entry's header.
+
+## 2026-11-30 — Task 4.14: the cover checked by hand
+
+Erez checked Reload all's cover by hand: it is right in the dark theme, and no
+tab switching shows through before it goes up. He could not use the keyboard
+fast enough during a run to check the keyboard under the cover, so that still
+rests on the code path and the `notify` suite. The light theme
+was not reported. The task file gains a section saying so, and nothing else
+changes. Also fills `a162806` into the previous entry's header.
