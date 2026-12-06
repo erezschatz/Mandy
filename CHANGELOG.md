@@ -11693,7 +11693,7 @@ the suite was still said to run 13.0.1. The comment on `modelCloneTokenInto`
 says the same as the check. The record is in tasks/markdown-it-15-suite.md. Also fills `e42dc9c`
 into the previous entry's header.
 
-## 2026-12-06 — The app runs markdown-it 15
+## 2026-12-06 — `1691042` — The app runs markdown-it 15
 
 The app, the editable export and `front/input-check.html` load markdown-it
 15.0.3 from the CDN, the version the `model` suite moved to in the previous
@@ -11709,3 +11709,13 @@ The comments and docs that named 13 as the app's version name 15, and the root
 `deno.json`'s comment names all three pages as moving with its pin. sw.js
 VERSION v1.111. The record is in tasks/markdown-it-15-app.md. Also fills
 `763e72e` into the previous entry's header.
+
+## 2026-12-06 — Task 6.9: the recorded Firefox failure
+
+A new task, tasks/6.9-the-recorded-firefox-failure.md. Since 2026-11-14 the
+Playwright results in the records read "with the one recorded Firefox
+failure" without naming the test, so nobody can tell whether it has been one
+test or several. The task traces which test failed at the commits that quote
+the phrase, finds why, fixes it, and has every later result name its failing
+tests. A decision in it makes it the next thing worked on once Erez's open
+hand runs are done. Also fills `1691042` into the previous entry's header.

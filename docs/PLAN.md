@@ -56,6 +56,7 @@ up yet rather than tasks.
 - [6.6-test-routes](../tasks/6.6-test-routes.md) — 6.6 — /tests/:name and /report exist in every deployment · done
 - [6.7-file-handler](../tasks/6.7-file-handler.md) — 6.7 — Register Mandy as a file handler
 - [6.8-check-pages-under-machine](../tasks/6.8-check-pages-under-machine.md) — 6.8 — The check pages run under a machine · recorded, 3 boxes open
+- [6.9-the-recorded-firefox-failure](../tasks/6.9-the-recorded-firefox-failure.md) — 6.9 — "The one recorded Firefox failure" names no test
 - [adopt-unities](../tasks/adopt-unities.md) — Adopt the Unities · done
 - [export-equations](../tasks/export-equations.md) — Equations in the PDF and Word exports · done
 - [markdown-it-15-app](../tasks/markdown-it-15-app.md) — The app on markdown-it 15 · recorded, 2 boxes open

@@ -1468,3 +1468,22 @@ step; that file now points here.
 Supersedes: D64
 
 Source: [tasks/markdown-it-15-suite.md](../tasks/markdown-it-15-suite.md)
+
+## D66 · 2026-12-06 · The recorded Firefox failure is the next task after Erez's hand runs
+
+**Decision** — This task is the first thing worked on once Erez has finished
+the hand runs open on 2026-12-06: tasks/1.15-pasted-quote.md's paste,
+tasks/1.12-blank-lines-kept.md's stage 4, tasks/4.15-repeated-error-toasts.md's
+and tasks/markdown-it-15-app.md's. Nothing else is started before it.
+
+**Rejected** — Leaving it in the plan's file-name order, which puts it among
+the 6.x items and behind every open 1.x and 4.x task. Also renaming the file to
+sort first, which would make its number say something the other task numbers
+do not.
+
+**Why** — The open boxes that wait on a spec passing in three engines cannot be
+closed honestly while one Firefox failure is expected and unnamed, and each
+new record that quotes the phrase makes it harder to trace. Erez asked for it
+next.
+
+Source: [tasks/6.9-the-recorded-firefox-failure.md](../tasks/6.9-the-recorded-firefox-failure.md)
