@@ -164,6 +164,21 @@ export default function run(check) {
     return out;
   };
 
+  // The app loads its parser from a CDN tag and this suite from the root
+  // deno.json, and `ncu` moves only the second. The two drifted apart once
+  // (tasks/markdown-it-15-suite.md), and a suite on another version from the
+  // app's is measuring a parser nobody runs, so a version that moves alone
+  // fails here and names the tags to move with it.
+  {
+    const pin = /"markdown-it":\s*"npm:markdown-it@([^"]+)"/.exec(repoFile("deno.json"));
+    check("the root deno.json pins markdown-it by an npm: specifier", Boolean(pin));
+    for (const page of ["front/index.html", "front/html-export.js", "front/input-check.html"]) {
+      const tags = [...repoFile(page).matchAll(/markdown-it@([^/"]+)\//g)].map((m) => m[1]);
+      check(`${page} loads the markdown-it deno.json pins (${tags.join(", ") || "none"} against ${pin?.[1]})`,
+        tags.length === 1 && pin !== null && tags[0] === pin[1]);
+    }
+  }
+
   // The two rules are why the file was moved, so the suite says out loud that it
   // has them. Both read the token stream rather than the model: what is under
   // test here is only that the parser this suite drives is the app's, which is

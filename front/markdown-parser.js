@@ -17,9 +17,9 @@
 // `configureMarkdownParser(md)` at the bottom is the only door. Nothing here
 // touches the DOM or reaches for a parser of its own: the instance is handed in,
 // which is what lets the app pass the one it built from the CDN and the suite
-// pass its `npm:` one, with both getting the same rules. They are different
-// versions since 2026-12-06, the app's 13.0.1 and the suite's 15
-// (tasks/markdown-it-15-suite.md).
+// pass its `npm:` one, with both getting the same rules. Both are one version,
+// and the `model` suite fails when the CDN tags and the root deno.json disagree
+// (tasks/markdown-it-15-app.md).
 
 // markdown-it has never heard of maths. `$…$` reaches MathJax only because it
 // passes through as text, which means every inline rule runs *inside* the
@@ -136,7 +136,9 @@ function mathRule(state, silent) {
 // fragile hand-rolled parsing this codebase avoids elsewhere (see D4 on
 // execCommand). The only change from upstream is the one marked below; an
 // upgrade of the CDN version needs this diffed against the new source, not
-// just dropped in.
+// just dropped in. Diffed against 15.0.3 on 2026-12-06: the same control flow.
+// 15 normalises the label before the lookup rather than inside it, and records
+// it in `token.meta`; neither changes what this rule does.
 //
 // The stamp records the raw label text, not markdown-it's normalised form --
 // the model normalises it the way markdown-it does (modelReferenceLabels), and

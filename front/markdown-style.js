@@ -446,8 +446,8 @@ function tableTextWidth(text) {
 // why this does not look for backticks.
 // A row's cells as written, with the edge pipes taken off and the cells left
 // untrimmed, since padding is the evidence the sniff reads. **A pipe splits
-// unless a backslash is right before it**, which is markdown-it 13's rule,
-// measured: it counts no parity, so `\\|` does not split either, and it looks
+// unless a backslash is right before it**, which is markdown-it's rule,
+// measured in 13 and again in 15: it counts no parity, so `\\|` does not split either, and it looks
 // for no backticks, so a pipe in a code span splits like any other.
 function splitTableRow(line) {
   const cells = [];

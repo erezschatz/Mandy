@@ -11677,7 +11677,7 @@ compiles it with the dot. Nothing else in the repository needed a change: no
 binding, no configuration value and no compiled head. The record is in
 tasks/adopt-unities.md. Also fills `ef19e44` into the previous entry's header.
 
-## 2026-12-06 — The model suite runs markdown-it 15
+## 2026-12-06 — `763e72e` — The model suite runs markdown-it 15
 
 The root `deno.json` and `deno.lock` move the `model` suite's markdown-it from
 13.0.1 to 15.0.3, which an `ncu` run had made and the previous commit left out
@@ -11692,3 +11692,20 @@ CLAUDE.md says so, as do front/markdown-parser.js and docs/REWRITE.md, where
 the suite was still said to run 13.0.1. The comment on `modelCloneTokenInto`
 says the same as the check. The record is in tasks/markdown-it-15-suite.md. Also fills `e42dc9c`
 into the previous entry's header.
+
+## 2026-12-06 — The app runs markdown-it 15
+
+The app, the editable export and `front/input-check.html` load markdown-it
+15.0.3 from the CDN, the version the `model` suite moved to in the previous
+commit, through 15's browser build `dist/browser/markdown-it.umd.min.js`, which
+defines the same global `markdownit`. Measured first: `md.parseInline` gives
+identical tokens under both versions on every line of the repo's markdown and
+31 edge cases, the table-pipe escaping is unchanged, and `referenceAwareLink`
+has the same control flow as 15's `link` rule, which its comment now records.
+**The two versions are held together by a check**: the `model` suite fails
+when any of the three script tags names another version from the root
+`deno.json`'s, so the next `ncu` that moves the pin says which tags to move.
+The comments and docs that named 13 as the app's version name 15, and the root
+`deno.json`'s comment names all three pages as moving with its pin. sw.js
+VERSION v1.111. The record is in tasks/markdown-it-15-app.md. Also fills
+`763e72e` into the previous entry's header.

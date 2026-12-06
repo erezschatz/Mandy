@@ -1831,7 +1831,9 @@ table's. Each line says where it stands — *done and tested*, *done, untested*,
         CLAUDE.md and decided 2026-09-11: the app keeps its CDN tags, the two
         pins have to be kept in step, and `npm test` wants the network once.
         (The pins parted on 2026-12-06, when the suite took markdown-it 15
-        and the app stayed on 13.0.1: tasks/markdown-it-15-suite.md.)
+        and the app stayed on 13.0.1: tasks/markdown-it-15-suite.md. They met
+        again the same day, with a check that keeps them together:
+        tasks/markdown-it-15-app.md.)
         Per-slice coverage was what was left, so this line closed when 3 did.
 
     What this stage deliberately does not do: edit inside a table cell, or

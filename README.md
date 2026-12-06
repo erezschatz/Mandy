@@ -213,7 +213,7 @@ uses is `node:fs`, `node:path` and `node:os`.
 
 | Library | Loaded | For |
 | --- | --- | --- |
-| markdown-it 13 | eagerly | parsing markdown on the way in |
+| markdown-it 15 | eagerly | parsing markdown on the way in |
 | Turndown 7 | eagerly | serialising back to markdown on the way out |
 | MathJax 3 | on first equation | rendering `$…$` / `$$…$$` |
 | html2pdf 0.10 | on first PDF export | PDF |

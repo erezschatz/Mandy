@@ -139,7 +139,7 @@ function tableChecks(check) {
   check("and padded to width too",
     format([["a", "b"], ["", "x"]], ["", ""], { ...pipeless, aligned: true, minWidth: 1, delimiter: { fill: true } }) ===
       "a | b\n- | -\n|   | x");
-  // markdown-it 13 splits on a pipe unless a backslash is right before it, and
+  // markdown-it splits on a pipe unless a backslash is right before it, and
   // counts no parity, measured: `b\\|c` is one cell to it. A splitter that
   // read `\\` as an escaped backslash disagreed with the parser about where
   // the cells are, which is the one thing it must not do.

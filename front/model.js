@@ -2217,7 +2217,7 @@ function modelEmitLeaf(block, md, doc, width = 0) {
  *
  * A cell's markdown is its inline source with **a backslash before every
  * pipe**, whatever is in front of it already. That is the exact inverse of
- * markdown-it 13's row splitter, measured: it takes one backslash off before
+ * markdown-it's row splitter, measured in 13 and again in 15: it takes one backslash off before
  * every `|` in a row — in text, in a code span and in an equation alike, and
  * `\\|` loses one as surely as `\|` does — so an equation's `\|` norm bars
  * have to be written `\\|` to come back, and "already escaped" is not a thing
