@@ -52,7 +52,11 @@ There is no linter and no build step, and nothing is installed at the root —
 tree is [tests/browser/](tests/browser/)'s, with Playwright in it and nothing
 else; the Tests section says why), and Deno fetches what it needs itself: Hono for
 the server, and markdown-it for the model suite, both pinned by `npm:` specifier
-(`server/deno.json` and the root `deno.json`). The root config also sets
+(`server/deno.json` and the root `deno.json`). The suite's markdown-it is 15
+while the app loads 13.0.1 from the CDN; on 2026-12-06 the two parsed every
+markdown file in the repo identically, tokens and rendering, apart from the
+reference label 15 records in `meta`
+([tasks/markdown-it-15-suite.md](tasks/markdown-it-15-suite.md)). The root config also sets
 `nodeModulesDir: none`, without which `package.json`'s presence sends Deno
 looking for a `node_modules` this project does not have. So `npm test` wants the
 network on its first run and nothing after it, since Deno caches what it fetched.

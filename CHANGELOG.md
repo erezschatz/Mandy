@@ -11665,7 +11665,7 @@ sw.js VERSION v1.110. The `notify` suite gains seventeen checks and
 `file-path` one. Also fills `9ac25a8` into the
 previous entry's header.
 
-## 2026-12-06 — The Unities brought up to 0.7.5
+## 2026-12-06 — `e42dc9c` — The Unities brought up to 0.7.5
 
 docs/UNITIES.md is now the procedure dated 2026-12-06 (0.7.5), and the gate,
 its tests, both compilers and the manifest are the plugin's copies of that
@@ -11676,3 +11676,19 @@ decision heading written with a dash, a colon or a bar in place of the dot, and
 compiles it with the dot. Nothing else in the repository needed a change: no
 binding, no configuration value and no compiled head. The record is in
 tasks/adopt-unities.md. Also fills `ef19e44` into the previous entry's header.
+
+## 2026-12-06 — The model suite runs markdown-it 15
+
+The root `deno.json` and `deno.lock` move the `model` suite's markdown-it from
+13.0.1 to 15.0.3, which an `ncu` run had made and the previous commit left out
+(D64, now superseded). Under 15 the check that no token carries a `meta`
+failed, because 15 records a reference's label on a link or image as
+`{ label }`. Nothing in `front/` reads or writes `meta`, and the clone that
+shares it between undo states shares a string nobody writes, so the check now
+accepts that shape and still fails on any other. Measured first: all 65
+markdown files in the repo parse identically under both versions, tokens and
+rendering, apart from that label. The app still loads 13.0.1 from the CDN, and
+CLAUDE.md says so, as do front/markdown-parser.js and docs/REWRITE.md, where
+the suite was still said to run 13.0.1. The comment on `modelCloneTokenInto`
+says the same as the check. The record is in tasks/markdown-it-15-suite.md. Also fills `e42dc9c`
+into the previous entry's header.

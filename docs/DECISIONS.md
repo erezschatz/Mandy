@@ -1446,3 +1446,25 @@ ride along names `server/deno.json`, and this bump breaks a check where those
 did not.
 
 Source: [tasks/adopt-unities.md](../tasks/adopt-unities.md)
+
+## D65 · 2026-12-06 · The model suite takes markdown-it 15 while the app stays on 13
+
+**Decision** — The root `deno.json` and `deno.lock` move the `model` suite's
+markdown-it to 15.0.3. The check on `meta` accepts a reference's `{ label }`
+and nothing else. The app keeps loading 13.0.1 from the CDN.
+
+**Rejected** — Leaving the bump out until the app moves with it, which D64
+chose. Also copying `meta` in the token clone so that the old check passes
+unchanged, which would remove the tripwire instead of narrowing it.
+
+**Why** — D64's reason was that the suite would measure a parser the app does
+not run. Measured, the two parse every markdown file in the repo identically,
+tokens and rendering, apart from `meta`, which nothing in `front/` uses. The
+`{ label }` 15 writes is a string that nothing writes to, so sharing it between
+undo states is harmless. The check is still worth having for anything else a
+later parser might put there. It also ends the rule recorded in
+docs/REWRITE.md on 2026-09-11, that the suite's pin and the CDN's are kept in
+step; that file now points here.
+Supersedes: D64
+
+Source: [tasks/markdown-it-15-suite.md](../tasks/markdown-it-15-suite.md)

@@ -17,7 +17,9 @@
 // `configureMarkdownParser(md)` at the bottom is the only door. Nothing here
 // touches the DOM or reaches for a parser of its own: the instance is handed in,
 // which is what lets the app pass the one it built from the CDN and the suite
-// pass `npm:markdown-it@13.0.1`, with both getting the same rules.
+// pass its `npm:` one, with both getting the same rules. They are different
+// versions since 2026-12-06, the app's 13.0.1 and the suite's 15
+// (tasks/markdown-it-15-suite.md).
 
 // markdown-it has never heard of maths. `$…$` reaches MathJax only because it
 // passes through as text, which means every inline rule runs *inside* the

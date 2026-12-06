@@ -4524,7 +4524,7 @@ export default function run(check) {
     // somebody presses Ctrl+Z. So the sweep at the end of this section is the
     // check that matters, and the ones before it only say why.
 
-    let shared = 0, copied = 0, strayParent = 0, aliasOk = 0, aliasBad = 0, metas = 0;
+    let shared = 0, copied = 0, strayParent = 0, aliasOk = 0, aliasBad = 0, metas = 0, labels = 0;
 
     const tokensOf = (doc) => {
       const out = new Set();
@@ -4559,7 +4559,17 @@ export default function run(check) {
       }
       for (const b of flatFork) if (b.parent && !flatFork.includes(b.parent)) strayParent += 1;
 
-      for (const t of mine) if (t.meta !== null && t.meta !== undefined) metas += 1;
+      // markdown-it 15 records a reference's label as `{ label }`, a string
+      // nothing writes to, so sharing it is harmless. Anything else is not
+      // known to be.
+      for (const t of mine) {
+        if (t.meta === null || t.meta === undefined) continue;
+        const keys = Reflect.ownKeys(t.meta);
+        const proto = Object.getPrototypeOf(t.meta);
+        const plain = proto === null || proto === Object.prototype;
+        if (plain && keys.length === 1 && keys[0] === "label" && typeof t.meta.label === "string") labels += 1;
+        else metas += 1;
+      }
     }
 
     check(`a fork shares the document's contents rather than copying them (${shared} shared, ${copied} copied)`,
@@ -4567,7 +4577,7 @@ export default function run(check) {
     check(`while every block in it is its own object with the same id (${aliasOk} of them)`,
       aliasBad === 0 && aliasOk > 800);
     check("and every parent link points inside the fork", strayParent === 0);
-    check(`no token in the oracle carries a meta (${metas} do)`, metas === 0);
+    check(`no token in the oracle carries a meta but a reference's label (${metas} do, ${labels} labels)`, metas === 0);
 
     // --- the barrier -------------------------------------------------------
 

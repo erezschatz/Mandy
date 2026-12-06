@@ -8059,10 +8059,12 @@ function modelTextBlocks(doc, md, text) {
  * a state has no business holding a reference into a document that is still
  * being edited, and it is two numbers.
  *
- * `meta` is the one thing carried by reference. markdown-it leaves it null and
- * no rule this project configures writes one — asserted in the `model` suite
- * across all 17,946 tokens of the oracle, so a parser upgrade that starts using
- * it fails a check rather than quietly sharing whatever it holds.
+ * `meta` is the one thing carried by reference. markdown-it leaves it null,
+ * except that 15 records a reference's label on a link or image as `{ label }`,
+ * a string nothing writes to, and no rule this project configures writes one —
+ * asserted in the `model` suite across every token of the oracle, so a parser
+ * that puts anything else there fails a check rather than quietly sharing
+ * whatever it holds.
  */
 function modelCloneTokenInto(token, seen) {
   const already = seen.get(token);
