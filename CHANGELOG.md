@@ -11641,7 +11641,7 @@ rests on the code path and the `notify` suite. The light theme
 was not reported. The task file gains a section saying so, and nothing else
 changes. Also fills `a162806` into the previous entry's header.
 
-## 2026-11-30 — A repeated error is one toast, and names its file
+## 2026-11-30 — `ef19e44` — A repeated error is one toast, and names its file
 
 Three Reload all runs over one deleted file left three identical toasts
 reading "Failed to open file: File not found" (task 4.15). Errors never
@@ -11664,3 +11664,15 @@ close button outside it, so a repeat is read as its message and not as "×2".
 sw.js VERSION v1.110. The `notify` suite gains seventeen checks and
 `file-path` one. Also fills `9ac25a8` into the
 previous entry's header.
+
+## 2026-12-06 — The Unities brought up to 0.7.5
+
+docs/UNITIES.md is now the procedure dated 2026-12-06 (0.7.5), and the gate,
+its tests, both compilers and the manifest are the plugin's copies of that
+version, unchanged. What changed for Mandy is small. The gate and both
+compilers find the repository root themselves, so the commit hook gives the
+same answer when it is started in a subfolder. The record compiler also reads a
+decision heading written with a dash, a colon or a bar in place of the dot, and
+compiles it with the dot. Nothing else in the repository needed a change: no
+binding, no configuration value and no compiled head. The record is in
+tasks/adopt-unities.md. Also fills `ef19e44` into the previous entry's header.

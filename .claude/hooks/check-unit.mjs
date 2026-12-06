@@ -40,13 +40,17 @@ const mode = argv[0] ?? "--branch";
 // Only the hook modes are handed JSON on stdin; --pr must not wait on a pipe its caller left
 // open, and the hook modes wait for it only briefly (readStdin).
 const input = mode === "--pr" || process.stdin.isTTY ? {} : JSON.parse((await readStdin()) || "{}");
-const cwd = input.cwd ?? process.cwd();
 const lines = s => s.split("\n").map(l => l.trim()).filter(Boolean);
 
 
 // PreToolUse's `if` filter is best-effort; make sure this really is a commit.
 if (input.hook_event_name === "PreToolUse" &&
     !/(^|[;&|]\s*)git\s+commit\b/.test(input.tool_input?.command ?? "")) process.exit(0);
+
+// A hook hands the gate the session's folder, and a run by hand starts in the shell's;
+// either may be any folder of the repository. Git names a scene's files from the root, so
+// the root is where every file is read and every program is started.
+const cwd = repositoryRoot(input.cwd ?? process.cwd());
 
 // ---- per-repo, from CONFIG ----
 const config = readConfig();
@@ -473,17 +477,25 @@ function contents(file, absent = "") {   // the file as this scene has it
   } catch { return absent; }
 }
 function sha256(text) { return createHash("sha256").update(text.replace(/\r\n/g, "\n")).digest("hex"); }
+// The gate cannot answer: it is not in a repository, or the configuration is missing or
+// broken. The person fixes that: refused at a commit and sent back once at a Stop, whose
+// second pass lets the turn end.
+function unusable(message) {
+  if (input.hook_event_name === "Stop" && input.stop_hook_active) {
+    console.log(JSON.stringify({ systemMessage: message }));
+    process.exit(0);
+  }
+  console.error(message);
+  process.exit(2);
+}
+function repositoryRoot(folder) {
+  const found = spawnSync("git", ["rev-parse", "--show-toplevel"], { cwd: folder, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  const root = found.status === 0 ? found.stdout.trim() : "";
+  if (!root) unusable(`${folder} is not inside a git repository's work tree; the gate reads a scene from git.`);
+  return root;
+}
 function readConfig() {
-  // The configuration missing or broken is an incomplete adoption, which the person fixes:
-  // refused at a commit and sent back once at a Stop, whose second pass lets the turn end.
-  const fail = message => {
-    if (input.hook_event_name === "Stop" && input.stop_hook_active) {
-      console.log(JSON.stringify({ systemMessage: message }));
-      process.exit(0);
-    }
-    console.error(message);
-    process.exit(2);
-  };
+  const fail = unusable;
   const path = join(cwd, CONFIG);
   if (!existsSync(path)) fail(`${CONFIG} is missing; it holds this repository's roles and staging (UNITIES.md, Appendix A).`);
   let c;

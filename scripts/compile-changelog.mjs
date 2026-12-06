@@ -26,6 +26,10 @@ const git = args => {
 // A Windows checkout commits and hands back CRLF line endings, and some editors put a
 // byte-order mark first; neither is content.
 const lf = text => text.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n");
+// Every path below, and git's own `tasks/`, is from the repository root. Started in a
+// subfolder, move there first.
+const root = git(["rev-parse", "--show-toplevel"]);
+if (root !== process.cwd()) process.chdir(root);
 const lastTag = () => { try { return git(["describe", "--tags", "--abbrev=0"]); } catch { return ""; } };
 const since = sinceIdx >= 0 ? argv[sinceIdx + 1] : (lastTag() || git(["rev-list", "--max-parents=0", "HEAD"]));
 

@@ -1,4 +1,4 @@
-<!-- UNITIES.md 2026-11-26 · 0.7.0. Master copy: the unities-project skill folder (plugin `unities`). -->
+<!-- UNITIES.md 2026-12-06 · 0.7.5. Master copy: the unities-project skill folder (plugin `unities`). -->
 
 # UNITIES.md — adopting the Unities in a repository
 
@@ -373,10 +373,15 @@ clock — so running it twice changes nothing, and the gate can compare its outp
 what is committed.
 
 - **Numbers.** A decision is written without a number, under `### YYYY-MM-DD · title`.
-  The compiler gives it the next `D<n>` the first time it compiles it and never changes
-  it afterwards, so two people cannot claim the same number, and a number seen in
+  The compiler gives the decision the next `D<n>` the first time it compiles it and never
+  changes it afterwards, so two people cannot claim the same number, and a number seen in
   `docs/DECISIONS.md` is safe to cite (`Supersedes: D7`). Until it is compiled, a
-  decision is referred to by its task file and title.
+  decision is referred to by its task file and title. The dot is the form to write, but
+  the compiler also reads `•`, `-`, `–`, `—`, `:` or `|` followed by whitespace, or
+  whitespace alone before a title that starts with an ASCII letter or digit, and
+  compiles the heading with the dot; the task file is left as written. Any other
+  character there, a missing title or a date in another shape is refused with the line
+  quoted.
 - **The merge man.** Strict: the commit is the merge. Run `npm run record` before
   committing; the compiled files ride in the same commit and the gate refuses a commit
   where they are out of date. Adapted: nobody's pull request touches the compiled files.
@@ -976,6 +981,13 @@ The gate and both compilers read the files of a repository (task files, the comp
 files, the changelog, the configuration and the manifest, in the work tree and from
 git) with CRLF line endings as LF and without a leading byte-order mark, so a Windows
 checkout gets the answer a Linux one gets.
+All three find the repository root themselves and read and write from there, so each
+gives the same answer started in any folder of the repository: an agent's session, and
+so the hook it starts, is often in a subfolder. The gate and the changelog compiler ask
+git for the root; the record compiler, which starts no program (Appendix H), takes the
+nearest folder, from the one it was started in upward, that holds `.git` or the
+configuration. Outside a
+repository the gate stops and says so.
 
 **The configuration** is `.claude/hooks/unities.json`, written by the adoption from
 Phase 3. The gate reads it from the repository it runs in, and stops with an error naming
@@ -1414,7 +1426,10 @@ split on spaces into a command and its arguments, so it holds no quotes, pipes o
 variables. The script itself is not edited. The record compiler starts no program; it
 reads `tasks/` and writes the two files in `docs/` (`deno run --allow-read
 --allow-write=docs scripts/compile-record.mjs`), and gets a `record` entry in the task
-runner beside `changelog`.
+runner beside `changelog`. Under Deno, start a compiler at the repository root, as the
+task runner does: Deno reads a relative `--allow-write` path from the folder it was
+started in, so a compiler started in a subfolder finds the root (Appendix A) and is then
+refused the write there, with `NotCapable` naming the path.
 
 The scripts start git, and the runtime in `run`, by name with a list of arguments, never
 through a shell, so `--allow-run` names only those. `--allow-env` is whole: Deno refuses

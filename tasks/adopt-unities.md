@@ -287,6 +287,26 @@ answered. The commit still refuses, through the `PreToolUse` hook and
 `.githooks/pre-commit`.
 Supersedes: D23
 
+### 2026-12-06 · The markdown-it 15 bump is not taken with the 0.7.5 upgrade
+
+**Decision** — The root `deno.json` and `deno.lock`, which an `ncu` run moved
+from markdown-it 13.0.1 to 15.0.3, stay out of the commit that brings the
+Unities up to 0.7.5. They are left in the tree for the work that moves the app
+and the suite to 15 together.
+
+**Rejected** — Taking the bump with this commit, either as it is, which commits
+a failing `model` check ("no token in the oracle carries a meta"), or with the
+token clone copying `meta` so that the check passes.
+
+**Why** — The app loads markdown-it 13.0.1 from the CDN, and the suite exists to
+parse with the same configuration as the app. Making the check pass would leave
+the suite measuring a parser the app does not run, with nothing failing to say
+so. Version 15 also records a reference's label in `token.meta`, which is close
+to what `referenceAwareLink` exists to do, so the upgrade needs a design
+decision about that rule rather than a patch. The rule that dependency bumps
+ride along names `server/deno.json`, and this bump breaks a check where those
+did not.
+
 ## What was done
 
 2026-11-14: **brought up to the procedure dated 2026-11-11 (0.4.0).** The
@@ -491,3 +511,53 @@ beyond the lines named here.
 
 Status: done
 Reviewed by: a read-only subagent that had not seen the work, carrying out docs/reviewer.md against the staged diff. It confirmed by command that the planted files equal the 0.7.0 masters and the manifest's hashes, the two commit hashes, the compiled record, and that no standing file still describes a turn sent back or `/bin/sh`. It found this record accurate and one fault in tasks/unities-plugin-asks.md's, fixed before the commit. It did not rerun the hooks suite or the probes.
+
+## What was done
+
+2026-12-06: **brought up to the procedure dated 2026-12-06 (0.7.5).** The
+planted docs/UNITIES.md was 0.7.0 of 2026-11-26 and was replaced with the
+master from the plugin's 0.7.5 skill folder. The four planted copies matched
+the 0.7.0 manifest's hashes before the copy, so no local change was lost.
+
+- **The files**: the gate, its tests, both compilers and the manifest were
+  copied from the plugin unchanged, and the manifest now reads 0.7.5.
+- **What 0.7.5 changes**: three passages of the procedure. The gate and the
+  changelog compiler ask git for the repository root, and the record compiler
+  walks up to the nearest folder holding `.git` or the configuration, so each
+  gives the same answer started in any folder (Appendix A). Outside a git work
+  tree the gate now refuses with exit 2, or says so in a second-pass `Stop`'s
+  message, where it used to run from the payload's `cwd`. The record compiler
+  reads a decision heading with `•`, `-`, `–`, `—`, `:` or `|` in place of the
+  dot (4.5). Under Deno a compiler is started at the root, as `deno task record`
+  already does (Appendix H).
+- **Nothing else moved**: none of the changed passages is a compiled head,
+  tasks/README.md, tasks/_template.md or docs/reviewer.md, and no binding or
+  configuration value changes. The hooks in `.claude/settings.json` and
+  `.githooks/pre-commit` already grant `--allow-run=git,deno`.
+- **Left in the tree**: the root `deno.json` and `deno.lock` carry an `ncu`
+  bump of the model suite's markdown-it from 13.0.1 to 15.0.3, and are not in
+  this commit. Under it the `model` suite fails one check, "no token in the
+  oracle carries a meta", because 15 records a reference's label in
+  `token.meta`. The app still loads 13.0.1 from the CDN, so taking the bump
+  alone would have the suite parse with a different parser from the app's. The
+  bump is its own piece of work, not part of this one; the decision above
+  says why.
+
+**Verification**, under Deno 2.9.8 and Node 26.14.0:
+
+- `deno task hooks:test`: 120 passed, 1 skipped, none failed.
+- `compile-record.mjs --check` exits 0.
+- `--branch HEAD` exits 0 started at the root and started in `front/`.
+- A lone file staged in `front/`, in a temporary index, is refused with exit
+  2, naming no doc change and no task change: by `--staged` started at the
+  root, the same started in `server/`, and `.githooks/pre-commit`.
+- An edited `scripts/compile-record.mjs`, staged the same way, is refused as a
+  planted file that differs from the plugin's, and was put back to the
+  manifest's hash.
+
+Not run: the `PreToolUse` and `Stop` payload probes, since neither binding nor
+the code paths they reach changed beyond the root lookup the subfolder probes
+cover. The fresh-session test was not repeated.
+
+Status: done
+Reviewed by: a read-only subagent that had not seen the work, carrying out docs/reviewer.md against the staged diff. It confirmed by command that the planted files, the runbook and the manifest equal the 0.7.5 masters, that the old copies matched the 0.7.0 hashes, the backfilled `ef19e44`, the three changed passages, the hooks' `--allow-run=git,deno`, and the compiled record. It found two gaps: the gate's new refusal outside a repository was missing from this section, and leaving the markdown-it bump out had no decision. Both were fixed before the commit. It did not rerun the hooks suite, the probes or the `model` suite.

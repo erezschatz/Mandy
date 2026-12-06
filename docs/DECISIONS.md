@@ -1424,3 +1424,25 @@ working. Nobody takes an error back through its handle, so for the errors this
 task is about the close button is what removes one, and it still does at once.
 
 Source: [tasks/4.15-repeated-error-toasts.md](../tasks/4.15-repeated-error-toasts.md)
+
+## D64 · 2026-12-06 · The markdown-it 15 bump is not taken with the 0.7.5 upgrade
+
+**Decision** — The root `deno.json` and `deno.lock`, which an `ncu` run moved
+from markdown-it 13.0.1 to 15.0.3, stay out of the commit that brings the
+Unities up to 0.7.5. They are left in the tree for the work that moves the app
+and the suite to 15 together.
+
+**Rejected** — Taking the bump with this commit, either as it is, which commits
+a failing `model` check ("no token in the oracle carries a meta"), or with the
+token clone copying `meta` so that the check passes.
+
+**Why** — The app loads markdown-it 13.0.1 from the CDN, and the suite exists to
+parse with the same configuration as the app. Making the check pass would leave
+the suite measuring a parser the app does not run, with nothing failing to say
+so. Version 15 also records a reference's label in `token.meta`, which is close
+to what `referenceAwareLink` exists to do, so the upgrade needs a design
+decision about that rule rather than a patch. The rule that dependency bumps
+ride along names `server/deno.json`, and this bump breaks a check where those
+did not.
+
+Source: [tasks/adopt-unities.md](../tasks/adopt-unities.md)

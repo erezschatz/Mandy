@@ -15,6 +15,20 @@
 //               itself is invalid (a compiled decision removed or retitled, a duplicate)
 //               or the configuration cannot be read for "plan"
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+
+// The one per-repo value here is "plan", from the gate's configuration.
+const CONFIG = ".claude/hooks/unities.json";
+// Every path below is from the repository root. Started in a subfolder, move there first.
+// The root is found without git, which this script does not start: the nearest folder,
+// from the one it was started in upward, that holds `.git` or the gate's configuration.
+// The configuration counts because a work tree whose git directory is elsewhere has no
+// `.git`, and a folder above it may. Where no folder holds either, the folder it was
+// started in is taken for the root.
+const isRoot = folder => existsSync(join(folder, ".git")) || existsSync(join(folder, CONFIG));
+let root = process.cwd();
+while (!isRoot(root) && dirname(root) !== root) root = dirname(root);
+if (isRoot(root) && root !== process.cwd()) process.chdir(root);
 
 // Fixed, not per-repo: the gate looks for the compiled files at these paths.
 const TASKS = "tasks";
@@ -25,8 +39,7 @@ const invalid = message => { console.error(`Invalid record: ${message}`); proces
 // Every file is read through this. A Windows checkout hands back CRLF line endings, and
 // some editors put a byte-order mark first; neither is content.
 const read = path => readFileSync(path, "utf8").replace(/^\uFEFF/, "").replace(/\r\n/g, "\n");
-// The one per-repo value here, from the gate's configuration: "plan": false.
-const CONFIG = ".claude/hooks/unities.json";
+// "plan": false, and docs/PLAN.md is neither written nor checked.
 const unreadable = message => { console.error(`${CONFIG}: ${message}`); process.exit(3); };
 let config = {};
 if (existsSync(CONFIG)) try { config = JSON.parse(read(CONFIG)); } catch (e) { unreadable(`not valid JSON: ${e.message}`); }
@@ -68,9 +81,16 @@ for (const name of names) {
   for (const line of text.split("\n")) {
     if (/^## /.test(line)) { inDecisions = /^## Decisions\s*$/.test(line); current = null; continue; }
     if (!inDecisions) continue;
-    const head = /^### (\d{4}-\d{2}-\d{2}) · (.+)$/.exec(line);
+    // A bullet, a hyphen, a dash, a colon or a bar where the dot belongs is read as the
+    // dot, and so is whitespace alone before a title that starts with an ASCII letter or
+    // digit; the key below is built with the dot whatever the heading used. Anything else
+    // between the date and the title is refused, not taken into the title, because a
+    // compiled title can never be corrected (a lookalike of the dot would stay in it).
+    // ASCII only, since Unicode counts some lookalikes (U+A78F, U+30FC) as letters.
+    const head = /^### (\d{4}-\d{2}-\d{2})(?:\s*[·•\-–—:|]\s+(\S.*)|\s+([A-Za-z0-9].*))$/.exec(line);
     if (head) {
-      current = { key: `${head[1]} · ${head[2].trim()}`, date: head[1], title: head[2].trim(), file, order: decisions.length, body: [] };
+      const title = (head[2] ?? head[3]).trim();
+      current = { key: `${head[1]} · ${title}`, date: head[1], title, file, order: decisions.length, body: [] };
       decisions.push(current);
     } else if (/^### /.test(line)) invalid(`${file}: a decision heading is "### YYYY-MM-DD · title", got "${line}"`);
     else if (current) current.body.push(line);
