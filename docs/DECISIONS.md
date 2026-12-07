@@ -1744,3 +1744,35 @@ Source: [tasks/dragged-block-start.md](../tasks/dragged-block-start.md)
 **Why** — The tail's length moves the cursor for every node after the link, so any disagreement with the parser throws as the file opens; the rule the parser used is the only measure that cannot disagree with it.
 
 Source: [tasks/raw-spelling-alt-and-label.md](../tasks/raw-spelling-alt-and-label.md)
+
+## D96 · 2026-12-07 · The check compares the whole document, read back from what a save writes
+
+**Decision** — `modelVerifyWrite` parses the whole document's written markdown and compares it with the model leaf by leaf: kind, container chain, inline signature, and source content.
+**Rejected** — extending `modelInlineReadable` to every edit, which judges one block's inline text and cannot see a line that has become a heading, a list or a definition, or a block merged into its neighbour; checking only the edited block, which misses an edit changing how a neighbour reads.
+**Why** — the bugs the typing series found were changes of reading, and several were of a neighbour or of a block's kind, which only a whole-document read sees.
+
+Source: [tasks/write-read-back-check.md](../tasks/write-read-back-check.md)
+
+## D97 · 2026-12-07 · An empty paragraph the emitter writes as nothing is not compared
+
+**Decision** — the exemption is stated by position, never read off the joiner, and the position is read off the empty paragraph's nearest enclosing container. Where that is the top level or a quote — a quote at any depth, one inside a list item included — an empty paragraph between two blocks is compared, as the gap a save writes as a blank line (D20), and one first or last is left out: the one `modelEnsureBlock` adds after a trailing table or rule, the ones Enter leaves at a document's end, one at a document's start. Where the nearest container is a list item — one inside a quote included — it is left out wherever it sits.
+**Rejected** — comparing every leaf, which reports a divergence on every document ending in a table and every Enter at the end; leaving out every empty paragraph, which would hide a gap that a save loses; deriving the exemption from `modelGapIds`, which would let the joiner judge itself.
+**Why** — the edges and the list item are places the caret can go and the file cannot hold, by design; a gap between blocks is content, at the top level and in a quote alike, and the check is for content a save changes.
+
+Source: [tasks/write-read-back-check.md](../tasks/write-read-back-check.md)
+
+## D98 · 2026-12-07 · A divergence the check must reject is handed to it as written markdown
+
+**Decision** — `modelVerifyWrite` takes what was written as a parameter, defaulting to what a save writes, and the `model` suite hands it markdown that reads back as another tree to show it rejects one.
+**Rejected** — producing each divergence through the real emitter, which needs an edit the emitter gets wrong today, so a fixed bug would take its must-reject case with it; disabling one of the emitter's guards to produce one, which tests a program that does not ship.
+**Why** — what is being tested is the comparison, and it should be shown to reject divergent bytes whatever the emitter currently does; the emitter's own correctness is what the harness and the fuzz test.
+
+Source: [tasks/write-read-back-check.md](../tasks/write-read-back-check.md)
+
+## D99 · 2026-12-07 · The fuzz drives the input layer's handlers, not the model's functions
+
+**Decision** — stage 3's fuzz raises the events a person's edit raises and lets `model-input.js` handle them against the real model, with `tests/dom.mjs` as the page.
+**Rejected** — calling `modelInlineSplice` and the other model functions directly from the `model` suite, which skips mark inheritance, retargeting, the maths settling and the whole drop path, where several of the series' fixes sit; driving it through Playwright, which is the real path but costs seconds a case and could not run the thousands of edits a fuzz needs.
+**Why** — a fuzz is worth what it reaches, and the bugs were in the path a keystroke takes, not only in the model underneath it.
+
+Source: [tasks/write-read-back-check.md](../tasks/write-read-back-check.md)

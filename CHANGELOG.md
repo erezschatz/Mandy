@@ -12380,7 +12380,7 @@ the last item of its open list closed.
 
 Also fills `439455f` into the previous entry's header.
 
-## 2026-12-07 — An image's alt text with `&amp;`, and a reference label with `\]`, open
+## 2026-12-07 — `f91db21` — An image's alt text with `&amp;`, and a reference label with `\]`, open
 
 Two shapes still threw "cannot recover the raw spelling" as a file opened,
 so a file holding either did not open and a paste of either was refused.
@@ -12400,3 +12400,30 @@ image command and inside the link's text, all failing before the fix.
 and the record.
 
 Also fills `61e09b7` into the previous entry's header.
+
+## 2026-12-07 — A plan for checking that what is written reads back as shown
+
+tasks/write-read-back-check.md is new, and plans only: nothing is built yet.
+The typing-fix series found its bugs one review at a time because nothing
+compares the whole document's tree with what a save writes and reads back.
+The screen is drawn from the tree, so it always looks right, and
+`modelVerifyRender` compares only the two of those; `modelInlineReadable`
+asks the question, but only inside the format commands and only of one
+block's inline text. The plan adds the whole check.
+- Stage one writes `modelVerifyWrite`, which parses what a save writes and
+  compares it with the tree leaf by leaf, and measures what it costs in the
+  three engines.
+- Stage two runs it on every edit in the Playwright harness, listening for the
+  editor's `input` event, where a divergence fails the test, and gives every
+  divergence it finds a task file of its own.
+- Stage three adds a seeded fuzz of random edits driven through the input
+  layer's own handlers.
+- Stage four, what the running app does when the check fails — warn, refuse
+  the edit, or leave it to the suites — is left for Erez to decide, with the
+  cost in hand.
+
+Four decisions are entered: the check reads the whole document, an empty
+paragraph is compared only where the file can hold one, the check is shown
+divergent markdown directly, and the fuzz drives the input layer.
+
+Also fills `f91db21` into the previous entry's header.
