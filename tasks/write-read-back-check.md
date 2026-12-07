@@ -124,6 +124,31 @@ the app; the fourth is a decision for Erez before anything is built.
      its record.
    - **What it finds** goes the same way as in stage 2: a task file, and the
      known list until it is fixed.
+   - **The DOM it needs, written 2026-12-07 before it was built.**
+     `tests/dom.mjs` cannot carry the typing path: the model renders through
+     `insertAdjacentHTML`, and `makeEl` keeps HTML as a string, has no text
+     node with `data`, no `Range` and no `Selection`. So the stage starts with
+     a second, separate stand-in in `tests/dom.mjs`, `makeDocument()`,
+     leaving `makeEl` and every suite on it untouched:
+     - a node tree — element, text, document — with the tree operations the
+       model and the input layer call, listed by reading both files;
+     - a parser for HTML markdown-it writes with `html` off, which is
+       well-formed and small: tags, attributes, the five entities, void
+       elements, and nothing else, refusing what it does not know rather
+       than guessing;
+     - a `Range` and a `Selection` holding container and offset pairs, and
+       `caretPositionFromPoint`, which the fuzz answers with the position it
+       is dropping at, since turning coordinates into a position is the
+       engine's half of a drop.
+     The fuzz itself is `tests/write-fuzz.test.mjs`, a suite of `npm test`:
+     the real `markdown-parser.js`, `markdown-style.js`, `model.js` and
+     `model-input.js` over that document, each fixture loaded through
+     `modelLoad`, and each edit raised as an event on the editor with a target
+     range made from a model position through `modelDomLocate` — *corrected at
+     stage 3: through `modelDomPosition`, which names a DOM position for a
+     model one; `modelDomLocate` goes the other way.* It does not
+     load `app.js`, so the write is `modelDocumentMarkdown` at the fixture's
+     sniffed width, which is what `currentModelMarkdown()` asks.
 4. **What the running app does when the check fails — undecided.** Erez's
    call, written down here before anything is built:
    - *Warn only.* The check runs in the app too and, on a divergence, tells
@@ -155,7 +180,7 @@ is not started until Erez has chosen.
 - [x] `modelVerifyWrite` accepts every oracle file with every leaf touched and rejects each divergent `written` in the `model` suite
 - [x] A character typed, an in-block delete and a composition's end, each with the check on → the check has run after each
 - [x] A Playwright run in three engines with the check on fails on no divergence missing from `model-page.mjs`'s known list, and every entry on that list names a task file
-- [ ] The fuzz runs through `model-input.js`'s handlers, seeded, and reports a failing case as a seed, a document and a shortest edit sequence
+- [x] The fuzz runs through `model-input.js`'s handlers, seeded, and reports a failing case as a seed, a document and a shortest edit sequence
 - [ ] Stage 4's choice is recorded as a decision in this file, with the check's measured cost in three engines on the longest fixture
 
 ## Decisions
@@ -238,6 +263,30 @@ is not started until Erez has chosen.
 **Rejected** — one entry per failing test, matched on its text, which lists the same fault once for every test that happens to reach it and misses the next test that does.
 **Why** — the list says which faults are known, and a fault is a shape; since the check reports every differing leaf, one line each, and compares a leaf's content whatever its kind, a narrow shape still lets any other divergence through to fail the run. The tightness entry covers any tightness-only flip, wider than the two edits its task file names, and the task owns them all.
 
+### 2026-12-07 · After a known divergence the fuzz goes on from the file as written
+
+**Decision** — when every leaf that differs is owned by a known entry, the run is not a failure: the page is loaded afresh from the bytes the save wrote, and the run's remaining edits are made to that, which is the document a person who saved there and reopened would have.
+**Rejected** — stopping the run there, which ends most runs early, since every fixture has a heading over a wrapped paragraph and a join there is the commonest known fault, so most edits would never be made; going on with the tree, whose later edits each rediscover the same fault under another shape, which is how the first run reported each cause several times over.
+**Why** — the fuzz is worth the edits it makes, and the reopened file is a real document; a failure after a known one is still shrunk, and the shortened run drops the known fault when it is not needed.
+
+### 2026-12-07 · The fuzz's known divergences are told by predicates on the report
+
+**Decision** — each entry on the fuzz's known list is a function of one differing leaf's report and of the edit just made, as narrow as its cause allows, naming the task that owns it and holding that task's reproduction, which the suite checks it still matches; an entry marked `shifts` is a fault that changes how many leaves or containers the file reads back, and no report after it in the same check is judged; a report missing one side is never known; and an entry that neither the run nor its reproduction reaches fails the suite, counted entry by entry.
+**Rejected** — the stage 2 list's regular expressions over the report's JSON, which cannot say "the text with one space taken out" or "the next item's number after the paragraph's text"; one entry per failing seed and fixture, which moves with any change to the model; leaving an unreached entry quiet, which keeps an entry long after its fix.
+**Why** — a fault is a shape, as the stage 2 decision says; a join that cuts a heading in two moves every later leaf against its partner, and judging those pairs reports the same fault again; an entry that stops matching is a fix landing or the run no longer reaching the fault, and either wants a person to look.
+
+### 2026-12-07 · The fuzz raises the events around an edit that the input layer listens for
+
+**Decision** — every selection the fuzz sets raises `selectionchange` on the document, and Enter, Backspace and a typed string are each preceded by a `keydown` on the editor, whose `preventDefault` stops the `beforeinput`, as an engine's does; `mousedown`, the clipboard events, `paste`, the composition events, `dragenter` and `dragover` are not raised.
+**Rejected** — raising only the `beforeinput`, which the first build did, and which leaves typed maths unsettled, carried marks unread and Backspace at a quote's start unasked, so the writes the digit-after-equation fixes guard were never checked.
+**Why** — a keystroke's path is the events around it as well as the edit; the ones left out belong to edits the fuzz does not make (a click, the clipboard, an IME), and a drag's own `dragstart`, `drop` and `dragend` are raised.
+
+### 2026-12-07 · The fuzz runs the fixtures under a dozen kilobytes
+
+**Decision** — `torture.md`, `hand-check.md`, `undo-check.md`, `break-test.md` (read, never saved) and `crlf.md`, six seeds each, sixty planned edits a run.
+**Rejected** — adding `format-check.md`, three times the next in size, which took the run from about five seconds to about twenty, since every edit writes and parses the whole document; it was run once and what it found is recorded in [mark-edge-punctuation.md](mark-edge-punctuation.md).
+**Why** — `npm test` is run on every change, and the fuzz is one suite of it; the five files between them hold headings, lists at several depths, quotes, tables padded and compact, code, links and autolinks, and CRLF line endings.
+
 ## Review · 2026-12-07
 
 ### The harness check would not run after a keystroke
@@ -286,7 +335,7 @@ is not started until Erez has chosen.
 - [x] A document ending on a table, loaded with the check on → no divergence reported
 - [x] Enter at the end of a document → no divergence reported
 - [x] An empty paragraph between two top-level paragraphs (D20 gap) → written as a blank line, read back, no divergence reported
-- [ ] A typed line that becomes a lazy continuation of the block before it → reported
+- [x] A typed line that becomes a lazy continuation of the block before it → reported
 
 **Not asked** — changing what `modelJoinBlocks` writes.
 
@@ -296,8 +345,8 @@ is not started until Erez has chosen.
 
 **Done when**
 
-- [ ] A fuzz-typed character → goes through the same code path a real `insertText` takes, or the task file records that it doesn't and why (a Decision with the rejected alternative)
-- [ ] A fuzz drag → goes through the drop path the app uses, or is recorded as out of reach the same way
+- [x] A fuzz-typed character → goes through the same code path a real `insertText` takes, or the task file records that it doesn't and why (a Decision with the rejected alternative)
+- [x] A fuzz drag → goes through the drop path the app uses, or is recorded as out of reach the same way
 - [ ] Stage 4's recorded cost → states the engine it was measured in and that it covers write + parse + compare on the longest fixture
 
 **Not asked** — a DOM-backed fuzz harness, unless the decision chooses one.
@@ -631,3 +680,116 @@ Reviewed by: a read-only reader subagent that had not seen the work, carrying ou
 - [x] The `model` suite → reports it past the first difference, and fails once the fix lands
 
 **Not asked** — the fix.
+
+## What was done
+
+2026-12-07, stage 3: the fuzz, `tests/write-fuzz.test.mjs`, a suite of `npm
+test`. **Done and tested** under Deno; nothing in `front/` changes.
+
+- **The page.** `tests/dom.mjs` is extended, as the plan's stage 3 said it
+  would be, with `makeDocument()`: a node tree, a parser for the HTML
+  markdown-it writes, a `Range`, a `Selection` and `caretPositionFromPoint`.
+  `makeEl` and every suite on it are untouched.
+- **The run.** Five fixtures, six seeds each, edits drawn from a seeded
+  generator: typing markdown's punctuation and ordinary text, deleting a
+  range, Enter, Backspace at a block's start, bold, italic or strike over a
+  range, and a drag. Each is raised on the editor as an event — `beforeinput`
+  with a target range from `modelDomPosition`, `modelInputFormat` over a
+  selection, `dragstart` and `drop` — with the `selectionchange` and
+  `keydown` an engine raises around it, and `model-input.js` handles it. After
+  each, the document is written by `modelDocumentMarkdown` at the fixture's
+  sniffed width and `modelVerifyWrite` reads it back. A failure, or a throw, is
+  reported as the seed, the fixture and the edits, shrunk one at a time to the
+  shortest run that still fails. The counts are in the check's label.
+- **What it found**: ten causes, each with a task file and a known entry —
+  [paragraph-joined-into-heading.md](paragraph-joined-into-heading.md),
+  [touching-code-spans.md](touching-code-spans.md),
+  [join-leaves-empty-item.md](join-leaves-empty-item.md),
+  [ordered-list-loses-first-item.md](ordered-list-loses-first-item.md),
+  [adjacent-lists-merge.md](adjacent-lists-merge.md),
+  [joined-literal-delimiters.md](joined-literal-delimiters.md),
+  [backslash-ending-a-cell.md](backslash-ending-a-cell.md),
+  [struck-edge-space.md](struck-edge-space.md), which is a question for Erez
+  rather than a fault, and two left open by earlier tasks and now given their
+  own, [autolink-edited-keeps-address.md](autolink-edited-keeps-address.md),
+  which also takes typing inside an autolink, and
+  [mark-edge-punctuation.md](mark-edge-punctuation.md). It also reaches four
+  already owned: the two wrap faults, the tightness flip, and Enter in a
+  loose item. Each was reproduced on a document of a few lines before its
+  task file was written, and none is fixed here.
+- **The lazy continuation** the plan's first reading asked to see reported is
+  reached by a join, not by typing: inside an item, an ordered list whose
+  first item is joined away is written straight after the paragraph and reads
+  as its text. The suite pins that the check reports it.
+- **What it does not reach.** The engine: what a real keyboard, IME, mouse or
+  clipboard raises. The fuzz builds the target range an engine would hand
+  over, and `modelInputSpan` reads it as the engine's. It raises no
+  `mousedown`, clipboard, `paste`, composition, `dragenter` or `dragover`
+  event, so the listeners on those are not reached. Undo, paste, Tab and the
+  link and code commands are not among its edits.
+- **`npm test`** passes, every suite.
+
+Stage 4 waiting on Erez.
+
+Reviewed by: a read-only reader subagent that had not seen the work, carrying out docs/reviewer.md against the staged diff and this file; it replayed every new task file's reproduction and ran `npm test`. Its four findings are in the Review below, with what answers each. No design reader: the commit changes no source in `front/` or `server/`.
+
+## Review · 2026-12-07 · stage 3
+
+### The fuzz raised no `selectionchange` or `keydown`, so part of a keystroke's path was never reached
+
+**Found** — `apply` raised only `beforeinput`, the drag events or a direct `modelInputFormat`; `model-input.js` settles typed maths, carried marks and atoms on `selectionchange`, and reads Backspace at a quote's start and Enter's shift on `keydown`. A typed `$x$` stayed text in the fuzz where the app makes it an equation.
+
+**Done when**
+
+- [x] `hello world`, ` $x$` typed after `hello`, then a fuzz edit somewhere else → the tree holds `$x$` as an equation, as the app's does after a caret move, or a decision in this file records that the fuzz raises no `selectionchange`, and why
+- [x] A fuzz Enter or Backspace → preceded by the `keydown` the app's listener receives, or the same decision names `keydown` as not raised
+- [x] The record's "What it does not reach", the CHANGELOG entry and tests.md's `write-fuzz` paragraph → name every app listener the fuzz does not raise
+- [x] The insertText, deletion, drop and format paths the fuzz reaches now → unchanged
+
+**Not asked** — adding undo, paste, Tab or the link and code commands to the fuzz's edits.
+
+Answered by raising both, with the decision above; the suite pins the equation case. With them raised the run found a drag carrying a paragraph's line breaks into a heading, now in [paragraph-joined-into-heading.md](paragraph-joined-into-heading.md) with a pinned reproduction, and a mark's delimiter against a code span's backtick, a shape of [mark-edge-punctuation.md](mark-edge-punctuation.md)'s.
+
+### Typing inside an autolink diverged, and the fuzz filed it under a task about cutting one
+
+**Found** — the autolink entry matched any link whose address differs where the character is the same, which takes typing inside an autolink, and an inline link written wrong; the task named only cutting.
+
+**Done when**
+
+- [x] `x <http://x.com/ab> y`, `a` typed after `x.c` → reported by the fuzz as unknown, or owned by a task file whose Context and box name typing inside an autolink
+- [x] An inline link `[t](u)` whose written destination reads back as another address → not matched by the autolink entry
+- [x] `x <https://a.com/menu> y`, Enter after `/m` → still matched by the `autolink-split.md` entry
+- [x] Every other autolink case the run reaches now → matched by exactly the task whose file describes it
+
+**Not asked** — the fix to either divergence.
+
+Answered by renaming the task [autolink-edited-keeps-address.md](autolink-edited-keeps-address.md), whose Context and boxes name typing and cutting, both pinned; the entry now requires the read-back link's text to hold its address, which an autolink's does and an inline link's text, as a rule, does not.
+
+### Several known entries matched a wider class than their task's cause
+
+**Found** — the mark-edge entry took any marked character read back as a delimiter; join-leaves-empty-item any re-nesting; adjacent-lists-merge a case the reader read as an emptied item crossing two lists; enter-in-loose-item any paragraph read back empty.
+
+**Done when**
+
+- [x] Italic over `b` in `abc` written as `a_b_c` (a hypothetical regression) → reported as unknown, not matched by the mark-edge entry
+- [ ] `undo-check.md`'s parent-item join described above → matched by `join-leaves-empty-item.md`'s entry, or by none, but not by `adjacent-lists-merge.md`'s
+- [x] A paragraph read back as `empty` outside a loose item, after an edit other than Enter → not matched by the `enter-in-loose-item.md` entry
+- [x] Each new task file's own reproduction → still matched by its own entry, and the full run still passes with every task still reached
+
+**Not asked** — fixing any of the faults.
+
+Answered by matching each entry on the edit just made as well — a join for the join faults, Enter for the loose item, typing for the cell — and by narrowing shapes: the mark-edge entry needs a delimiter run with punctuation on one side and a letter on the other, or against a code span; Enter in a loose item needs a loose paragraph in an item. The second box is left open, and is Erez's to strike or keep: the single join it names (`undo-check.md`, Backspace at the start of the paragraph after `- An item that never moves.`) removes the only paragraph between that list and `- A parent item.`'s, and the file writes the two lists with a blank line between them, which is two lists merging — matched by `adjacent-lists-merge.md`'s entry and, on that reading, rightly. A run that then joins `A parent item.` into the item above as well leaves its nested list as `join-leaves-empty-item.md` describes, and that entry takes it, across two lists too, since it no longer asks for one top-level list.
+
+### An entry the run never reached passed, because "still reached" was counted per task
+
+**Found** — the ordered list task owns two entries; the list-start one was reached by nothing, and the check counted by task.
+
+**Done when**
+
+- [x] Every entry in `KNOWN` → reached by the run or by a pinned case in the suite, and the suite fails if any single entry goes unreached
+- [x] `p`, a blank line, `1. a`, `2. b`, Backspace at the start of `a` → pinned in the suite as matched by the list-start entry
+- [x] Every entry reached today → still reported as reached, with its count
+
+**Not asked** — changing which tasks own which entries beyond the findings above.
+
+Answered by counting per entry and by giving every entry its task file's reproduction where one is a few lines long; the two wrap faults and the tightness flip have none and rest on the run.

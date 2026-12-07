@@ -18,6 +18,7 @@ const SUITES = [
   ["undo", "./undo.test.mjs"],
   ["model", "./model.test.mjs"],
   ["model-input", "./model-input.test.mjs"],
+  ["write-fuzz", "./write-fuzz.test.mjs"],
 ];
 
 let passed = 0;

@@ -1,0 +1,499 @@
+// The write check's fuzz — tasks/write-read-back-check.md, stage 3.
+//
+// A seeded, deterministic run of random edits over the fixture documents,
+// each raised as the event a person's edit raises and handled by the real
+// `model-input.js` against the real model, with `makeDocument()` from
+// tests/dom.mjs as the page. After every edit the document is written the way
+// a save writes it and `modelVerifyWrite` reads it back. That is the property
+// every escaping guard in the emitter exists to keep, asked of edits nobody
+// thought to write a check for.
+//
+// **Which path.** Typing and deletion are a `beforeinput` whose target range
+// is made from a model position through `modelDomPosition`; Enter is an
+// `insertParagraph`; Backspace at a block's start is a deletion whose target
+// range runs from the end of the block before, which is what an engine hands
+// over; a format command is `modelInputFormat` over a selection, the route the
+// menu and the format bar both take; a drag is `dragstart` over a selection
+// and a `drop` whose position under the pointer is the one being dropped at.
+// What this cannot reach is the engine itself — what a real keyboard, IME or
+// mouse would have raised — which is what the Playwright specs and the check
+// pages are for.
+//
+// **A failure** is reported as the seed, the fixture and the edits, cut down
+// to the shortest run of them that still fails. Each edit names its place by
+// fractions of what is there when it runs, so a shortened run replays
+// meaningfully. A divergence already owned by a task file is on the known list
+// below and is not a failure: the run goes on from the file as written, and an
+// entry comes off when its fix lands. `page`, `apply`, `replay` and `fuzz` are
+// exported so a reported case can be replayed by hand.
+
+import markdownit from "markdown-it";
+import { readFileSync } from "node:fs";
+import { loadSource, makeDocument } from "./dom.mjs";
+
+// The fixtures under a dozen kilobytes. Every edit writes and reads back the
+// whole document, so a run's time grows with the file; `format-check.md`, at
+// three times the next, takes the run from seconds to most of half a minute.
+const FIXTURES = [
+  "tests/fixtures/torture.md",
+  "tests/fixtures/hand-check.md",
+  "tests/fixtures/undo-check.md",
+  "tests/fixtures/break-test.md",
+  "tests/fixtures/crlf.md",
+];
+const SEEDS = [1, 2, 3, 4, 5, 6];
+const EDITS = 60;
+
+// Divergences owned by a task file and not fixed yet, each told by the shape
+// of one differing leaf's report — `want` the tree, `got` what the written
+// file reads back as. An entry comes off when its task's fix lands, and the
+// shapes are kept as narrow as the cause allows, since a shape too wide hides
+// the next fault that looks like it: an entry whose cause is one kind of edit
+// matches only after that kind. `pin` (or `pins`) is the reproduction in the
+// task file, which the suite checks the entry still matches. `shifts` marks a fault that changes how
+// many leaves or containers the file reads back: every report after it pairs
+// leaves the fault has moved, and says nothing of its own, so none after it is
+// judged.
+const href = (leaf) => (leaf.tag || "").split("|")[1] || "";
+const sameAt = (report) => report.want.char === report.got.char;
+const depth = (leaf) => (leaf.chain.match(/item#/g) || []).length;
+// A link read back from an autolink: its address is its text, decoded, with a
+// `mailto:` for an address.
+const autolinked = (leaf) => {
+  let address = href(leaf).replace(/^mailto:/, "");
+  try { address = decodeURI(address); } catch { /* left as it is */ }
+  return address !== "" && leaf.text.includes(address);
+};
+// A leaf at the same depth that now reads in an earlier top-level list.
+const listsMerged = (r) => topList(r.got) < topList(r.want) &&
+  r.want.chain.replace(/#\d+|@\d+/g, "") === r.got.chain.replace(/#\d+|@\d+/g, "");
+const topList = (leaf) => Number((leaf.chain.match(/^list#(\d+)/) || [0, Infinity])[1]);
+const KNOWN = [
+  {
+    // A line break comes into a heading with a paragraph joined into it, or
+    // with text dragged into it, and a heading cannot hold one, so it ends at
+    // the first.
+    task: "tasks/paragraph-joined-into-heading.md",
+    shifts: true,
+    pins: [
+      ["# h\n\npara one\npara two\n", [{ kind: "join", leaf: 0.6 }]],
+      ["# h\n\npara one\npara two\n", [{ kind: "drag", leaf: 0.6, from: 0.3, span: 0.4, toLeaf: 0, toAt: 0.99 }]],
+    ],
+    match: (r, edit) => (edit.kind === "join" || edit.kind === "drag") && r.want.kind.startsWith("heading") && r.got.kind === r.want.kind && r.got.text.length < r.want.text.length,
+  },
+  {
+    // A run of spaces the re-wrap breaks at is written as one.
+    task: "tasks/wrap-at-a-run-of-spaces.md",
+    match: (r) => r.at !== null && r.want.char === " " && r.want.text[r.at - 1] === " " &&
+      r.want.text.slice(0, r.at) + r.want.text.slice(r.at + 1) === r.got.text,
+  },
+  {
+    // A link destination the re-wrap breaks inside, so the link reads as text.
+    task: "tasks/wrap-inside-link-destination.md",
+    match: (r) => r.at !== null && href(r.want) !== "" && r.got.char === "[",
+  },
+  {
+    // Punctuation at a mark's inner edge against a letter or digit outside it:
+    // no delimiter can close there, so the mark reads as text — a literal run
+    // of delimiters with punctuation on one side and a letter on the other, or
+    // against a code span, whose backtick is the punctuation.
+    task: "tasks/mark-edge-punctuation.md",
+    pin: ["a *b.*\n\nc\n", [{ kind: "join", leaf: 0.6 }]],
+    match: (r) => r.at !== null && /^[bis]+\|/.test(r.want.tag || "") && "*_~".includes(r.got.char || "x") &&
+      (/[^\s*_~\p{L}\p{N}][*_~]+[\p{L}\p{N}]|[\p{L}\p{N}][*_~]+[^\s*_~\p{L}\p{N}]/u.test(r.got.text) ||
+        (r.want.tag || "").endsWith("|code-span")),
+  },
+  {
+    // An autolink whose text is edited — typed into, or cut by Enter, a
+    // deletion or a drag — keeps its old address in the tree, and the file
+    // reads the address back from the text; a part cut off is written in angle
+    // brackets it cannot be read in.
+    task: "tasks/autolink-edited-keeps-address.md",
+    pins: [
+      ["x <https://a.com/menu> y\n", [{ kind: "enter", leaf: 0, from: 0.75 }]],
+      ["x <http://x.com/ab> y\n", [{ kind: "type", leaf: 0, from: 0.6, text: "a" }]],
+    ],
+    match: (r) => r.at !== null && href(r.want) !== "" &&
+      (sameAt(r) && autolinked(r.got) && href(r.want) !== href(r.got) || r.got.char === "<"),
+  },
+  {
+    // Two code spans left touching are written as one run of backticks.
+    task: "tasks/touching-code-spans.md",
+    pin: ["a `xx` b `yy` c\n", [{ kind: "delete", leaf: 0, from: 0.26, span: 0.45 }]],
+    match: (r) => r.at !== null && (r.want.tag || "").endsWith("|code-span") && r.got.char === "`",
+  },
+  {
+    // A list's first item joined away: the next item's own number is written,
+    // and the list now reads as starting there.
+    task: "tasks/ordered-list-loses-first-item.md",
+    pin: ["p\n\n1. a\n2. b\n", [{ kind: "join", leaf: 0.4 }]],
+    match: (r, edit) => edit.kind === "join" && r.at === null && r.want.chain !== r.got.chain &&
+      r.want.chain.replace(/ordered@\d+/g, "ordered") === r.got.chain.replace(/ordered@\d+/g, "ordered"),
+  },
+  {
+    // An item joined into the one before, leaving its nested list in an item
+    // with no paragraph, which is written without its marker: the list reads
+    // back under another item, unless it is two lists merging (below).
+    task: "tasks/join-leaves-empty-item.md",
+    shifts: true,
+    pin: ["- a\n  - b\n    - c\n", [{ kind: "join", leaf: 0.4 }]],
+    match: (r, edit) => edit.kind === "join" && r.at === null && r.want.text === r.got.text &&
+      r.want.kind === r.got.kind && !listsMerged(r) && r.want.chain.replace(/ordered@\d+/g, "ordered") !== r.got.chain.replace(/ordered@\d+/g, "ordered"),
+  },
+  {
+    // A list's first item joined away leaves one starting past 1, which
+    // cannot interrupt a paragraph, so straight after one it reads as text.
+    task: "tasks/ordered-list-loses-first-item.md",
+    shifts: true,
+    pin: ["- p\n  1. a\n  2. b\n", [{ kind: "join", leaf: 0.4 }]],
+    match: (r, edit) => edit.kind === "join" && r.want.chain === r.got.chain && r.got.text.startsWith(r.want.text) &&
+      /^ \d+[.)] /.test(r.got.text.slice(r.want.text.length)),
+  },
+  {
+    // Two lists of one marker, written with only a blank line between once
+    // the paragraph that parted them is joined away, read back as one list:
+    // a leaf at the same depth, in an earlier top-level list.
+    task: "tasks/adjacent-lists-merge.md",
+    shifts: true,
+    pin: ["- a\n\np\n\n- b\n", [{ kind: "join", leaf: 0.5 }]],
+    match: (r, edit) => edit.kind === "join" && r.at === null && r.want.text === r.got.text && listsMerged(r),
+  },
+  {
+    // A delimiter that was text in each of two blocks, joined into one, pairs.
+    task: "tasks/joined-literal-delimiters.md",
+    pin: ["a *b\n\nc* d\n", [{ kind: "join", leaf: 0.6 }]],
+    match: (r, edit) => edit.kind === "join" && r.at !== null && "*_~".includes(r.want.char || "x") && /^[bis]+\|/.test(r.got.tag || ""),
+  },
+  {
+    // A backslash typed at the end of a cell in a table written without
+    // padding escapes the pipe after it, and the table reads as a paragraph.
+    task: "tasks/backslash-ending-a-cell.md",
+    shifts: true,
+    pin: ["|Unit|Mass|\n|:--|--:|\n|A|4|\n", [{ kind: "type", leaf: 0, from: 0.99, text: "b\\" }]],
+    match: (r, edit) => edit.kind === "type" && r.want.kind.startsWith("cell") && r.got.kind === "paragraph" && r.want.text.endsWith("\\"),
+  },
+  {
+    // A struck space at a strike's edge is written outside its delimiters.
+    task: "tasks/struck-edge-space.md",
+    pin: ["a ~~bc~~ d\n", [{ kind: "type", leaf: 0, from: 0.6, text: " " }]],
+    match: (r) => r.at !== null && /\s/.test(r.want.char || "x") && r.want.char === r.got.char &&
+      /s/.test((r.want.tag || "").split("|")[0]) && !/s/.test((r.got.tag || "").split("|")[0]),
+  },
+  {
+    // Enter in a loose item: the paragraph after it leaves the list, and the
+    // item reads back empty.
+    task: "tasks/enter-in-loose-item.md",
+    shifts: true,
+    pin: ["- a\n\n  b\n", [{ kind: "enter", leaf: 0, from: 0.99 }]],
+    match: (r, edit) => edit.kind === "enter" && r.got.kind === "empty" && r.want.kind === "paragraph" && r.want.chain.includes("item#"),
+  },
+  {
+    // A paragraph whose tightness alone differs.
+    task: "tasks/list-tightness-after-edit.md",
+    match: (r) => r.at === null && r.want.chain === r.got.chain && r.want.text === r.got.text &&
+      r.want.kind.replace(/:bare$/, "") === "paragraph" && r.got.kind.replace(/:bare$/, "") === "paragraph",
+  },
+];
+
+const repoFile = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+
+// mulberry32: small, seeded, and the same on every machine.
+function random(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// What is typed: markdown's punctuation, which is where the reading changes,
+// and ordinary text, which is what it changes beside.
+const PUNCTUATION = "*_`[]()#>-+!|$\\~<&:.=1 ";
+const ORDINARY = "abcxyz ";
+
+function makeEdit(next) {
+  const pick = (list) => list[Math.floor(next() * list.length)];
+  const text = () => {
+    let out = "";
+    const length = 1 + Math.floor(next() * 3);
+    for (let i = 0; i < length; i++) out += pick(next() < 0.6 ? PUNCTUATION : ORDINARY);
+    return out;
+  };
+  const roll = next();
+  const place = { leaf: next(), from: next(), span: next() < 0.5 ? 0 : next() * 0.4 };
+  if (roll < 0.40) return { kind: "type", ...place, text: text() };
+  if (roll < 0.55) return { kind: "delete", ...place, span: Math.max(place.span, 0.01) };
+  if (roll < 0.68) return { kind: "enter", ...place, span: 0 };
+  if (roll < 0.78) return { kind: "join", leaf: place.leaf };
+  if (roll < 0.90) return { kind: "format", ...place, span: Math.max(place.span, 0.05), mark: pick(["strong", "em", "strike"]) };
+  return { kind: "drag", ...place, span: Math.max(place.span, 0.05), toLeaf: next(), toAt: next() };
+}
+
+class Event {
+  constructor(type, init = {}) {
+    this.type = type;
+    this.defaultPrevented = false;
+    Object.assign(this, init);
+  }
+  preventDefault() { this.defaultPrevented = true; }
+}
+class InputEvent extends Event {}
+class CustomEvent extends Event {}
+
+// A fresh page, parser and app scope, with the fixture loaded through the
+// door the app uses for a document.
+export function page(markdown) {
+  const document = makeDocument();
+  const editor = document.createElement("div");
+  document.body.appendChild(editor);
+  const scope = loadSource(
+    ["markdown-parser.js", "markdown-style.js", "model.js", "model-input.js"],
+    {
+      window: document.defaultView, document, editor, NodeFilter: { SHOW_TEXT: 4, SHOW_ELEMENT: 1 },
+      Event, InputEvent, CustomEvent, performance: { now: () => 0 },
+      notify: () => {}, ask: async () => false, askForInput: async () => null,
+      md: null, markdownStyle: null,
+    },
+    "; return { configureMarkdownParser, modelLoad, modelDomPosition, modelCurrentDocument," +
+      " modelDocumentMarkdown, modelVerifyWrite, sniffMarkdownStyle, modelFlatten, modelInlineText," +
+      " modelInputFormat, setParser: (parser, style) => { md = parser; markdownStyle = style; } };",
+  );
+  const md = scope.configureMarkdownParser(markdownit());
+  const style = scope.sniffMarkdownStyle(markdown);
+  scope.setParser(md, style);
+  scope.modelLoad(editor, markdown, md);
+  return { document, editor, scope, md, width: style.wrapWidth || 0 };
+}
+
+// Carry out one edit on the page. Returns false when there was nowhere to
+// carry it out, which is not a failure.
+export function apply(p, edit) {
+  const { document, editor, scope } = p;
+  const doc = scope.modelCurrentDocument();
+  const leaves = scope.modelFlatten(doc).filter((block) => block.inlines && scope.modelDomPosition(editor, block, 0));
+  if (!leaves.length) return false;
+  const leafAt = (fraction) => leaves[Math.min(leaves.length - 1, Math.floor(fraction * leaves.length))];
+  const lengthOf = (block) => scope.modelInlineText(block.inlines).length;
+  const range = (block, from, to, toBlock = block) => {
+    const start = scope.modelDomPosition(editor, block, from);
+    const end = scope.modelDomPosition(editor, toBlock, to);
+    if (!start || !end) return null;
+    const r = document.createRange();
+    r.setStart(start.node, start.offset);
+    r.setEnd(end.node, end.offset);
+    return r;
+  };
+  // Moving the selection raises `selectionchange`, as an engine does: the
+  // input layer settles typed maths, carried marks and atoms on it.
+  const select = (r) => {
+    document.selection.removeAllRanges();
+    document.selection.addRange(r);
+    document.dispatchEvent(new Event("selectionchange", {}));
+  };
+  // A keystroke is its `keydown`, then, unless that took the key, its
+  // `beforeinput`. A typed string is one of each, as autocorrect's is.
+  const press = (key) => {
+    const down = new Event("keydown", { key, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, isComposing: false });
+    editor.dispatchEvent(down);
+    return !down.defaultPrevented;
+  };
+  const input = (inputType, r, data, key) => {
+    select(r.cloneRange());
+    if (!press(key)) return;
+    editor.dispatchEvent(new InputEvent("beforeinput", { inputType, data, getTargetRanges: () => [r] }));
+  };
+
+  const block = leafAt(edit.leaf ?? 0);
+  const length = lengthOf(block);
+  const from = Math.min(length, Math.floor((edit.from ?? 0) * (length + 1)));
+  const to = Math.min(length, from + Math.ceil((edit.span ?? 0) * length));
+
+  if (edit.kind === "type") {
+    const r = range(block, from, to);
+    if (!r) return false;
+    input("insertText", r, edit.text, edit.text[0]);
+    return true;
+  }
+  if (edit.kind === "delete") {
+    // A collapsed Backspace targets the character before the caret.
+    const start = to > from ? from : Math.max(0, from - 1);
+    if (start === to && to === from) return false;
+    const r = range(block, start, Math.max(to, from));
+    if (!r) return false;
+    input("deleteContentBackward", r, null, "Backspace");
+    return true;
+  }
+  if (edit.kind === "enter") {
+    const r = range(block, from, from);
+    if (!r) return false;
+    input("insertParagraph", r, null, "Enter");
+    return true;
+  }
+  if (edit.kind === "join") {
+    // Backspace at a block's start: the engine's target range runs from the
+    // end of the block before to the start of this one.
+    const index = leaves.indexOf(block);
+    if (index < 1) return false;
+    const before = leaves[index - 1];
+    const r = range(before, lengthOf(before), 0, block);
+    if (!r) return false;
+    select(range(block, 0, 0));
+    if (!press("Backspace")) return true;
+    editor.dispatchEvent(new InputEvent("beforeinput", { inputType: "deleteContentBackward", data: null, getTargetRanges: () => [r] }));
+    return true;
+  }
+  if (edit.kind === "format") {
+    if (to <= from) return false;
+    const r = range(block, from, to);
+    if (!r) return false;
+    select(r);
+    scope.modelInputFormat(edit.mark);
+    return true;
+  }
+  if (edit.kind === "drag") {
+    if (to <= from) return false;
+    const r = range(block, from, to);
+    const target = leafAt(edit.toLeaf);
+    const at = scope.modelDomPosition(editor, target, Math.floor(edit.toAt * (lengthOf(target) + 1)));
+    if (!r || !at) return false;
+    select(r);
+    editor.dispatchEvent(new Event("dragstart", {}));
+    document.pointAt = { offsetNode: at.node, offset: at.offset };
+    editor.dispatchEvent(new Event("drop", { clientX: 0, clientY: 0, dataTransfer: { getData: () => "", dropEffect: "" } }));
+    editor.dispatchEvent(new Event("dragend", {}));
+    document.pointAt = null;
+    return true;
+  }
+  throw new Error(`unknown edit ${edit.kind}`);
+}
+
+// What is wrong after an edit, or null: a throw, or a divergence not on the
+// known list. A divergence wholly on the known list is `{ known, written }`,
+// with the entries that own it. An entry is asked with the edit that was just
+// made, since after a known divergence the run reopens the file as written,
+// so whatever diverges now, this edit made it.
+function judge(p, edit) {
+  const doc = p.scope.modelCurrentDocument();
+  let found;
+  try {
+    found = p.scope.modelVerifyWrite(doc, p.md, p.scope.modelDocumentMarkdown(doc, p.md, p.width));
+  } catch (error) {
+    return { threw: `write: ${error.message}` };
+  }
+  if (!found) return null;
+  const { written, rest, ...first } = found;
+  const known = [];
+  for (const report of [first, ...(rest || [])]) {
+    const entry = report.want && report.got && KNOWN.find((k) => k.match(report, edit));
+    if (!entry) return { divergence: report, written };
+    known.push(KNOWN.indexOf(entry));
+    if (entry.shifts) break;
+  }
+  return { known, written };
+}
+
+// Replay `edits` on a fresh page: the first failure and the edit it
+// followed, or null. After a known divergence the run goes on from the file as
+// written, opened again — what a person who saved there and reopened would
+// have in front of them — since an edit made to a tree the file no longer
+// matches would turn up the known fault again under another shape. `known`
+// counts the divergences each entry of the known list matched, by its index.
+export function replay(markdown, edits, known = {}) {
+  let p = page(markdown);
+  for (let i = 0; i < edits.length; i++) {
+    try {
+      apply(p, edits[i]);
+    } catch (error) {
+      return { after: i, failure: { threw: `edit: ${error.message}` }, page: p };
+    }
+    const verdict = judge(p, edits[i]);
+    if (verdict?.known) {
+      for (const index of new Set(verdict.known)) known[index] = (known[index] || 0) + 1;
+      p = page(verdict.written);
+      continue;
+    }
+    if (verdict) return { after: i, failure: verdict, page: p };
+  }
+  return null;
+}
+
+// The shortest run of edits that still fails, one edit taken out at a time
+// until none can be.
+function shrink(markdown, edits) {
+  let current = edits;
+  for (let changed = true; changed;) {
+    changed = false;
+    for (let i = 0; i < current.length; i++) {
+      const fewer = [...current.slice(0, i), ...current.slice(i + 1)];
+      const result = replay(markdown, fewer);
+      if (result) {
+        current = fewer.slice(0, result.after + 1);
+        changed = true;
+        break;
+      }
+    }
+  }
+  return current;
+}
+
+export function fuzz() {
+  let edits = 0;
+  const failures = [];
+  const known = {};
+  for (const path of FIXTURES) {
+    const markdown = repoFile(path);
+    for (const seed of SEEDS) {
+      const next = random(seed);
+      const planned = Array.from({ length: EDITS }, () => makeEdit(next));
+      const result = replay(markdown, planned, known);
+      edits += result ? result.after + 1 : planned.length;
+      if (!result) continue;
+      const shortest = shrink(markdown, planned.slice(0, result.after + 1));
+      const final = replay(markdown, shortest);
+      failures.push({ seed, path, edits: shortest, failure: final ? final.failure : result.failure });
+    }
+  }
+  return { edits, failures, known };
+}
+
+export default function run(check) {
+  const { edits, failures, known } = fuzz();
+  const shown = failures.map((f) =>
+    `\n    seed ${f.seed}, ${f.path}, ${f.edits.length} edit(s) ${JSON.stringify(f.edits)}:\n      ` +
+    JSON.stringify(f.failure).slice(0, 700)).join("");
+  const reached = Object.values(known).reduce((sum, n) => sum + n, 0);
+  check(`random edits through the input layer read back as the tree after every one ` +
+    `(${edits} edits over ${FIXTURES.length} fixtures and ${SEEDS.length} seeds, ` +
+    `${reached} known divergences reopened from the file as written)` +
+    (failures.length ? ` — ${failures.length} failed:${shown}` : ""), failures.length === 0);
+  // The fuzz raises what an engine raises around an edit, not only the edit:
+  // a `$x$` typed is text until the caret leaves it, and an equation after.
+  const typed = page("hello world\n\nnext\n");
+  apply(typed, { kind: "type", leaf: 0, from: 5 / 12 + 0.001, text: " $x$" });
+  const before = typed.scope.modelDocumentMarkdown(typed.scope.modelCurrentDocument(), typed.md, 0);
+  apply(typed, { kind: "type", leaf: 0.9, from: 0.99, text: "z" });
+  const after = typed.scope.modelDocumentMarkdown(typed.scope.modelCurrentDocument(), typed.md, 0);
+  check("a `$x$` typed becomes an equation when the next edit moves the caret, through `selectionchange`",
+    before === "hello \\$x$ world\n\nnext\n" && after === "hello $x$ world\n\nnextz\n");
+  // Each entry's own reproduction, from its task file, is matched by that
+  // entry, with nothing unknown beside it — the ordered list's second entry is also the plan's
+  // case of a line that becomes a lazy continuation of the block before it,
+  // which the check must report. And an entry neither the run nor its pin
+  // reaches has had its fix land, or the run has stopped making the edit that
+  // showed it: either way it is looked at, and comes off.
+  KNOWN.forEach((entry, index) => {
+    let pinned = 0;
+    for (const [markdown, edits] of entry.pins || (entry.pin ? [entry.pin] : [])) {
+      const counts = {};
+      const missed = replay(markdown, edits, counts);
+      const hit = !missed && counts[index] ? counts[index] : 0;
+      pinned += hit;
+      check(`${entry.task}'s reproduction ${JSON.stringify(markdown)} is matched by its entry (index ${index})`, hit > 0);
+    }
+    check(`known entry ${index}, owned by ${entry.task}, is still reached ` +
+      `(${known[index] || 0} times in the run, ${pinned} by its reproduction)`, (known[index] || 0) + pinned > 0);
+  });
+}

@@ -12491,7 +12491,7 @@ naming who struck it and the decision that answers it.
 
 Also fills `22f9204` into the previous entry's header.
 
-## 2026-12-07 — The write check, stage two: on in every browser test
+## 2026-12-07 — `ef22363` — The write check, stage two: on in every browser test
 
 Under Playwright, every edit is now checked for what a save would write. With
 the verify on, `app.js` reads back what a save would write after every edit
@@ -12522,3 +12522,48 @@ it. The review also showed that reporting only the first difference let a
 known one hide the next, so the check now reports every leaf that differs.
 
 Also fills `0797b5f` into the previous entry's header.
+
+## 2026-12-07 — The write check, stage three: a fuzz through the input layer
+
+`npm test` has a new suite, `write-fuzz`. It makes seeded random edits to the
+smaller fixture documents and, after each one, writes the document as a save
+would and reads it back with the write check. The edits are typing (much of it
+markdown's punctuation), deleting, Enter, Backspace at a block's start, bold,
+italic and strikethrough, and dragging text. Each goes in as the events a
+person's edit raises — the key going down, the edit, and the selection moving
+— and the real input layer handles it. Clicks, the clipboard and an IME are
+not among them. A failure is reported as the seed, the document and
+the shortest run of edits that still fails. To carry the input layer,
+`tests/dom.mjs` has a second, fuller stand-in page, `makeDocument()`, with an
+HTML parser, ranges and a selection. The suites already on the old stand-in
+are untouched.
+
+The first runs found ten faults, none fixed here. Each was reproduced on a
+document of a few lines, has its own task file, and is on the fuzz's known
+list until its fix lands:
+
+- a paragraph joined into the heading above it, or text dragged into one,
+  brings its line breaks, and the heading reopens cut at the first;
+- two code spans left touching by a deletion are written as one, backticks
+  and all;
+- a list item joined into the one above leaves its nested list one level off;
+- an ordered list whose first item is joined away reopens starting at the
+  next number, or,
+  inside an item, as plain text;
+- two lists parted by a paragraph merge when the paragraph is joined away;
+- an asterisk that was plain text in each of two paragraphs pairs with the
+  other when they are joined;
+- a backslash typed at the end of a cell in a compact table breaks the table;
+- a space typed at the end of struck-through text is written outside the
+  strike, and Erez is asked whether that should count;
+- an autolink typed into or cut in two keeps its old address, and
+  punctuation at a mark's edge beside a letter loses the mark, each left open
+  by an earlier task and now given its own.
+
+When a run meets a known fault, it carries on from the file as written and
+reopened, so one fault does not show up again as many others. A known entry
+the run no longer reaches fails the suite, so an entry does not outlive its
+fix, and each entry is checked against the small reproduction in its task
+file. Four decisions are entered.
+
+Also fills `ef22363` into the previous entry's header.

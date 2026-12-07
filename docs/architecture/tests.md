@@ -237,6 +237,26 @@ They cover the invariants that fail *silently* rather than loudly:
   it outside one. The half neither suite can reach — does an engine actually
   send these, is it actually cancelable, what does a real IME do — is the
   Playwright specs and, for what only a person can do, `front/input-check.html`.
+- **write-fuzz** — the write check
+  ([tasks/write-read-back-check.md](../../tasks/write-read-back-check.md),
+  stage 3) asked of edits nobody wrote a case for. Seeded random edits —
+  typing, deleting, Enter, Backspace at a block's start, a format, a drag — go
+  in as the events a person's edit raises, `keydown` and `selectionchange`
+  included, handled by the real `model-input.js` over the real model, and
+  after each one `modelVerifyWrite` reads back what a save writes. It raises
+  no `mousedown`, clipboard, `paste`, composition, `dragenter` or `dragover`
+  event, so those listeners are not reached. It runs on `makeDocument()`, the second
+  stand-in in [tests/dom.mjs](../../tests/dom.mjs): a node tree, a parser for
+  the HTML markdown-it writes, a `Range`, a `Selection` and
+  `caretPositionFromPoint`, which `makeEl` has none of — the reason the
+  `model-input` suite above stubs the model instead. It builds the target
+  range an engine would hand over rather than asking an engine for one, so
+  what an engine actually sends stays the Playwright specs' question. A
+  failure is the seed, the fixture and the shortest run of edits that still
+  fails. A divergence owned by a task file is on the suite's known list,
+  matched by its shape and the edit just made, and checked against its task
+  file's reproduction; the run goes on from the file as written, and an entry
+  neither the run nor its reproduction reaches fails the suite.
 - **tabs** — the per-tab state boundaries and the swap between documents: that
   park and adopt are lossless and adopting nothing is a blank document rather
   than a half-cleared one; the migration off the flat keys and both ways a

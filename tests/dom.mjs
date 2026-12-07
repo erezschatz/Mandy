@@ -433,3 +433,374 @@ export function fakeModelCore(editor) {
   };
   return core;
 }
+
+// ── A document the model can render into ────────────────────────────────────
+//
+// `makeEl` above keeps HTML as a string, which is all the suites built on it
+// need. The write check's fuzz (tasks/write-read-back-check.md, stage 3) runs
+// the real model and the real input layer, and the model renders through
+// `insertAdjacentHTML`, maps the caret through text nodes, and places a
+// selection with a Range. So this is a second, separate stand-in: a node tree,
+// a parser for the HTML markdown-it writes with `html` off, and a Range and a
+// Selection. It is no browser. It has no layout, no editing engine and no
+// events of its own, and the parser refuses anything markdown-it does not
+// write rather than guessing at it — a suite failing on a refusal has met a
+// shape to add here, not a shape to work around.
+
+const VOID_TAGS = new Set(["br", "hr", "img", "input", "wbr", "col"]);
+const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+
+function decodeEntities(text) {
+  return text.replace(/&(#x[0-9a-f]+|#[0-9]+|[a-z]+);/gi, (whole, name) => {
+    if (name[0] === "#") {
+      const code = name[1] === "x" || name[1] === "X" ? parseInt(name.slice(2), 16) : parseInt(name.slice(1), 10);
+      return String.fromCodePoint(code);
+    }
+    if (name in ENTITIES) return ENTITIES[name];
+    throw new Error(`dom stand-in: unknown entity ${whole}`);
+  });
+}
+
+const escapeText = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/ /g, "&nbsp;");
+const escapeAttr = (text) => text.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+
+// One simple selector: `tag`, `[attr]`, `[attr="value"]`, or a tag with any
+// of those after it. A comma joins several. Anything else is refused.
+function compileSelector(selector) {
+  const alternatives = String(selector).split(",").map((part) => part.trim());
+  const tests = alternatives.map((part) => {
+    const match = /^([a-z][a-z0-9-]*)?((?:\[[a-z-]+(?:="[^"]*")?\])*)$/i.exec(part);
+    if (!match || (!match[1] && !match[2])) throw new Error(`dom stand-in: selector not supported: ${part}`);
+    const tag = match[1] ? match[1].toUpperCase() : null;
+    const attrs = [...match[2].matchAll(/\[([a-z-]+)(?:="([^"]*)")?\]/gi)].map((m) => [m[1], m[2]]);
+    return (el) => el.nodeType === 1 && (!tag || el.tagName === tag) &&
+      attrs.every(([name, value]) => el.hasAttribute(name) && (value === undefined || el.getAttribute(name) === value));
+  });
+  return (el) => tests.some((test) => test(el));
+}
+
+class StandInNode {
+  constructor(doc, nodeType) {
+    this.ownerDocument = doc;
+    this.nodeType = nodeType;
+    this.parentNode = null;
+    this.childNodes = [];
+  }
+  get parentElement() { return this.parentNode && this.parentNode.nodeType === 1 ? this.parentNode : null; }
+  get firstChild() { return this.childNodes[0] || null; }
+  get lastChild() { return this.childNodes[this.childNodes.length - 1] || null; }
+  get nextSibling() {
+    if (!this.parentNode) return null;
+    const siblings = this.parentNode.childNodes;
+    return siblings[siblings.indexOf(this) + 1] || null;
+  }
+  get previousSibling() {
+    if (!this.parentNode) return null;
+    const siblings = this.parentNode.childNodes;
+    return siblings[siblings.indexOf(this) - 1] || null;
+  }
+  get isConnected() {
+    let node = this;
+    while (node.parentNode) node = node.parentNode;
+    return node === this.ownerDocument;
+  }
+  contains(other) {
+    for (let node = other; node; node = node.parentNode) if (node === this) return true;
+    return false;
+  }
+  appendChild(child) { return this.insertBefore(child, null); }
+  insertBefore(child, reference) {
+    if (child.nodeType === 11) {
+      for (const node of [...child.childNodes]) this.insertBefore(node, reference);
+      return child;
+    }
+    if (child.parentNode) child.parentNode.removeChild(child);
+    const index = reference ? this.childNodes.indexOf(reference) : -1;
+    if (reference && index < 0) throw new Error("dom stand-in: insertBefore with a reference that is not a child");
+    this.childNodes.splice(index < 0 ? this.childNodes.length : index, 0, child);
+    child.parentNode = this;
+    return child;
+  }
+  removeChild(child) {
+    const index = this.childNodes.indexOf(child);
+    if (index < 0) throw new Error("dom stand-in: removeChild of a node that is not a child");
+    this.childNodes.splice(index, 1);
+    child.parentNode = null;
+    this.ownerDocument._removed(this, index, child);
+    return child;
+  }
+  replaceChildren(...nodes) {
+    for (const child of [...this.childNodes]) this.removeChild(child);
+    for (const node of nodes) this.appendChild(typeof node === "string" ? this.ownerDocument.createTextNode(node) : node);
+  }
+  remove() { if (this.parentNode) this.parentNode.removeChild(this); }
+  before(...nodes) {
+    for (const node of nodes) this.parentNode.insertBefore(typeof node === "string" ? this.ownerDocument.createTextNode(node) : node, this);
+  }
+  after(...nodes) {
+    let reference = this.nextSibling;
+    for (const node of nodes) this.parentNode.insertBefore(typeof node === "string" ? this.ownerDocument.createTextNode(node) : node, reference);
+  }
+  replaceWith(...nodes) {
+    const parent = this.parentNode;
+    const reference = this.nextSibling;
+    parent.removeChild(this);
+    for (const node of nodes) parent.insertBefore(typeof node === "string" ? this.ownerDocument.createTextNode(node) : node, reference);
+  }
+  get textContent() { return this.childNodes.map((child) => child.textContent).join(""); }
+  set textContent(value) {
+    this.replaceChildren();
+    if (value) this.appendChild(this.ownerDocument.createTextNode(String(value)));
+  }
+}
+
+class StandInText extends StandInNode {
+  constructor(doc, data) {
+    super(doc, 3);
+    this.data = String(data);
+  }
+  get nodeName() { return "#text"; }
+  get textContent() { return this.data; }
+  set textContent(value) { this.data = String(value); }
+  get nodeValue() { return this.data; }
+  set nodeValue(value) { this.data = String(value); }
+  get length() { return this.data.length; }
+  cloneNode() { return this.ownerDocument.createTextNode(this.data); }
+}
+
+class StandInElement extends StandInNode {
+  constructor(doc, tag) {
+    super(doc, 1);
+    this.tagName = tag.toUpperCase();
+    this.attributes = new Map();
+    this.listeners = {};
+    this.style = {};
+    const el = this;
+    this.classList = {
+      add: (...names) => el.setAttribute("class", [...new Set([...(el.getAttribute("class") || "").split(/\s+/).filter(Boolean), ...names])].join(" ")),
+      remove: (...names) => el.setAttribute("class", (el.getAttribute("class") || "").split(/\s+/).filter((n) => n && !names.includes(n)).join(" ")),
+      contains: (name) => (el.getAttribute("class") || "").split(/\s+/).includes(name),
+    };
+  }
+  get nodeName() { return this.tagName; }
+  get children() { return this.childNodes.filter((child) => child.nodeType === 1); }
+  get firstElementChild() { return this.children[0] || null; }
+  get lastElementChild() { const all = this.children; return all[all.length - 1] || null; }
+  get id() { return this.getAttribute("id") || ""; }
+  get className() { return this.getAttribute("class") || ""; }
+  get dataset() {
+    const out = {};
+    for (const [name, value] of this.attributes) {
+      if (name.startsWith("data-")) out[name.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = value;
+    }
+    return out;
+  }
+  getAttribute(name) { return this.attributes.has(name) ? this.attributes.get(name) : null; }
+  setAttribute(name, value) { this.attributes.set(name, String(value)); }
+  hasAttribute(name) { return this.attributes.has(name); }
+  removeAttribute(name) { this.attributes.delete(name); }
+  matches(selector) { return compileSelector(selector)(this); }
+  closest(selector) {
+    const test = compileSelector(selector);
+    for (let node = this; node && node.nodeType === 1; node = node.parentNode) if (test(node)) return node;
+    return null;
+  }
+  querySelectorAll(selector) {
+    const test = compileSelector(selector);
+    const out = [];
+    (function walk(node) {
+      for (const child of node.childNodes) {
+        if (child.nodeType !== 1) continue;
+        if (test(child)) out.push(child);
+        walk(child);
+      }
+    })(this);
+    return out;
+  }
+  querySelector(selector) { return this.querySelectorAll(selector)[0] || null; }
+  get innerHTML() { return this.childNodes.map(serialise).join(""); }
+  set innerHTML(html) {
+    this.replaceChildren();
+    for (const node of parseHtml(this.ownerDocument, html)) this.appendChild(node);
+  }
+  get outerHTML() { return serialise(this); }
+  insertAdjacentHTML(position, html) {
+    const nodes = parseHtml(this.ownerDocument, html);
+    if (position === "beforeend") for (const node of nodes) this.appendChild(node);
+    else if (position === "afterbegin") { const first = this.firstChild; for (const node of nodes) this.insertBefore(node, first); }
+    else if (position === "beforebegin") for (const node of nodes) this.parentNode.insertBefore(node, this);
+    else if (position === "afterend") { const next = this.nextSibling; for (const node of nodes) this.parentNode.insertBefore(node, next); }
+    else throw new Error(`dom stand-in: insertAdjacentHTML ${position}`);
+  }
+  cloneNode(deep = false) {
+    const copy = this.ownerDocument.createElement(this.tagName.toLowerCase());
+    for (const [name, value] of this.attributes) copy.setAttribute(name, value);
+    if (deep) for (const child of this.childNodes) copy.appendChild(child.cloneNode(true));
+    return copy;
+  }
+  addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn); }
+  removeEventListener(type, fn) { this.listeners[type] = (this.listeners[type] || []).filter((f) => f !== fn); }
+  dispatchEvent(event) {
+    if (!event.target) event.target = this;
+    for (const fn of [...(this.listeners[event.type] || [])]) fn(event);
+    return !event.defaultPrevented;
+  }
+  focus() {}
+  blur() {}
+  getBoundingClientRect() { return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0, x: 0, y: 0 }; }
+  getClientRects() { return []; }
+}
+
+function serialise(node) {
+  if (node.nodeType === 3) return escapeText(node.data);
+  const tag = node.tagName.toLowerCase();
+  const attrs = [...node.attributes].map(([name, value]) => ` ${name}="${escapeAttr(value)}"`).join("");
+  if (VOID_TAGS.has(tag)) return `<${tag}${attrs}>`;
+  return `<${tag}${attrs}>${node.childNodes.map(serialise).join("")}</${tag}>`;
+}
+
+// The HTML markdown-it writes with `html` off: well-formed, every element
+// closed in order, attributes double-quoted, text escaped. A stray `<` in
+// text would have been escaped by the renderer, so meeting one is a refusal.
+function parseHtml(doc, html) {
+  const top = [];
+  const stack = [];
+  const add = (node) => (stack.length ? stack[stack.length - 1].appendChild(node) : top.push(node));
+  const tagRe = /<(\/?)([a-z][a-z0-9-]*)((?:\s+[a-z][a-z0-9-]*(?:="[^"]*")?)*)\s*(\/?)>/gy;
+  let at = 0;
+  while (at < html.length) {
+    const lt = html.indexOf("<", at);
+    const end = lt < 0 ? html.length : lt;
+    if (end > at) add(doc.createTextNode(decodeEntities(html.slice(at, end))));
+    if (lt < 0) break;
+    tagRe.lastIndex = lt;
+    const m = tagRe.exec(html);
+    if (!m) throw new Error(`dom stand-in: cannot parse HTML at ${JSON.stringify(html.slice(lt, lt + 40))}`);
+    const [whole, closing, name, attrText] = m;
+    const tag = name.toLowerCase();
+    if (closing) {
+      const open = stack.pop();
+      if (!open || open.tagName.toLowerCase() !== tag) throw new Error(`dom stand-in: </${tag}> closes ${open ? open.tagName : "nothing"}`);
+    } else {
+      const el = doc.createElement(tag);
+      for (const a of attrText.matchAll(/([a-z][a-z0-9-]*)(?:="([^"]*)")?/gi)) el.setAttribute(a[1], decodeEntities(a[2] ?? ""));
+      add(el);
+      if (!VOID_TAGS.has(tag) && !m[4]) stack.push(el);
+    }
+    at = lt + whole.length;
+  }
+  if (stack.length) throw new Error(`dom stand-in: <${stack[stack.length - 1].tagName.toLowerCase()}> never closed`);
+  return top;
+}
+
+class StandInRange {
+  constructor(doc) {
+    this.ownerDocument = doc;
+    this.startContainer = doc;
+    this.startOffset = 0;
+    this.endContainer = doc;
+    this.endOffset = 0;
+  }
+  get collapsed() { return this.startContainer === this.endContainer && this.startOffset === this.endOffset; }
+  setStart(node, offset) { this.startContainer = node; this.startOffset = offset; }
+  setEnd(node, offset) { this.endContainer = node; this.endOffset = offset; }
+  setStartBefore(node) { this.setStart(node.parentNode, node.parentNode.childNodes.indexOf(node)); }
+  setStartAfter(node) { this.setStart(node.parentNode, node.parentNode.childNodes.indexOf(node) + 1); }
+  setEndBefore(node) { this.setEnd(node.parentNode, node.parentNode.childNodes.indexOf(node)); }
+  setEndAfter(node) { this.setEnd(node.parentNode, node.parentNode.childNodes.indexOf(node) + 1); }
+  collapse(toStart = false) {
+    if (toStart) this.setEnd(this.startContainer, this.startOffset);
+    else this.setStart(this.endContainer, this.endOffset);
+  }
+  selectNodeContents(node) {
+    this.setStart(node, 0);
+    this.setEnd(node, node.nodeType === 3 ? node.data.length : node.childNodes.length);
+  }
+  get commonAncestorContainer() {
+    for (let node = this.startContainer; node; node = node.parentNode) if (node.contains(this.endContainer)) return node;
+    return this.ownerDocument;
+  }
+  cloneRange() {
+    const copy = new StandInRange(this.ownerDocument);
+    copy.setStart(this.startContainer, this.startOffset);
+    copy.setEnd(this.endContainer, this.endOffset);
+    return copy;
+  }
+}
+
+class StandInSelection {
+  constructor() { this.ranges = []; }
+  get rangeCount() { return this.ranges.length; }
+  getRangeAt(i) { return this.ranges[i]; }
+  addRange(range) { this.ranges = [range]; }
+  removeAllRanges() { this.ranges = []; }
+  get anchorNode() { return this.ranges[0] ? this.ranges[0].startContainer : null; }
+  get anchorOffset() { return this.ranges[0] ? this.ranges[0].startOffset : 0; }
+  get focusNode() { return this.ranges[0] ? this.ranges[0].endContainer : null; }
+  get focusOffset() { return this.ranges[0] ? this.ranges[0].endOffset : 0; }
+  get isCollapsed() { return !this.ranges[0] || this.ranges[0].collapsed; }
+  setBaseAndExtent(anchor, anchorOffset, focus, focusOffset) {
+    const range = new StandInRange(this.ranges[0] ? this.ranges[0].ownerDocument : anchor.ownerDocument);
+    range.setStart(anchor, anchorOffset);
+    range.setEnd(focus, focusOffset);
+    this.ranges = [range];
+  }
+  collapse(node, offset = 0) { this.setBaseAndExtent(node, offset, node, offset); }
+}
+
+class StandInDocument extends StandInNode {
+  constructor() {
+    super(null, 9);
+    this.ownerDocument = null;
+    this.listeners = {};
+    this.selection = new StandInSelection();
+    const doc = this;
+    this.defaultView = { getSelection: () => doc.selection };
+    // What a drop asks the engine: the position under the pointer. A fuzz
+    // that drops somewhere sets this to answer with that position.
+    this.pointAt = null;
+    this.body = this.createElement("body");
+    this.appendChild(this.body);
+  }
+  createElement(tag) { return new StandInElement(this, tag); }
+  createTextNode(data) { return new StandInText(this, data); }
+  createDocumentFragment() { const f = new StandInNode(this, 11); return f; }
+  createRange() { return new StandInRange(this); }
+  getSelection() { return this.selection; }
+  addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn); }
+  removeEventListener() {}
+  dispatchEvent(event) { for (const fn of this.listeners[event.type] || []) fn(event); return true; }
+  caretPositionFromPoint() { return this.pointAt; }
+  // A node taken out of the tree leaves the selection where the spec puts it:
+  // a boundary inside the removed node moves to the parent at its index.
+  _removed(parent, index, child) {
+    for (const range of this.selection.ranges) {
+      for (const end of ["start", "end"]) {
+        if (child.contains(range[`${end}Container`])) {
+          range[`${end}Container`] = parent;
+          range[`${end}Offset`] = index;
+        }
+      }
+    }
+  }
+  createTreeWalker(root, whatToShow = 0xFFFFFFFF) {
+    const nodes = [];
+    (function walk(node) {
+      for (const child of node.childNodes) {
+        const shown = child.nodeType === 3 ? (whatToShow & 4) : child.nodeType === 1 ? (whatToShow & 1) : 0;
+        if (shown) nodes.push(child);
+        walk(child);
+      }
+    })(root);
+    let i = -1;
+    return {
+      root,
+      get currentNode() { return i < 0 ? root : nodes[i]; },
+      nextNode() { i += 1; return nodes[i] || null; },
+    };
+  }
+}
+
+export function makeDocument() {
+  return new StandInDocument();
+}

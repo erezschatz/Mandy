@@ -534,6 +534,8 @@ runs it after every editor `input` and in both load doors — not in
 `currentModelMarkdown()` writes, and logs `[model] write diverged from the
 model` (stage 2). An `input` raised mid-composition is skipped. With the
 verify off nothing is written or parsed.
+The `write-fuzz` suite asks it of random edits made through the input layer
+over the fixtures (stage 3; see [tests.md](tests.md)).
 
 ### The selection mapping
 

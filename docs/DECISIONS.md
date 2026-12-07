@@ -1872,3 +1872,35 @@ Source: [tasks/write-read-back-check.md](../tasks/write-read-back-check.md)
 **Why** — the list says which faults are known, and a fault is a shape; since the check reports every differing leaf, one line each, and compares a leaf's content whatever its kind, a narrow shape still lets any other divergence through to fail the run. The tightness entry covers any tightness-only flip, wider than the two edits its task file names, and the task owns them all.
 
 Source: [tasks/write-read-back-check.md](../tasks/write-read-back-check.md)
+
+## D110 · 2026-12-07 · After a known divergence the fuzz goes on from the file as written
+
+**Decision** — when every leaf that differs is owned by a known entry, the run is not a failure: the page is loaded afresh from the bytes the save wrote, and the run's remaining edits are made to that, which is the document a person who saved there and reopened would have.
+**Rejected** — stopping the run there, which ends most runs early, since every fixture has a heading over a wrapped paragraph and a join there is the commonest known fault, so most edits would never be made; going on with the tree, whose later edits each rediscover the same fault under another shape, which is how the first run reported each cause several times over.
+**Why** — the fuzz is worth the edits it makes, and the reopened file is a real document; a failure after a known one is still shrunk, and the shortened run drops the known fault when it is not needed.
+
+Source: [tasks/write-read-back-check.md](../tasks/write-read-back-check.md)
+
+## D111 · 2026-12-07 · The fuzz's known divergences are told by predicates on the report
+
+**Decision** — each entry on the fuzz's known list is a function of one differing leaf's report and of the edit just made, as narrow as its cause allows, naming the task that owns it and holding that task's reproduction, which the suite checks it still matches; an entry marked `shifts` is a fault that changes how many leaves or containers the file reads back, and no report after it in the same check is judged; a report missing one side is never known; and an entry that neither the run nor its reproduction reaches fails the suite, counted entry by entry.
+**Rejected** — the stage 2 list's regular expressions over the report's JSON, which cannot say "the text with one space taken out" or "the next item's number after the paragraph's text"; one entry per failing seed and fixture, which moves with any change to the model; leaving an unreached entry quiet, which keeps an entry long after its fix.
+**Why** — a fault is a shape, as the stage 2 decision says; a join that cuts a heading in two moves every later leaf against its partner, and judging those pairs reports the same fault again; an entry that stops matching is a fix landing or the run no longer reaching the fault, and either wants a person to look.
+
+Source: [tasks/write-read-back-check.md](../tasks/write-read-back-check.md)
+
+## D112 · 2026-12-07 · The fuzz runs the fixtures under a dozen kilobytes
+
+**Decision** — `torture.md`, `hand-check.md`, `undo-check.md`, `break-test.md` (read, never saved) and `crlf.md`, six seeds each, sixty planned edits a run.
+**Rejected** — adding `format-check.md`, three times the next in size, which took the run from about five seconds to about twenty, since every edit writes and parses the whole document; it was run once and what it found is recorded in [mark-edge-punctuation.md](mark-edge-punctuation.md).
+**Why** — `npm test` is run on every change, and the fuzz is one suite of it; the five files between them hold headings, lists at several depths, quotes, tables padded and compact, code, links and autolinks, and CRLF line endings.
+
+Source: [tasks/write-read-back-check.md](../tasks/write-read-back-check.md)
+
+## D113 · 2026-12-07 · The fuzz raises the events around an edit that the input layer listens for
+
+**Decision** — every selection the fuzz sets raises `selectionchange` on the document, and Enter, Backspace and a typed string are each preceded by a `keydown` on the editor, whose `preventDefault` stops the `beforeinput`, as an engine's does; `mousedown`, the clipboard events, `paste`, the composition events, `dragenter` and `dragover` are not raised.
+**Rejected** — raising only the `beforeinput`, which the first build did, and which leaves typed maths unsettled, carried marks unread and Backspace at a quote's start unasked, so the writes the digit-after-equation fixes guard were never checked.
+**Why** — a keystroke's path is the events around it as well as the edit; the ones left out belong to edits the fuzz does not make (a click, the clipboard, an IME), and a drag's own `dragstart`, `drop` and `dragend` are raised.
+
+Source: [tasks/write-read-back-check.md](../tasks/write-read-back-check.md)
