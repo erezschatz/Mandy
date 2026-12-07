@@ -1,5 +1,6 @@
 {
   "scene": "commit",
+  "designReader": true,
   "rules": {
     "source": "^(front/|server/src/)",
     "test": "^tests/",

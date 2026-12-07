@@ -1776,3 +1776,27 @@ Source: [tasks/write-read-back-check.md](../tasks/write-read-back-check.md)
 **Why** — a fuzz is worth what it reaches, and the bugs were in the path a keystroke takes, not only in the model underneath it.
 
 Source: [tasks/write-read-back-check.md](../tasks/write-read-back-check.md)
+
+## D100 · 2026-12-07 · A design reader reads each commit that changes source
+
+**Decision** — Beside the cold reader, every commit that changes `front/` or
+`server/src/` is also given to the plugin's design reader
+(`unities:design-reader`), with the staged diff and the task's `## Context`
+and nothing else of the task file. Each finding it marks as this change's is
+answered before the commit: by the change, written into the task file as a
+review item; or by a decision, new or already in the task file, that says why
+it is left. A finding already in `HEAD` is shown to Erez and goes no further.
+A commit that changes only docs or the record is not given to it. The
+configuration records the answer as `"designReader": true`.
+
+**Rejected** — One reader per commit, as before and as the procedure's default
+where the person has no view.
+
+**Why** — Erez chose it when asked during the 0.8.0 upgrade, knowing the cost:
+a second reading before each source commit, and findings that a decision the
+reader may not see has already settled, answered by pointing to that decision.
+The cold reader is shown the developer's account and asks whether it is true;
+a reader that has just agreed with why the code is right is the wrong one to
+ask whether it is, which is what the design reader is kept from seeing.
+
+Source: [tasks/adopt-unities.md](../tasks/adopt-unities.md)

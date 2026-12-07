@@ -307,6 +307,28 @@ decision about that rule rather than a patch. The rule that dependency bumps
 ride along names `server/deno.json`, and this bump breaks a check where those
 did not.
 
+### 2026-12-07 · A design reader reads each commit that changes source
+
+**Decision** — Beside the cold reader, every commit that changes `front/` or
+`server/src/` is also given to the plugin's design reader
+(`unities:design-reader`), with the staged diff and the task's `## Context`
+and nothing else of the task file. Each finding it marks as this change's is
+answered before the commit: by the change, written into the task file as a
+review item; or by a decision, new or already in the task file, that says why
+it is left. A finding already in `HEAD` is shown to Erez and goes no further.
+A commit that changes only docs or the record is not given to it. The
+configuration records the answer as `"designReader": true`.
+
+**Rejected** — One reader per commit, as before and as the procedure's default
+where the person has no view.
+
+**Why** — Erez chose it when asked during the 0.8.0 upgrade, knowing the cost:
+a second reading before each source commit, and findings that a decision the
+reader may not see has already settled, answered by pointing to that decision.
+The cold reader is shown the developer's account and asks whether it is true;
+a reader that has just agreed with why the code is right is the wrong one to
+ask whether it is, which is what the design reader is kept from seeing.
+
 ## What was done
 
 2026-11-14: **brought up to the procedure dated 2026-11-11 (0.4.0).** The
@@ -561,3 +583,42 @@ cover. The fresh-session test was not repeated.
 
 Status: done
 Reviewed by: a read-only subagent that had not seen the work, carrying out docs/reviewer.md against the staged diff. It confirmed by command that the planted files, the runbook and the manifest equal the 0.7.5 masters, that the old copies matched the 0.7.0 hashes, the backfilled `ef19e44`, the three changed passages, the hooks' `--allow-run=git,deno`, and the compiled record. It found two gaps: the gate's new refusal outside a repository was missing from this section, and leaving the markdown-it bump out had no decision. Both were fixed before the commit. It did not rerun the hooks suite, the probes or the `model` suite.
+
+## What was done
+
+2026-12-07: **brought up to the procedure dated 2026-12-07 (0.8.0).** The
+planted docs/UNITIES.md was 0.7.5 of 2026-12-06 and was replaced with the
+master from the plugin's 0.8.0 skill folder. The four planted scripts already
+equal the 0.8.0 manifest's hashes, which are the 0.7.5 ones, so only the
+manifest's version moved.
+
+- **The reader's brief**: docs/reviewer.md was still the 0.7.5 master's text,
+  with no local change, and is now the 0.8.0 master's. It asks five questions
+  instead of three: the fourth, whether each acceptance box the diff ticks
+  holds in the code path and, on the last box, whether the promise is kept;
+  the fifth, whether the diff does work that nothing in the task asked for or
+  records. Both sentences that gave the count say five.
+- **The design reader**: the procedure now asks, once, in strict staging,
+  whether a design reader reads each commit that changes source. Erez said
+  yes; the decision above records it, `.claude/hooks/unities.json` holds
+  `"designReader": true` so no later run asks again, and CLAUDE.md's
+  paragraph on the reader carries the procedure's sentence for it. No script
+  reads the value, and the gate asks for no trace of that reader.
+- **Nothing else moved**: no binding, no other configuration value,
+  tasks/README.md and the template are as they were.
+
+**Verification**, by command:
+
+- the planted runbook, brief and manifest equal the 0.8.0 masters byte for
+  byte, and the brief before the copy equalled the 0.7.5 master's;
+- `deno task hooks:test`: 120 passed, 1 skipped, none failed, with the new
+  `designReader` key in the configuration;
+- `deno task record` compiled one new decision, and `compile-record.mjs
+  --check` exits 0.
+
+Not run: the gate's probes, since no script, binding or value a script reads
+changed. The design reader itself was not run on this commit: it changes no
+source, and the procedure gives it only commits that do.
+
+Status: done
+Reviewed by: a read-only subagent that had not seen the work, carrying out the new docs/reviewer.md against the staged diff. All five questions held. It confirmed by command that the runbook, manifest and brief equal the 0.8.0 masters, that the brief at `HEAD` was the 0.7.5 master's, that the planted scripts hash to the manifest, that the CLAUDE.md sentence is Appendix E's word for word, and that the compiled record is current. It did not rerun the hooks suite, and could not check that the choice was Erez's.

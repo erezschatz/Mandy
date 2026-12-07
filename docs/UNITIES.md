@@ -1,4 +1,4 @@
-<!-- UNITIES.md 2026-12-06 · 0.7.5. Master copy: the unities-project skill folder (plugin `unities`). -->
+<!-- UNITIES.md 2026-12-07 · 0.8.0. Master copy: the unities-project skill folder (plugin `unities`). -->
 
 # UNITIES.md — adopting the Unities in a repository
 
@@ -265,7 +265,9 @@ Send the person, in this order:
 6. The runtime you will invoke the scripts with, and whether the git binding will be
    installed (yes if any commit can happen outside the agent; otherwise ask). Which
    agents work here, and so whether 4.10 is installed; where `CLAUDE.md` and `AGENTS.md`
-   both exist with different content, that, as a question.
+   both exist with different content, that, as a question. Strict, and only where the
+   configuration does not yet hold `designReader` (Appendix A): whether a design reader
+   is to read each commit that changes source (4.6), as a question, with what it costs.
 7. Adapted: what the person says will run the gate before each merge (4.7) and the
    record compiler after it (4.5), with the identity it pushes under where it pushes to
    the branch itself, or "a person, by pull request", or that it is not decided yet; that choice is theirs,
@@ -408,7 +410,24 @@ line pointing at the Unities section; keep any items the gates do not cover.
 
 Write `docs/reviewer.md` from Appendix G: the brief the cold reader is given. It is a
 file so that every reader of a scene is asked the same questions in the same words — a
-subagent of whichever agent the developer uses, a colleague, the tool that merges.
+subagent of whichever agent the developer uses, a colleague, the tool that merges. Where
+the file is there with the three questions of a version before 0.7.6, add the fourth and
+fifth and correct the count in its two sentences that give one; whatever else the
+repository changed in it stays, and the report says so.
+
+**The design reader (strict; the repository's choice).** A second reader may read each
+commit that changes source: one that asks design questions and is not shown the
+developer's account (Appendix G, *The design reader at the commit*). Whether it does is
+the person's answer to the question of 3.4, item 6. Say what it costs when asking: a
+second reading before each such commit, and findings that a decision in the task file
+may already have settled, since this reader may not read the decisions. Where the person
+has no view, the answer is no. Write the answer into the configuration as
+`"designReader": true` or `false` (Appendix A) and as a decision in the adoption task
+(5.3). On `true`, the strict paragraph gets the sentence Appendix E gives for it; on
+`false` it does not, and a sentence that is there from an earlier yes is taken out. A
+configuration that already holds the value is not asked again: the person changes the
+answer by saying so, and it is a new decision. In adapted the question is not asked and
+the value is not written; there the design reader is run at the merge, by whoever merges.
 
 Where another agent works here (4.10), the standing instructions live in `AGENTS.md` and
 every "CLAUDE.md" in this document means that file.
@@ -963,7 +982,8 @@ sentences as the adoption task's record. Then tell the person:
   command that compiles them (`npm run record`), and who runs it: (S) whoever commits,
   before the commit; (A) whatever the person said will compile after each merge (3.4, item 7), or a
   person through a pull request of only the compiled files where nothing does yet;
-- what remains manual: the reviewer before the record is committed (Appendix G); (A)
+- what remains manual: the reviewer before the record is committed (Appendix G), and
+  (S) the design reader beside it where the repository chose one (4.6); (A)
   whatever makes the 4.7 gate required; (S) the decision to abandon and revert a scene
   the `Stop` hook reports as incomplete;
 - if 4.10 was installed: that each developer on Codex trusts the project's hooks once,
@@ -1022,6 +1042,7 @@ not defaults:
 | `changelog.recorded` | optional: the line that closes each changelog entry, `{hash}` standing for the commit's short hash (Appendix F). |
 | `run` | optional: how the gate invokes the two compilers, `"node"` when absent (Appendix H). A record compiler that cannot be run that way, or that exits with anything but its own answers, is refused, naming `run`. |
 | `plan` | optional: `false` in a repository that keeps no compiled plan. The record compiler then writes and checks `docs/DECISIONS.md` alone, the gate does not ask for `docs/PLAN.md`, and a file of that name, if there is one, is an ordinary doc. Absent or `true`, the plan is compiled (4.9, Appendix K). `Milestone:` and `Not in scope:` lines in decisions then go nowhere. Where it is `false`, whatever this runbook, the standing paragraph (Appendix E) and the gate's messages say of `docs/PLAN.md` as a compiled file does not apply: the adoption writes the paragraph with `docs/DECISIONS.md` alone, and an outcome box is moved to the promise. |
+| `designReader` | optional, strict only: `true` where the person chose to have a design reader read each commit that changes source, `false` where they chose not to (4.6). Absent, the repository has not been asked, and the next run of this document asks. No script reads it: it is this document's memory of the answer, and the gate asks for no trace of that reader. |
 | `plugin` | only in the plugin's own repository: the folder of the master files. A scene there that touches a master, a planted copy or the manifest is refused unless every planted copy and the manifest equal the masters. |
 
 The gate refuses by name, like a missing key, a file that is not a JSON object, a `rules`
@@ -1259,6 +1280,16 @@ with what to do and what should be seen. The developer's side of all this is
 `docs/working-on-a-task.md`.
 ```
 
+Where the repository chose a design reader (`"designReader": true`, 4.6), the strict
+paragraph carries one more sentence, after the one that ends "`Reviewed by:` line":
+
+```md
+Where the commit changes source, also give the staged diff and the task's `## Context`,
+and nothing else of the task file, to a design reader where your agent has one; each of
+its findings that is this change's is answered before the commit: by the change, by a
+decision that says why it is left, or by a decision the task file already holds.
+```
+
 Adapted:
 
 ```md
@@ -1336,8 +1367,8 @@ so the gate asks for its trace: the record's last line, `Reviewed by: <who>`, an
 record without it is an incomplete scene (4.7). The line says a reading happened, not
 that it was good; that is as far as presence-checking goes.
 
-**What the reader verifies.** Reading the record against the diff is the first of three
-questions, and the same reader answers all three in one pass:
+**What the reader verifies.** Reading the record against the diff is the first of five
+questions, and the same reader answers all five in one pass:
 
 1. Does each `## What was done` section describe the diff — nothing claimed that the
    diff does not do, nothing significant left out?
@@ -1348,6 +1379,14 @@ questions, and the same reader answers all three in one pass:
 3. What did the change add or break beside what it was asked: a schema change, a
    migration, a new direct dependency, a caller of something it altered, anything an
    item's *Not asked* names — and is each of those a `## Decisions` entry?
+4. Does what was asked hold: each acceptance box the diff ticks, in the code path; and,
+   where the diff ticks the task's last open box, the promise?
+5. Was it asked: is there work in the diff that the task did not ask for and no decision
+   records?
+
+The first three ask whether the record is true of the diff. The last two ask whether the
+diff is what the task asked. A scene is read for both at its own moment, in either
+staging.
 
 Its findings are written as a `## Review` section in the same task file, in the item
 shape of Appendix D, so that a verifier's finding and a person's review are the same
@@ -1355,7 +1394,7 @@ thing to the developer and to the gate. It says which boxes it found to hold; wh
 asked for the reading ticks those and leaves the others open (4.7). Run by the developer's agent before the pull request, by a colleague,
 or by the merging tool before it merges, it is one procedure: the oars, not the helm.
 
-**The brief.** The three questions and the shape of the answer are a file,
+**The brief.** The five questions and the shape of the answer are a file,
 `docs/reviewer.md`, so that each of those readers is given the same words. A reader run
 twice on one diff, once on the developer's side and once at the merge, is one review at
 two moments and will mostly find the same things; the point of the first is that the
@@ -1366,7 +1405,7 @@ developer fixes them before the second. Write it as below (4.6):
 
 You are reading a change you did not write and have not watched being written. You are
 given a diff and the task file (or files) in `tasks/` that the diff touches. Change
-nothing. Read the diff cold against the task file and answer three questions.
+nothing. Read the diff cold against the task file and answer five questions.
 
 1. **Does the record describe the diff?** For each `## What was done` section the diff
    adds: is anything claimed that the diff does not do, and is anything significant in
@@ -1378,8 +1417,14 @@ nothing. Read the diff cold against the task file and answer three questions.
 3. **What else did the change do?** A schema change, a migration, a new direct
    dependency, a changed caller of something it altered, anything an item's *Not asked*
    names. Is each of those an entry under `## Decisions` in the task file?
+4. **Does what was asked hold?** For each acceptance box the diff ticks: does it hold in
+   the code path, and not only in the box's wording or a test's name? If the diff ticks
+   the task's last open box: is the **Promise** kept, and is anything the `## Context`
+   asked left undone?
+5. **Was it asked?** Is there work in the diff that no part of the task's `## Context`
+   asked for, no review item asks for, and no entry under `## Decisions` records?
 
-Answer in this shape and nothing else. If all three hold, say so in one line. Otherwise
+Answer in this shape and nothing else. If all five hold, say so in one line. Otherwise
 one item per finding, in the form `tasks/README.md` gives for a review:
 
     ### <the finding, in a few words>
@@ -1394,8 +1439,8 @@ one item per finding, in the form `tasks/README.md` gives for a review:
     **Not asked** — <what the fix must not add>
 
 A *Done when* line is a state of the running program, never an instruction. Name every
-case of the thing the finding touches. For question 2, also list which existing boxes
-you found to hold and which you did not.
+case of the thing the finding touches. For questions 2 and 4, also list which existing
+boxes you found to hold and which you did not.
 
 Whoever asked you writes your findings into the task file as a `## Review · <date>`
 section and names you on the record's `Reviewed by:` line. Your verdict is advisory; its
@@ -1411,6 +1456,36 @@ Stop hook says the record has no `Reviewed by:` line yet. That is correct and ex
 that moment the change *is* unreviewed, and the scene is not over (§1). Write the line
 when the report arrives. Neither case is a reason to commit ahead of the review; the
 commit waits for the report in both.
+
+**The design reader at the commit (strict; the repository's choice, 4.6).** The reader
+above is shown the developer's account, because its questions are about that account. A
+design reader is a second reader that is forbidden it: it is given the staged diff and
+the task's `## Context`, and no `## What was done`, `## Decisions` or `## Review`, and it
+asks fixed design questions of what the change adds or exposes to other code. A reader
+that has just agreed with why the code is right is the wrong one to ask whether it is.
+The plugin ships one for Claude Code, a read-only agent addressed as
+`unities:design-reader`, which reads a staged change when asked to; it is found where a
+developer has the plugin installed, and is planted nowhere. Appendix L defines none for
+Codex. Where a developer's agent has none, the commit's reader is the scene's only one
+and nothing is owed.
+
+It is run beside the commit's reader, before a commit that changes source; a scene that
+changes only the record or the docs is not given to it. Whoever asks cuts the task's
+`## Context` out and gives it in the request, so that the reader never opens the task
+file. It says of each finding whether it is this change's or was already there in
+`HEAD`, on a `Scope:` line, which is not part of a review item (Appendix D).
+
+- A finding of this change's that the change then answers is written into the task file
+  as a review item, without its `Scope:` line, and its boxes are ticked when they hold.
+- One that is left as it is has a decision for its record, and is not written as an
+  item: a new entry under `## Decisions` that says why, or an entry the task file
+  already holds that weighed the same case. The reader cannot know of such an entry, so
+  it will report what one settled; pointing to the entry is the whole answer.
+- One already there is shown to the person and goes no further. If it is worth doing,
+  it is a task of its own.
+
+Its verdict is advisory, like the reader's. The gate asks for no trace of it;
+`Reviewed by:` may name both readers and is still the only line checked.
 
 ## Appendix H — runtimes
 

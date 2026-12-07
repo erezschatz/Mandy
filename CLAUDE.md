@@ -185,7 +185,12 @@ commit, not something after it. Before committing, give the staged diff and the
 task file to a reader that has not seen the work — a read-only subagent, never
 yourself — to carry out [docs/reviewer.md](docs/reviewer.md), the brief every
 reader is given in the same words; write what it finds into the task file and
-its name on the record's `Reviewed by:` line. The hooks test presence, not
+its name on the record's `Reviewed by:` line. Where the commit changes source,
+also give the staged diff and the task's `## Context`, and nothing else of the
+task file, to a design reader where your agent has one; each of its findings
+that is this change's is answered before the commit: by the change, by a
+decision that says why it is left, or by a decision the task file already
+holds. The hooks test presence, not
 truth: they can check that a reader was named, never that the reading happened.
 
 ### Division of labour

@@ -12401,7 +12401,7 @@ and the record.
 
 Also fills `61e09b7` into the previous entry's header.
 
-## 2026-12-07 — A plan for checking that what is written reads back as shown
+## 2026-12-07 — `537eb36` — A plan for checking that what is written reads back as shown
 
 tasks/write-read-back-check.md is new, and plans only: nothing is built yet.
 The typing-fix series found its bugs one review at a time because nothing
@@ -12427,3 +12427,21 @@ paragraph is compared only where the file can hold one, the check is shown
 divergent markdown directly, and the fuzz drives the input layer.
 
 Also fills `f91db21` into the previous entry's header.
+
+## 2026-12-07 — The Unities brought up to 0.8.0, with a design reader
+
+docs/UNITIES.md is the procedure's master of 2026-12-07 (0.8.0), replacing
+0.7.5. The planted scripts were already the same as the plugin's, so only the
+manifest's version moved. Two things change how a commit is reviewed here.
+The reader's brief, docs/reviewer.md, asks five questions instead of three:
+whether each acceptance box the diff ticks holds in the code, with the
+promise once the last one is ticked, and whether the diff does anything the
+task never asked for or recorded. And each commit that changes `front/` or
+`server/src/` is now also read by a design reader, which sees the diff and
+the task's Context but never the record. Each of its findings about the
+change is answered by the change or by a decision before the commit. Erez
+chose that when the procedure asked. CLAUDE.md says so, the configuration
+keeps the answer as `designReader`, and the decision is in
+tasks/adopt-unities.md.
+
+Also fills `537eb36` into the previous entry's header.
