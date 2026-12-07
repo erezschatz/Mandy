@@ -12122,7 +12122,7 @@ inline link and writing text, as open. `sw.js` goes to `v1.118`.
 
 Also fills `1f43771` into the previous entry's header.
 
-## 2026-12-07 — A mark keeps its delimiters readable when text is typed at its edge
+## 2026-12-07 — `6830b3c` — A mark keeps its delimiters readable when text is typed at its edge
 
 Typing at the edge of a bold, italic or strikethrough word could leave its
 delimiter unable to close, and the mark was gone the next time the file was
@@ -12172,3 +12172,24 @@ here: a file holding an entity for a space, `&nbsp;` or `&#32;`, throws as
 it opens. `sw.js` goes to `v1.119`.
 
 Also fills `573585b` into the previous entry's header.
+
+## 2026-12-07 — Every check owed by hand, in one document
+
+Asked by Erez: the checks still owed by a person had piled up across task
+files, each written into the record of the work that needed it. They are now
+collected in `tests/fixtures/hand-check.md`, in the form
+`tests/fixtures/undo-check.md` set — the protocol and the text it runs on in
+one file, opened in Mandy itself, bold for what to do and italics for what
+should happen. It holds the format bar in Firefox as shipped
+(tasks/format-bar-click-away.md), a quote pasted outside a quote (1.15) and
+into a quote opening a list item (1.18) through a real clipboard, blank lines
+through a real clipboard and the user's own song document (1.12's stage 4), a
+screen reader hearing a repeated message (4.15's review item), and, last, a
+document in daily use (markdown-it-15-app.md), which is also the real check of
+the day's typing fixes. Each section names the task whose box it closes.
+Opening the file is a check of its own, since it holds the two autolinks that
+threw on opening before `573585b`. Nothing a keystroke can show is in it:
+Playwright runs those in three engines. `docs/architecture/tests.md` names it
+beside the check pages.
+
+Also fills `6830b3c` into the previous entry's header.

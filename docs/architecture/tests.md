@@ -328,6 +328,14 @@ stage 4's slice 6, and with them the server's `/tests/:name` route and its
 `/report` sink. Every page left is opened as a file or from `front/`, and
 reports on the page.
 
+[tests/fixtures/hand-check.md](../../tests/fixtures/hand-check.md) is the
+same hand half as a document, in the form `undo-check.md` set: the protocol
+and the text it runs on in one file, opened in the app itself. It collects
+every check owed by a person as of 2026-12-07 — the format bar in Firefox as
+shipped, quotes and blank lines through a real clipboard, a screen reader
+hearing a repeated message, and a document in daily use — and each section
+names the task file whose open box it closes.
+
 [front/input-check.html](../../front/input-check.html) is TODO 3.1's, and it is the
 one the rewrite's riskiest stage is measured by: does an engine send a
 `beforeinput` for each thing a keystroke means, is it cancelable, what does
