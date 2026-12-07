@@ -71,7 +71,7 @@ const MATH_SPAN_ATTR = "data-math";
 // The maths span opening at `start`, or null. Apart from the markdown-it
 // plumbing below because the delimiters are the part with judgement in them:
 // this is what tells an equation from a price, and it is testable on its own.
-function mathSpan(src, start) {
+function mathSpan(src, start, literal = false) {
   if (src[start] !== "$") return null;
 
   const display = src[start + 1] === "$";
@@ -85,6 +85,10 @@ function mathSpan(src, start) {
   while (pos < src.length) {
     if (src[pos] === "\\") {
       pos += 2; // `\$` is a literal dollar and does not close the span
+      continue;
+    }
+    if (src[pos] === "`" && !literal) {
+      pos = codeSpanEnd(src, pos);
       continue;
     }
     if (src[pos] !== "$") {
@@ -106,6 +110,50 @@ function mathSpan(src, start) {
     return { content: src.slice(start + 1, pos), end: pos + 1, display: false };
   }
   return null; // unterminated: leave it as the prose it probably is
+}
+
+// Where the scan resumes after a backtick run at `pos`: past the code span it
+// opens, or past the run alone when nothing closes it. A code span binds
+// tighter than an equation, so a `$` inside one never closes a span: without
+// this, a price followed by code holding a `$`, as in
+//   It costs $5 to set `$PATH`
+// read as an equation from the price into the code. The cost, decided: an
+// equation holding a lone backtick, `$f`(x)$`, loses to a code span when a
+// backtick follows later in the paragraph. A span closes on the next run of
+// exactly its length, and a backslash escapes nothing inside it, as
+// markdown-it's own `backticks` rule has it. HTML and autolinks, which outrank
+// a code span there, are not modelled: a backtick inside `<http://x`y>` still
+// counts here.
+//
+// The runs are found once per source and kept, since `mathSpan` is asked at
+// every `$` and a paragraph of unpaired runs would otherwise be rescanned to
+// its end each time — markdown-it caches its own scan for the same reason.
+let codeSpanRuns = { src: null, byLength: null };
+
+function codeSpanEnd(src, pos) {
+  let open = pos;
+  while (src[open] === "`") open++;
+  const length = open - pos;
+  if (codeSpanRuns.src !== src) {
+    const byLength = new Map();
+    for (let at = 0; at < src.length;) {
+      if (src[at] !== "`") { at++; continue; }
+      let run = at;
+      while (src[run] === "`") run++;
+      if (!byLength.has(run - at)) byLength.set(run - at, []);
+      byLength.get(run - at).push(at);
+      at = run;
+    }
+    codeSpanRuns = { src, byLength };
+  }
+  const starts = codeSpanRuns.byLength.get(length) || [];
+  let lo = 0, hi = starts.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (starts[mid] < open) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo < starts.length ? starts[lo] + length : open;
 }
 
 function mathRule(state, silent) {

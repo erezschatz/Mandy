@@ -1684,6 +1684,15 @@ export default function run(check) {
       inside.out === "costs $5 and `y` h`e\\$re" && inside.maths.length === 0 && inside.codes.length === 1,
     );
 
+    // A `$` typed inside a code span after an untouched price: no backslash
+    // can go into a code span, and the price is untouched, so it is the
+    // parser that must not close an equation inside the span.
+    const priced = emitted("costs $5 `x` y\n", [[10, "$"]]);
+    check(
+      `a dollar typed inside a code span does not close an untouched price into an equation (${JSON.stringify(priced.out)})`,
+      priced.out === "costs $5 `x$` y" && priced.maths.length === 0 && priced.codes.length === 1 && priced.codes[0] === "x$",
+    );
+
     const inLeaf = emitted("a b\n", [[3, " `x`"]]);
     check(
       `a typed backtick pair inside one leaf is settled by the leaf's own escaping, as before (${JSON.stringify(inLeaf.out)})`,
@@ -3285,6 +3294,11 @@ export default function run(check) {
       return { doc, block };
     };
     const spans = (text) => modelMathCandidates(typed(text).block).map((c) => c.source);
+
+    // Typed text is literal: a backtick in it is a character, so a typed
+    // equation holding one still converts before a later typed backtick.
+    check(`a typed equation holding a backtick is found before a later backtick (${JSON.stringify(spans("$a `b$ c`"))})`,
+      JSON.stringify(spans("$a `b$ c`")) === JSON.stringify(["$a `b$"]));
 
     const { doc, block } = typed("Area $x^2$ here");
     check(`typed maths is literal until converted (${JSON.stringify(modelEmitLeaf(block, md, doc))})`,

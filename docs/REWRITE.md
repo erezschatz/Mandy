@@ -1294,7 +1294,11 @@ table's. Each line says where it stands — *done and tested*, *done, untested*,
             the fix; tasks/typed-dollar-whole-block.md keeps them. **The
             backtick case was closed later the same day**: the pass judges
             backticks as well as dollars, against the block's `math` and
-            `code_inline` tokens together, in `modelEscapeStrayPairs`.
+            `code_inline` tokens together, in `modelEscapeStrayPairs`. **And the code-span
+            case after it**, in the parser rather than the emitter: `mathSpan`
+            now skips a code span whole while it looks for a closing `$`, so
+            `` $5 `x$` y `` reads as a price and a code span, typed or
+            written by hand.
 
         5.  **Links — done and tested, 2026-09-15.** The one construct whose
             spelling is not in `markup` at all: re-emitting the tree naively

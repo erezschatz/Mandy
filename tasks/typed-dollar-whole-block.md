@@ -51,6 +51,40 @@ span holding `** c`. The plan, one stage:
 - docs/REWRITE.md, docs/architecture/model.md and the comments drop the
   backtick case from the open neighbours.
 
+### A `$` inside a code span, 2026-12-07
+
+The first review's third item, asked for next. In `` costs $5 `x` y ``, a `$`
+typed after `x` inside the code span saves `` costs $5 `x$` y ``, which reopens
+as an equation from the price's `$` to the typed one. No backslash can help:
+a code span's bytes are literal, and the price's `$` is untouched (D1).
+
+The cause is the parser, not the emitter. `mathRule` is registered before
+`escape`, so before `backticks`, and `mathSpan` scans the raw source for a
+closing `$` without regard to code spans. The same file written by hand in
+another editor reads the same wrong way: this is how Mandy reads the text, and
+a typed `$` only makes it reachable. CommonMark gives code spans precedence
+over every inline construct but HTML and autolinks, and an equation should not
+close inside one.
+
+The plan, one stage:
+
+- `mathSpan` in `markdown-parser.js`, scanning for its closing delimiter, skips
+  a code span whole: at a backtick run of length *n* it looks for the next run
+  of exactly *n* backticks — no backslash escapes inside a code span, as
+  CommonMark says — and resumes after it; with no such run the backticks are
+  literal and the scan goes on from after them. Inline and display maths alike.
+- `hasMathSpan` in `markdown-style.js` is left as it is, deliberately: it only
+  tells the line wrapper not to wrap a line, and saying "maths" for a line whose
+  `$` now sits in a code span errs toward not wrapping. Recorded as a decision,
+  since CLAUDE.md says the two change together.
+- The `latex` suite gains checks on `mathSpan`: a closing `$` inside a code
+  span is skipped, an equation holding a whole code span still closes after it,
+  an unmatched backtick run is literal. The `model` suite gains the review's
+  case through the emitter. Each is run against today's code first.
+- Rendering of existing documents changes only where a `$` that closed an
+  equation sat inside a matched backtick pair; the reviewer's fuzz measures how
+  often that differs from today on its corpus.
+
 ## Decisions
 
 ### 2026-10-03 · A stray `$` is judged by asking the parser about the whole block
@@ -76,6 +110,18 @@ span holding `** c`. The plan, one stage:
 **Decision** — each round of the pass first looks for the leftmost unit whose escaping changes the block's pairings themselves (their kinds and delimiters), and only when none does, the leftmost whose escaping changes anything.
 **Rejected** — plain leftmost-first on any change, which the review found escaping a typed backtick inside a wrongly paired equation before the `$` that paired it.
 **Why** — a unit inside a wrong pairing changes only that pairing's content when escaped, so it looks as if it matters when it does not; a change to which pairings exist is the evidence that a unit is taking part in one.
+
+### 2026-12-07 · An equation does not close inside a code span
+
+**Decision** — `mathSpan`, scanning for its closing `$`, skips a code span whole, closing it on the next backtick run of the same length with no backslash escapes inside, for inline and display maths alike.
+**Rejected** — the old leftmost reading, where the equation that opens first wins, which is also how pandoc's `tex_math_dollars` and the markdown-it maths plugins read it; a middle rule letting code win only over an equation that holds a space; escaping the untouched price's `$`, which rewrites bytes nobody edited (D1); changing the typed code span's fence, which cannot keep a `$` out of a span's bytes; refusing the edit.
+**Why** — the text cannot tell the two readings apart: `It costs $5 to set `$PATH`` and `$f`(x)$ … `code`` are the same sequence of `$`, backtick, `$`, backtick, and one of them reads wrong either way. Erez chose code winning, on 2026-12-07, asked in those terms: prices beside shell-style code (`$PATH`, `echo $HOME`) read right, and a `$` typed into code after a price stays code. The cost is accepted and pinned by the `latex` suite: an equation holding a lone backtick — `$f`(x)$`, `$\text{`a'}$` — loses to a code span when a backtick follows later in the paragraph, on one line or across lines, inline or display; and a backtick inside an autolink counts, though markdown-it would not form that code span. Read with the old parser and the new, no paragraph of the repository's markdown files renders differently.
+
+### 2026-12-07 · `hasMathSpan` does not learn about code spans
+
+**Decision** — `hasMathSpan` in `markdown-style.js` keeps its two rules and does not skip code spans as `mathSpan` now does.
+**Rejected** — repeating `codeSpanEnd` in it, as CLAUDE.md asks of the two rules.
+**Why** — it only stops the line wrapper wrapping a line, so where it now says "maths" and the parser does not, a line is left unwrapped, which is the safe way to disagree; repeating a scanner to save a wrap is weight with nothing behind it.
 
 ## What was done
 
@@ -125,8 +171,8 @@ Reviewed by: a read-only subagent that had not seen the work, against the staged
 
 **Done when**
 
-- [ ] A `$` typed inside a code span after an untouched `$5` → file reopens with the price as text and the code span `` x$ ``
-- [ ] A `$` typed inside a code span with no `$` before it → unchanged
+- [x] A `$` typed inside a code span after an untouched `$5` → file reopens with the price as text and the code span `` x$ ``
+- [x] A `$` typed inside a code span with no `$` before it → unchanged
 
 **Not asked** — escaping the untouched price's `$`, which the decision rejects, without recording a decision first.
 
@@ -268,6 +314,82 @@ differing from `5bb2b1d` where both are right — some with a backslash fewer,
 some with one more, as in `` \`\$\`\`\$5a `` against `` `\$``\$5a ``, where
 leftmost-first still takes a backtick whose escape happens to change the
 pairings. None changes what renders. `npm test` and the six specs pass.
+
+Reviewed by: the same read-only subagent, rereading the staged diff after the answer.
+
+## What was done
+
+2026-12-07, the `$` inside a code span. **Done and tested by machine in all
+three engines.** The plan in Context landed as written: `mathSpan` skips a code
+span whole through `codeSpanEnd` in `markdown-parser.js`, and `hasMathSpan` is
+left alone, by the decision above. The `latex` suite gains six checks on
+`mathSpan`, four failing before (the backslash case and the unmatched run
+already held); the `model` suite gains the review's case through the emitter, failing
+before; `inline-code-links.spec.mjs` types a `$` at the end of a code span after
+a price, failing before in all three engines. Read with the old parser and the
+new one, no paragraph of the repository's 77 markdown files changes. `npm test`
+passes, and so do the equation, inline-code, format-marks, save, round-trip and
+export specs. The first review's last open item is closed. Found on the way and
+not this task's: typing over a code span's whole word replaces the span with
+plain text, where bold keeps its mark.
+
+Reviewed by: a read-only subagent that had not seen the work, against the staged diff, briefed with docs/reviewer.md. It compared the old and new parsers over the repository's markdown and 200,000 fuzzed strings, ran the suites and two specs, and found the three items in the Review below.
+
+## Review · 2026-12-07 (code spans in the parser)
+
+### Equations holding a lone backtick are now lost, and neither the decision nor a check says so
+
+**Found** — `mathSpan`/`codeSpanEnd` lets a single backtick inside an equation pair with any later backtick, so `` $f`(x)$ and `code` `` loses its equation to a code span, as do display maths, a span across lines, and `` $\text{`a'}$ … `x` ``. The decision named only edit-side alternatives, not this cost, nor that leftmost readers such as pandoc read the old way. `modelMathCandidates` hands `mathSpan` literal text, where a backtick is not a delimiter, so a typed `` $a `b$ `` before a literal backtick stopped converting. `` $a <http://x`y>$ b` `` loses its equation to a code span markdown-it never forms.
+
+**Done when**
+
+- [x] `` $f`(x)$ and `code` `` → reads the way a recorded decision says, pinned by a `latex` check
+- [x] `` $$a ` b$$ and `c` `` → same
+- [x] `` $a `b⏎c$ d` e `` → same
+- [x] typed `` $a `b$ `` before a literal `` ` `` in the same text run → converts or not, as recorded, with a `model` check
+- [x] `` $a <http://x`y>$ b` `` → reads as recorded
+- [x] `` $5 `x$` y `` → still a price and a code span (must not change)
+
+**Not asked** — modelling HTML or autolinks inside `codeSpanEnd` without recording a decision first.
+
+### The backslash check does not test what it names, and the record miscounts
+
+**Found** — the `latex` check "a backslash does not escape inside a code span" used a string that reads the same whether or not backslashes escape inside a span, so it could not fail; and the record said one check held before where two did.
+
+**Done when**
+
+- [x] a `codeSpanEnd` that honoured `\` inside a span → the backslash check fails
+- [x] the current `codeSpanEnd` → the backslash check passes
+- [x] the record → names both checks that held before
+
+**Not asked** — any further code change.
+
+### Worst case is cubic on pathological paragraphs
+
+**Found** — each `mathSpan` call rescanned to the paragraph's end for every unmatched backtick run, at every `$`: 400 unclosed prices each beside a run of a different length took 5 s against 38 ms.
+
+**Done when**
+
+- [x] that 400-pair paragraph → renders in the same order of time as before
+
+**Not asked** — anything beyond remembering which run lengths have no partner.
+
+## What was done
+
+2026-12-07, the review answered. **Done and tested by machine.** Erez was
+asked which reading should win, in terms of the two sentences, and chose code;
+the decision now says so, names the old leftmost reading and pandoc among the
+rejected, and lists the cost. The `latex` suite pins it: the lone-backtick
+equation inline, in display maths and across lines, the autolink case, and the
+`$PATH` sentence. `mathSpan` takes a `literal` flag, which `modelMathCandidates`
+passes, since a backtick in typed text is a character; a `model` check pins a
+typed `` $a `b$ `` converting before a later backtick, failing without the
+flag. The backslash check now uses `` $a `x\`$ b`$ ``, which fails against a
+`codeSpanEnd` that honours backslashes and passes against this one. The
+backtick runs are found once per source and kept, by length, so a lookup is a
+binary search: 1,000 unpaired runs render in 6 ms, against 4 ms with the old
+parser. The comparison, rerun on full renders: 5,580 paragraphs in 77 files,
+none different. `npm test` and the six specs pass.
 
 Reviewed by: the same read-only subagent, rereading the staged diff after the answer.
 

@@ -4113,7 +4113,8 @@ function modelMathCandidates(block) {
     const base = spans[i].start;
     for (let pos = 0; pos < text.length;) {
       if (text[pos] === "\\") { pos += 2; continue; }
-      const span = text[pos] === "$" ? mathSpan(text, pos) : null;
+      // Literal text: a backtick here is a character, not a code delimiter.
+      const span = text[pos] === "$" ? mathSpan(text, pos, true) : null;
       if (!span) { pos++; continue; }
       found.push({ start: base + pos, end: base + span.end, source: text.slice(pos, span.end) });
       pos = span.end;

@@ -98,7 +98,17 @@ positionally after it, so `` `$HOME` `` is still code; and it decides
 equation-versus-price on two heuristics — an opening `$` is never followed by
 whitespace, a closing one never by a digit — which `hasMathSpan` in
 `markdown-style.js` repeats, so the line wrapper and the parser cannot disagree
-about what is an equation. Display maths broken across a blank line is not
+about what is an equation. **A code span binds tighter than an equation**:
+scanning for its closer, `mathSpan` skips a code span whole (`codeSpanEnd`,
+which closes on the next run of the same length, backslashes escaping nothing),
+so `` $5 `x$` y `` and `` It costs $5 to set `$PATH` `` are a price and a code
+span rather than an equation from the price into the code. The cost, chosen:
+an equation holding a lone backtick, `` $f`(x)$ ``, loses to a code span when
+a backtick follows later in the paragraph. `modelMathCandidates` scans typed,
+literal text, where a backtick is a character, and passes `literal` to skip
+the rule. `hasMathSpan` does not repeat that rule, on purpose: it
+only stops the wrapper wrapping a line, and calling such a line maths errs
+toward leaving it alone. Display maths broken across a blank line is not
 handled, and need not be: a blank line inside `$$…$$` is an error in TeX
 itself.
 
@@ -342,12 +352,12 @@ The decisions in its structure:
   its `raw` (D1); a leaf that was edited is fresh as a whole, so an older `$` in
   it can be the one escaped. No fresh `$` or backtick, no parse. Every caller of
   `modelInlineSource` gets it — the save path, the drag fragment, table cells
-  and the format commands' readback. Three neighbours stay open, all listed
+  and the format commands' readback. Two neighbours stay open, both listed
   in docs/REWRITE.md's slice 2, step 4: a digit typed straight after an
-  untouched equation (`$x$5`) reopens it as text, a backslash typed before one
-  escapes its opener, and a `$` typed inside a code span can close a price to
-  its left. The last is also an open box in
-  `tasks/typed-dollar-whole-block.md`.
+  untouched equation (`$x$5`) reopens it as text, and a backslash typed before
+  one escapes its opener. A `$` typed inside a code span no longer closes a
+  price to its left, because the parser no longer closes an equation inside a
+  code span (above).
 - **Re-wrapping is applied to one block.** `modelEmitLeaf` takes a width and
   hands each over-long composed line to `wrapMarkdownLine` — **with the
   prefixes it recorded at parse rather than letting the wrapper read them back

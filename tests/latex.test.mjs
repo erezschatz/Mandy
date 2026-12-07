@@ -383,7 +383,7 @@ export default async function run(check) {
     registered && registered.anchor === "escape",
   );
 
-  const span = (src, start = 0) => mathSpan(src, start);
+  const span = (src, start = 0, literal) => mathSpan(src, start, literal);
 
   check("display maths is found", span("$$\\frac{a}{b}$$").display === true);
   check(
@@ -408,6 +408,36 @@ export default async function run(check) {
     "an escaped dollar does not close a span",
     span("$a \\$ b$").content === "a \\$ b",
   );
+
+  // A code span binds tighter than an equation, as CommonMark has it bind
+  // tighter than everything but HTML and autolinks: a `$` inside one never
+  // closes a span, an equation may still hold a whole one, and a backtick run
+  // with no partner is literal and skipped over like any character.
+  check("a dollar inside a code span does not close an equation", span("$5 `x$` y", 0) === null);
+  check(
+    "an equation closes after a whole code span it holds",
+    span("$a `$` b$").content === "a `$` b",
+  );
+  check("an unmatched backtick run is literal inside an equation", span("$a ` b$").content === "a ` b");
+  check(
+    "a code span closes on a run of its own length only",
+    span("$a ``x`$` b$").content === "a ``x`$` b" && span("$a ``x`$`` b$").content === "a ``x`$`` b",
+  );
+  check(
+    "a backslash does not escape inside a code span",
+    span("$a `x\\`$ b`$").content === "a `x\\`",
+  );
+  // The cost of code winning, decided: an equation holding a lone backtick
+  // loses to a code span when a backtick follows later in the paragraph, on
+  // one line or across lines, inline or display; and a backtick inside an
+  // autolink counts, though markdown-it would not form that code span.
+  check("an equation holding a lone backtick loses to later code", span("$f`(x)$ and `code`") === null);
+  check("display maths holding a lone backtick loses to later code", span("$$a ` b$$ and `c`") === null);
+  check("a code span reaching across a line still wins", span("$a `b\nc$ d` e") === null);
+  check("a backtick inside an autolink counts as a code delimiter", span("$a <http://x`y>$ b`") === null);
+  check("literal text is scanned without code spans", span("$5 `x$` y", 0, true).content === "5 `x");
+  check("a price followed by shell code is not an equation", span("It costs $5 to set `$PATH`", 9) === null);
+  check("display maths skips a code span too", span("$$a `$$` b$$").content === "a `$$` b");
 
   // The rule's whole job: consume the span and hand the source on untouched.
   const state = {

@@ -51,6 +51,19 @@ test("a keyboard click after a press on the bar still hides it", async ({ page }
   await expect(page.locator("#formatBar")).not.toHaveClass(/visible/);
 });
 
+// A code span binds tighter than an equation: a `$` typed into one after a
+// price stays in the span, and the saved file reads back the same way.
+test("a dollar typed into a code span after a price stays code", async ({ page }) => {
+  await open(page, "costs $5 `npm` now\n");
+  await doubleClickWord(page, 0, "npm");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.type("$");
+  await expect(paragraph(page).locator("code")).toHaveText("npm$");
+  expect(await markdown(page)).toBe("costs $5 `npm$` now\n");
+  const reread = await page.evaluate(() => md.parseInline("costs $5 `npm$` now", {})[0].children.map((t) => t.type));
+  expect(reread).not.toContain("math");
+});
+
 // Until step 5 this left the paragraph alone; since then it is the code block,
 // and block-kinds.spec.mjs covers the rest of that half.
 test("Code over a whole paragraph makes it a code block", async ({ page }) => {

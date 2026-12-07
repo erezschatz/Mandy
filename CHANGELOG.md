@@ -11951,7 +11951,7 @@ section gains the rule. `sw.js`'s `VERSION` goes to `v1.114`.
 
 Also fills `69767ac` into the previous entry's header.
 
-## 2026-12-07 — Typed backticks are judged against the whole block too
+## 2026-12-07 — `75639f1` — Typed backticks are judged against the whole block too
 
 Backticks typed after `b` in `a **b** c` and after ` c` saved as
 `` a **b`** c` ``, which reopens as a code span holding `** c`: markdown-it's
@@ -11995,3 +11995,37 @@ The previous entry loses a stale last sentence: its hand check had been
 replaced by the Playwright case before it landed.
 
 Also fills `5bb2b1d` into the previous entry's header.
+
+## 2026-12-07 — An equation no longer closes inside a code span
+
+In `` costs $5 `x` y ``, a `$` typed after `x` inside the code span saved
+`` costs $5 `x$` y ``, which reopened as an equation running from the price into
+the code. The emitter could not help: a code span's bytes take no backslash,
+and the price's `$` was untouched. The fault was in how Mandy reads markdown.
+`mathRule` runs before markdown-it's `backticks` rule and `mathSpan` scanned the
+raw source for a closing `$` without regard to code spans, so a file holding
+that line read the same way however it was written — and so did
+`It costs $5 to set `$PATH``, an equation from the price into the code.
+
+`mathSpan` now skips a code span whole while it looks for its closing
+delimiter: `codeSpanEnd` in `markdown-parser.js` finds the next backtick run of
+the same length, with no backslash escapes inside, as markdown-it's own rule
+does, and an unmatched run is literal. A code span binds tighter than an
+equation, and an equation may still hold a whole code span. The text cannot
+tell this shape from an equation holding a lone backtick followed later by
+code, `` $f`(x)$ … `code` ``, which the old reading got right and pandoc still
+reads that way; Erez chose code winning, and that cost is pinned by checks.
+`modelMathCandidates` passes `mathSpan` a new `literal` flag, since in typed
+text a backtick is a character. The backtick runs are found once per paragraph
+and kept, so a paragraph full of unpaired runs is no slower than before. `hasMathSpan` keeps its two rules on purpose — it only keeps the wrapper
+off a line, so where it now says maths and the parser does not, a line is left
+unwrapped — which the task file records as a decision.
+
+The `latex` suite gains twelve checks on `mathSpan`; the `model` suite gains
+the typed case through the emitter and the literal flag's case; and
+`inline-code-links.spec.mjs` types it with real keys, failing before in all
+three engines. Read with the old parser and the new, no paragraph in the
+repository's markdown files changes meaning. docs/architecture/model.md and
+docs/REWRITE.md say so, and `sw.js` goes to `v1.116`.
+
+Also fills `75639f1` into the previous entry's header.

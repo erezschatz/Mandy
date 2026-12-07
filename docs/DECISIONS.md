@@ -1576,3 +1576,19 @@ Source: [tasks/typed-dollar-whole-block.md](../tasks/typed-dollar-whole-block.md
 **Why** — a unit inside a wrong pairing changes only that pairing's content when escaped, so it looks as if it matters when it does not; a change to which pairings exist is the evidence that a unit is taking part in one.
 
 Source: [tasks/typed-dollar-whole-block.md](../tasks/typed-dollar-whole-block.md)
+
+## D75 · 2026-12-07 · An equation does not close inside a code span
+
+**Decision** — `mathSpan`, scanning for its closing `$`, skips a code span whole, closing it on the next backtick run of the same length with no backslash escapes inside, for inline and display maths alike.
+**Rejected** — the old leftmost reading, where the equation that opens first wins, which is also how pandoc's `tex_math_dollars` and the markdown-it maths plugins read it; a middle rule letting code win only over an equation that holds a space; escaping the untouched price's `$`, which rewrites bytes nobody edited (D1); changing the typed code span's fence, which cannot keep a `$` out of a span's bytes; refusing the edit.
+**Why** — the text cannot tell the two readings apart: `It costs $5 to set `$PATH`` and `$f`(x)$ … `code`` are the same sequence of `$`, backtick, `$`, backtick, and one of them reads wrong either way. Erez chose code winning, on 2026-12-07, asked in those terms: prices beside shell-style code (`$PATH`, `echo $HOME`) read right, and a `$` typed into code after a price stays code. The cost is accepted and pinned by the `latex` suite: an equation holding a lone backtick — `$f`(x)$`, `$\text{`a'}$` — loses to a code span when a backtick follows later in the paragraph, on one line or across lines, inline or display; and a backtick inside an autolink counts, though markdown-it would not form that code span. Read with the old parser and the new, no paragraph of the repository's markdown files renders differently.
+
+Source: [tasks/typed-dollar-whole-block.md](../tasks/typed-dollar-whole-block.md)
+
+## D76 · 2026-12-07 · `hasMathSpan` does not learn about code spans
+
+**Decision** — `hasMathSpan` in `markdown-style.js` keeps its two rules and does not skip code spans as `mathSpan` now does.
+**Rejected** — repeating `codeSpanEnd` in it, as CLAUDE.md asks of the two rules.
+**Why** — it only stops the line wrapper wrapping a line, so where it now says "maths" and the parser does not, a line is left unwrapped, which is the safe way to disagree; repeating a scanner to save a wrap is weight with nothing behind it.
+
+Source: [tasks/typed-dollar-whole-block.md](../tasks/typed-dollar-whole-block.md)
