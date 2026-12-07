@@ -64,6 +64,27 @@ test("a dollar typed into a code span after a price stays code", async ({ page }
   expect(reread).not.toContain("math");
 });
 
+// Text typed over a code word stays code, the way text typed over a bold word
+// stays bold (tasks/code-span-typed-over.md).
+test("typing over a code word keeps it code", async ({ page }) => {
+  await open(page, "run `npm` now\n");
+  await doubleClickWord(page, 0, "npm");
+  await page.keyboard.type("pnpm");
+  await expect(paragraph(page).locator("code")).toHaveText("pnpm");
+  expect(await markdown(page)).toBe("run `pnpm` now\n");
+});
+
+// The space after a bold code word is outside the bold: a selection taking it
+// in is typed over the plain way, and the typed word keeps the bold.
+test("typing over a bold code word and the space after it keeps the bold", async ({ page }) => {
+  await open(page, "run **`npm`** now\n");
+  await doubleClickWord(page, 0, "npm");
+  await page.keyboard.press("Shift+ArrowRight");
+  await page.keyboard.type("yarn");
+  await expect(paragraph(page).locator("strong")).toHaveText("yarn");
+  expect(await markdown(page)).toBe("run **yarn**now\n");
+});
+
 // Until step 5 this left the paragraph alone; since then it is the code block,
 // and block-kinds.spec.mjs covers the rest of that half.
 test("Code over a whole paragraph makes it a code block", async ({ page }) => {

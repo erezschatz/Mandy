@@ -12232,7 +12232,7 @@ the record.
 
 Also fills `8be2b1b` into the previous entry's header.
 
-## 2026-12-07 — A digit typed straight after an equation keeps the equation
+## 2026-12-07 — `a4938a9` — A digit typed straight after an equation keeps the equation
 
 A digit typed straight after an inline equation — `$x^2$`, then `5 apples`
 — saved as `$x^2$5 apples`, and the parser reads a closing `$` before a
@@ -12268,3 +12268,43 @@ Chromium. `sw.js` goes to `v1.121`. tasks/digit-after-equation.md has the plan
 and the record.
 
 Also fills `b17cd69` into the previous entry's header.
+
+## 2026-12-07 — Text typed over a code span stays code
+
+Double-clicking a code word and typing over it gave plain text: `run `npm`
+now`, with `npm` typed over as `pnpm`, became `run pnpm now`, where a bold
+word typed over stays bold. Selecting the start of a code word and typing
+did the same to the typed letter, `` run x`m` now ``. Bold survives because
+the input layer reads the selection's marks before the edit and puts them
+back on the typed text; a code span is not a mark but a leaf, which the edit
+removed whole before landing the typed text in the plain text to its left.
+`modelInlineSplice` now settles it itself: when the selection lies inside
+one code span — the whole word or any part of it, with nothing else selected
+but whitespace — the typed text replaces the selected part of the span's
+content in place, so the word, its start, its end and its middle all stay
+code, inside bold as well. A selection that reaches past the span into other
+text, or across two spans, is typed over as plain text, as before, and so is
+one that takes in the space outside a mark around the span, where code
+typed into the mark would leave its closer against a word: the typed word
+gets the mark back from the input layer, as before. Whitespace alone typed
+over a code word goes plain, as over a bold word. The same splice serves an
+IME composition and a spellcheck replacement, which now stay code too. Making the
+typed text code after the edit, the way the marks are restored, was not
+done: with part of a span selected it would leave two code spans touching,
+which read back as one with backticks in it.
+
+The `model` suite gains nineteen checks, each read back from what is
+written: eleven that stay code, nine of which were plain before — the whole
+word, its start, a span opening or ending the paragraph, one inside bold,
+one with the spaces around it or after it, one typed over with a backtick,
+and one with spaces around a letter — and eight typed over as plain, as
+before: selections reaching past a span, a marked code word with the space
+outside its mark, and a lone space. Two Playwright cases in
+`inline-code-links.spec.mjs`, in all three engines: a code word typed over,
+which fails before in Chromium, and a bold code word typed over with the
+space after it, which keeps its bold. The review found the space outside a
+mark, the lone space, and two comments cut off from what they describe. `sw.js` goes to
+`v1.122`. tasks/code-span-typed-over.md has the plan and the record, and
+tasks/typed-delimiters-whole-block.md marks the item closed.
+
+Also fills `a4938a9` into the previous entry's header.

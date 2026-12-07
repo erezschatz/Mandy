@@ -1680,3 +1680,11 @@ Source: [tasks/entities-open.md](../tasks/entities-open.md)
 **Why** — A reference is the one spelling the parser reads back as exactly what is on screen, and it costs bytes only in the rare file that has a digit glued to an equation.
 
 Source: [tasks/digit-after-equation.md](../tasks/digit-after-equation.md)
+
+## D88 · 2026-12-07 · Text typed over a code span goes into the span, in the splice
+
+**Decision** — `modelInlineSplice` puts text typed over a selection inside one code span (plus whitespace around it) into the span's content in place, replacing the selected part.
+**Rejected** — Restoring code after the edit in the input layer, the way marks are restored, which with part of a span selected leaves two code spans touching that read back as one with backticks in it; making any selection that touches a code span typed over as code, which would turn the text of a selection reaching past the span into code too.
+**Why** — A code span is one leaf whose content is the text, so editing that content is the edit the user made; and the splice is the one place every typing path goes through.
+
+Source: [tasks/code-span-typed-over.md](../tasks/code-span-typed-over.md)

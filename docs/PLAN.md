@@ -61,6 +61,7 @@ up yet rather than tasks.
 - [adopt-unities](../tasks/adopt-unities.md) — Adopt the Unities · done
 - [autolink-literal-text](../tasks/autolink-literal-text.md) — Text inside an autolink is read and written literally · done
 - [claude-md-split](../tasks/claude-md-split.md) — CLAUDE.md split into a core and docs/architecture/ · done
+- [code-span-typed-over](../tasks/code-span-typed-over.md) — Text typed over a code span stays code · done
 - [digit-after-equation](../tasks/digit-after-equation.md) — A digit typed straight after an equation keeps the equation · done
 - [entities-open](../tasks/entities-open.md) — A file holding an HTML entity opens · done
 - [export-equations](../tasks/export-equations.md) — Equations in the PDF and Word exports · done

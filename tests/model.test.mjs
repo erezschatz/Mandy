@@ -2160,6 +2160,52 @@ export default function run(check) {
     }
   }
 
+  // Text typed over a selection inside one code span stays code
+  // (tasks/code-span-typed-over.md), the way text typed over a bold word
+  // stays bold. Each result is also read back from what is written.
+  {
+    const typedOver = (src, from, to, text) => {
+      const doc = parse(src);
+      const block = doc.blocks[0];
+      modelInlineSplice(block, from, to, text);
+      const out = modelEmitLeaf(block, md, doc);
+      const again = modelEmitLeaf(parse(out + "\n").blocks[0], md, parse(out + "\n"));
+      return { out, same: again === out };
+    };
+    for (const [label, src, from, to, text, want] of [
+      ["a whole code word typed over", "run `npm` now\n", 4, 7, "pnpm", "run `pnpm` now"],
+      ["the start of a code word typed over", "run `npm` now\n", 4, 6, "x", "run `xm` now"],
+      ["the end of a code word typed over", "run `npm` now\n", 5, 7, "x", "run `nx` now"],
+      ["the middle of a code word typed over", "run `npm` now\n", 5, 6, "x", "run `nxm` now"],
+      ["a code word opening the paragraph typed over", "`npm` now\n", 0, 3, "yarn", "`yarn` now"],
+      ["a code word ending the paragraph typed over", "run `npm`\n", 4, 7, "yarn", "run `yarn`"],
+      ["a code word inside bold typed over", "run **`npm`** now\n", 4, 7, "yarn", "run **`yarn`** now"],
+      ["a code word and the spaces around it typed over", "run `npm` now\n", 3, 8, "pnpm", "run`pnpm`now"],
+      ["a code word typed over with a backtick", "run `npm` now\n", 4, 7, "a`b", "run ``a`b`` now"],
+      ["a code word with the space after it typed over", "run `npm` now\n", 4, 8, "pnpm", "run `pnpm`now"],
+      ["a code word typed over with spaces around a letter", "run `npm` now\n", 4, 7, " p ", "run `  p  ` now"],
+    ]) {
+      const { out, same } = typedOver(src, from, to, text);
+      check(`${label} stays code (${JSON.stringify(out)})`, same && out === want);
+    }
+    for (const [label, src, from, to, text, want] of [
+      ["a selection from a code word into the text after it", "run `npm` now\n", 4, 9, "y", "run yow"],
+      ["a selection across two code words", "run `npm` and `git`\n", 4, 15, "x", "run x"],
+      ["a selection from the text before into a code word", "run `npm` now\n", 2, 6, "x", "rux`m` now"],
+      // The space outside a mark around the span is not the span's (found by
+      // the review): code typed into it would leave the mark's closer against
+      // a word. The input layer gives the plain text its bold back.
+      ["a bold code word with the space after the bold", "run **`npm`** now\n", 4, 8, "yarn", "run yarnnow"],
+      ["an italic code word with the space after the italic", "run *`npm`* now\n", 4, 8, "yarn", "run yarnnow"],
+      ["a struck code word with the space after the strikethrough", "run ~~`npm`~~ now\n", 4, 8, "yarn", "run yarnnow"],
+      ["a bold code word with the space before the bold", "run **`npm`** now\n", 3, 7, "yarn", "runyarn now"],
+      ["a code word typed over with a space", "run `npm` now\n", 4, 7, " ", "run   now"],
+    ]) {
+      const { out, same } = typedOver(src, from, to, text);
+      check(`${label} typed over is plain, as before (${JSON.stringify(out)})`, same && out === want);
+    }
+  }
+
   // Text inside an autolink is read and written literally
   // (tasks/autolink-literal-text.md). Inside `<…>` a backslash escapes
   // nothing and the parser's text is the address with its percent-escapes

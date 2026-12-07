@@ -4500,6 +4500,30 @@ function modelInlinePrune(nodes) {
   }
 }
 
+// The code span a selection `[start, end)` lies in, when the selection holds
+// no other content: every other leaf it touches is text in the same list as
+// the span, so under the same marks, and only whitespace of that text is
+// selected. Null otherwise — whitespace outside a mark around the span is not
+// the span's, and deleting it would leave the mark's delimiter against a word.
+function modelSpliceCodeTarget(nodes, start, end) {
+  let code = null;
+  const texts = [];
+  for (const span of modelInlineLeafSpans(nodes)) {
+    if (span.end <= start || span.start >= end) continue;
+    const node = span.node;
+    if (node.kind === "code-span") {
+      if (code) return null;
+      code = span;
+      continue;
+    }
+    if (node.kind !== "text") return null;
+    if (node.content.slice(Math.max(0, start - span.start), Math.max(0, end - span.start)).trim()) return null;
+    texts.push(span);
+  }
+  if (!code || texts.some((span) => span.list !== code.list)) return null;
+  return code.node;
+}
+
 /**
  * Replace `[from, to)` in a block's inline tree with `text`, and hand back the
  * offset the caret lands on.
@@ -4529,11 +4553,28 @@ function modelInlineSplice(block, from, to, text) {
   const start = Math.max(0, Math.min(from, length));
   const end = Math.max(start, Math.min(to, length));
 
+  // Text typed over a selection inside one code span — the whole word, or
+  // part of it, with nothing else selected but whitespace — goes into the
+  // span, the way text typed over a bold word stays bold. Removed whole and
+  // typed beside, it lost its code (tasks/code-span-typed-over.md).
+  // Whitespace alone typed over a code word is not code, as a mark never
+  // starts with a space: it goes the plain way, as over a bold word.
+  const code = start !== end && typed.trim() ? modelSpliceCodeTarget(block.inlines, start, end) : null;
+
   if (start !== end) {
     // In reverse, so a splice cannot move a span this loop has still to reach.
     for (const span of modelInlineLeafSpans(block.inlines).reverse()) {
       if (span.end <= start || span.start >= end) continue;
       const node = span.node;
+      if (node === code) {
+        const before = node.content;
+        const head = before.slice(0, Math.max(0, start - span.start));
+        const tail = before.slice(Math.max(0, end - span.start));
+        node.content = head + typed + tail;
+        node.raw = null;
+        modelRebaseEntities(node, before, head.length, before.length - tail.length, typed.length);
+        continue;
+      }
       const covered = span.start >= start && span.end <= end;
       if (covered || !(node.kind === "text" || node.kind === "code-span")) {
         const at = span.list.indexOf(node);
@@ -4550,7 +4591,7 @@ function modelInlineSplice(block, from, to, text) {
     modelInlinePrune(block.inlines);
   }
 
-  if (typed) {
+  if (typed && !code) {
     const at = modelInlineAt(block.inlines, start);
     const node = at.node;
     if (node && (node.kind === "text" || node.kind === "code-span")) {

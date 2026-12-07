@@ -781,7 +781,12 @@ Every command acts on the model, and **the parser judges the result**.
   in `model-input.js`, matched on a lowercased `key` (TODO 1.7).
 - **Inline code and the link**: `modelWrapRange` puts a new container around a
   range, under the marks that cover all of it, and the parser judges what comes
-  out.
+  out. A code span is a leaf, not a mark, so typing over a selection inside
+  one — the whole word or part of it, with nothing else selected but
+  whitespace under the same marks, and something other than whitespace
+  typed — is settled in `modelInlineSplice` itself: the typed text
+  replaces the selected part of the span's content in place
+  (`modelSpliceCodeTarget`, tasks/code-span-typed-over.md).
 - **Paragraph, Heading 1–6 and the code block**: `modelSetHeading` changes a
   block's kind and keeps its id and inline tree, and `modelMakeFence` /
   `modelUnfence` turn whole blocks into one fence and back, adopted into place

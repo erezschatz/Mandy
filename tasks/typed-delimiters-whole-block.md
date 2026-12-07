@@ -114,7 +114,7 @@ Open, found by this work and not fixed by it:
   Mandy opens it, at `2830d25` as now ("cannot recover the raw spelling of a
   text node") — moved to tasks/autolink-literal-text.md and closed there;
 - a code span loses its mark when its whole word is typed over, where bold
-  keeps it;
+  keeps it — moved to tasks/code-span-typed-over.md and closed there;
 - a dragged continuation line that reads as a definition, `[b]: v`, lands as
   one and shows nothing.
 
@@ -255,3 +255,12 @@ punctuation at a mark's edge against a word open there. The list now says
 so; its other items stand.
 
 Reviewed by: the read-only subagent that reviewed tasks/digit-after-equation.md, whose reading asked for this pointer.
+
+## What was done
+
+2026-12-07, a pointer. The code span that lost its code when its whole word
+was typed over moved to tasks/code-span-typed-over.md, which fixes it; the
+open list says so. Its last item, the dragged line that reads as a
+definition, stands.
+
+Reviewed by: the read-only subagent that reviews tasks/code-span-typed-over.md, against the same staged diff.
