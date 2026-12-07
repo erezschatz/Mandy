@@ -103,9 +103,12 @@ suite passes, 432 cases in three engines.
 
 Open, found by this work and not fixed by it:
 
-- a digit typed straight after an equation, `$x$5`, which no backslash fixes;
+- a digit typed straight after an equation, `$x$5`, which no backslash
+  fixes — moved to tasks/digit-after-equation.md and closed there;
 - a mark whose delimiter can no longer flank: a space typed just inside it,
-  `*e *` or `**b **`, or a letter typed against an `_` mark, `a_e_`;
+  `*e *` or `**b **`, or a letter typed against an `_` mark, `a_e_` — moved
+  to tasks/typed-flanking-marks.md and closed there, but for punctuation at
+  a mark's edge against a word, which that task keeps open;
 - the leaf pass's backslashes inside an edited autolink, which write a
   different address — and a file holding `<http://a.com\\>` throws when
   Mandy opens it, at `2830d25` as now ("cannot recover the raw spelling of a
@@ -241,3 +244,14 @@ tasks/autolink-literal-text.md, which fixes both; its open list now says so.
 The rest of the list stands.
 
 Reviewed by: the read-only subagent that reviewed tasks/autolink-literal-text.md, whose reading asked for this pointer.
+
+## What was done
+
+2026-12-07, a pointer. Two more items of the open list moved: the digit
+typed straight after an equation to tasks/digit-after-equation.md, which
+fixes it, and the mark whose delimiter can no longer flank to
+tasks/typed-flanking-marks.md, which fixed it in `6830b3c` and keeps
+punctuation at a mark's edge against a word open there. The list now says
+so; its other items stand.
+
+Reviewed by: the read-only subagent that reviewed tasks/digit-after-equation.md, whose reading asked for this pointer.

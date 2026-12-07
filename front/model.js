@@ -968,9 +968,10 @@ function modelInlineSource(nodes, md, defines) {
   // writes what it has.
   let tree = nodes;
   for (;;) {
-    const emit = { out: "", fresh: [], marks: [] };
+    const emit = { out: "", fresh: [], marks: [], maths: [] };
     modelInlineSourceInto(emit, tree, md, defines);
     const joints = modelRespellMarks(emit);
+    modelDigitAfterMath(emit, md);
     const joined = joints.length ? modelJoinMarks(tree, joints) : tree;
     if (joined === tree) return modelEscapeStrayDelimiters(md, emit.out, emit.fresh, defines);
     tree = joined;
@@ -1096,6 +1097,69 @@ function modelRebaseEntities(node, before, from, to, length) {
     .filter((span) => span.end <= from || span.start >= to)
     .map((span) => (span.start >= to ? { start: span.start + shift, end: span.end + shift, raw: span.raw } : span));
   node.entities = spans.length ? { content: node.content, spans } : null;
+}
+
+// A closing `$` followed by a digit is not a closer — the parser's rule for
+// telling `$5 and $10` from an equation — so a digit written straight after
+// an inline equation, `$x$5`, would turn it back into prose on reopening, and
+// no backslash escapes a digit. It is written as its numeric character
+// reference, `$x$&#53;`, which the parser reads back as the digit; the rest
+// of a number follows as typed (tasks/digit-after-equation.md).
+//
+// The reference ends in `;`, which is punctuation, so a mark that closes
+// straight after it with a letter or digit straight after the mark,
+// `*$x$&#50;*b`, could no longer close. That character is written as its
+// reference too, `*$x$&#50;*&#98;`, which closes and reads back as typed —
+// any character the parser counts as neither whitespace nor punctuation.
+//
+// References are not typed text, so they are cut out of the fresh ranges,
+// where the whole-block pass would take their `&` for a typed one.
+function modelDigitAfterMath(emit, md) {
+  const out = emit.out;
+  const swaps = new Map();
+  const swap = (at) => {
+    const ch = String.fromCodePoint(out.codePointAt(at));
+    swaps.set(at, { length: ch.length, reference: "&#" + ch.codePointAt(0) + ";" });
+  };
+  for (const at of emit.maths) {
+    if (!/[0-9]/.test(out[at] || "")) continue;
+    swap(at);
+    let after = at + 1;
+    for (let mark; (mark = emit.marks.find((m) => m.close === after)); ) after += mark.markup.length;
+    if (after > at + 1 && after < out.length) {
+      // What the parser itself asks of a closer's right side: anything that
+      // is neither whitespace nor punctuation to it stops the closer — a
+      // letter, but also a combining mark, a soft hyphen or a joiner.
+      const code = out.codePointAt(after);
+      const { isWhiteSpace, isPunctChar, isMdAsciiPunct } = md.utils;
+      if (!isWhiteSpace(code) && !isMdAsciiPunct(code) && !isPunctChar(String.fromCodePoint(code))) swap(after);
+    }
+  }
+  if (!swaps.size) return;
+  const order = [...swaps.keys()].sort((x, y) => x - y);
+  const shift = (pos) => {
+    let by = 0;
+    for (const at of order) if (at < pos) by += swaps.get(at).reference.length - swaps.get(at).length;
+    return pos + by;
+  };
+  let written = "";
+  let from = 0;
+  for (const at of order) {
+    written += out.slice(from, at) + swaps.get(at).reference;
+    from = at + swaps.get(at).length;
+  }
+  emit.out = written + out.slice(from);
+  const fresh = [];
+  for (const [start, end] of emit.fresh) {
+    let piece = start;
+    for (const at of order) {
+      if (at < start || at >= end) continue;
+      if (at > piece) fresh.push([shift(piece), shift(at)]);
+      piece = at + swaps.get(at).length;
+    }
+    if (end > piece) fresh.push([shift(piece), shift(end)]);
+  }
+  emit.fresh = fresh;
 }
 
 // An `_` mark that a letter or digit reaches on both sides of one of its
@@ -1302,6 +1366,7 @@ function modelInlineSourceInto(emit, nodes, md, defines) {
         break;
       case "math":
         emit.out += node.markup + node.content + node.markup;
+        if (node.markup === "$") emit.maths.push(emit.out.length);
         break;
       case "image":
         emit.out += "![";
@@ -1401,8 +1466,8 @@ function modelInlineSourceInto(emit, nodes, md, defines) {
  * older character in it is a candidate too, and may be the one escaped.
  *
  * Not reached: a digit typed straight after an equation, `$x$5`, which no
- * backslash can fix, which is open in tasks/typed-delimiters-whole-block.md;
- * and text inside an autolink, where a backslash is literal and which is
+ * backslash can fix and `modelDigitAfterMath` writes as a character
+ * reference; and text inside an autolink, where a backslash is literal and which is
  * never fresh here, since `modelAutolinkText` writes it
  * (tasks/autolink-literal-text.md).
  *

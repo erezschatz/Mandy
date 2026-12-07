@@ -358,9 +358,18 @@ The decisions in its structure:
   leaf keeps its `raw` (D1); a leaf that was edited is fresh as a whole, so an
   older character in it can be the one escaped. Every caller of
   `modelInlineSource` gets the pass — the save path, the drag fragment, table
-  cells and the format commands' readback. Open, in
-  tasks/typed-delimiters-whole-block.md: a digit typed straight after an
-  equation (`$x$5`), which no backslash fixes.
+  cells and the format commands' readback. A digit typed straight after an
+  equation, `$x$5`, which no backslash fixes, is the next item's.
+- **A digit straight after an inline equation is written as its character
+  reference**, `$x$&#53;`: a closing `$` before a digit is the parser's price
+  rule, so `$x$5` would reopen as prose. `modelDigitAfterMath` replaces that
+  one digit once the block is written and cuts it out of the fresh ranges, so
+  the whole-block pass never takes its `&` for a typed one; the reference
+  reads back as the digit. The reference ends in `;`, so where marks close
+  straight after it and a character the parser counts as neither whitespace
+  nor punctuation follows them, that character is written as a reference
+  too, `*$x$&#50;*&#98;`, or the closer could not close
+  (tasks/digit-after-equation.md).
 - **A mark's delimiters are written where they can flank.** No backslash
   makes a delimiter open or close, so the emitter itself keeps them readable
   when text is typed at a mark's edge: whitespace and line breaks at a mark's

@@ -1672,3 +1672,11 @@ Source: [tasks/typed-flanking-marks.md](../tasks/typed-flanking-marks.md)
 **Why** — An entity is usually there for something the bare character cannot do — a space that stays inside a mark, a no-break space the author can see in the file — so losing it on an unrelated edit changes the file's meaning or its readability; an unneeded escape respelt is the loss the model already accepts, and widening that is a decision of its own.
 
 Source: [tasks/entities-open.md](../tasks/entities-open.md)
+
+## D87 · 2026-12-07 · A digit after an equation is written as a character reference
+
+**Decision** — A digit written straight after an inline equation's closing `$` is written as its numeric character reference, `$x$&#53;`, and the rest of a number as typed. When the reference is followed straight by marks' closing delimiters and then a character the parser counts as neither whitespace nor punctuation, that character is written as its reference too, `*$x$&#50;*&#98;`, since the reference's `;` would otherwise stop the closer.
+**Rejected** — Leaving it open, which loses the equation on every reopen; writing an invisible character between them, which puts text in the document nobody typed; writing the equation with display delimiters, which changes how it looks; changing the parser's price rule, which would turn `$5 and $10` into an equation. For the character after the closer: writing the digit outside the mark, which changes what is italic; leaving it open as tasks/typed-flanking-marks.md leaves punctuation typed at a mark's edge, which would trade the equation for the mark in a case this change creates.
+**Why** — A reference is the one spelling the parser reads back as exactly what is on screen, and it costs bytes only in the rare file that has a digit glued to an equation.
+
+Source: [tasks/digit-after-equation.md](../tasks/digit-after-equation.md)

@@ -12194,7 +12194,7 @@ beside the check pages.
 
 Also fills `6830b3c` into the previous entry's header.
 
-## 2026-12-07 — A file holding an HTML entity opens
+## 2026-12-07 — `b17cd69` — A file holding an HTML entity opens
 
 A file with an entity or a numeric character reference outside a code span
 threw as it opened — "cannot recover the raw spelling of a text node" — and
@@ -12231,3 +12231,40 @@ paragraph; every one that opens an entity fails against
 the record.
 
 Also fills `8be2b1b` into the previous entry's header.
+
+## 2026-12-07 — A digit typed straight after an equation keeps the equation
+
+A digit typed straight after an inline equation — `$x^2$`, then `5 apples`
+— saved as `$x^2$5 apples`, and the parser reads a closing `$` before a
+digit as a price, which is what keeps `$5 and $10` prose: the equation was
+gone the next time the file opened. No backslash escapes a digit. So that one
+digit is now written as its numeric character reference, `$x^2$&#53; apples`:
+the closing `$` is followed by `&` and closes, and the reference reads back
+as the digit, which a file holding an entity does since `b17cd69`. The rest of
+a number follows as typed. The reference is cut out of the typed text the
+whole-block pass may escape, or the pass would take its `&` for a typed one.
+A display equation needs nothing, since the rule is inline only. The
+reference ends in `;`, which is punctuation, so an italic or bold that ends
+in the digit with a word glued straight after it could not close
+(`*$x$&#50;*b`); that letter is written as its reference too,
+`*$x$&#50;*&#98;`, and closes — as is any character the parser counts as
+neither whitespace nor punctuation, a combining mark or a soft hyphen among
+them, asked with the parser's own character tests.
+
+The `model` suite gains nineteen checks: fifteen shapes — a digit, a
+number, inside italics, before a typed `$y$`, the space deleted before a
+number, one equation of two, a digit ending an italic, a bold or an
+underscore italic with a word glued after it, a number ending one, one with a
+space after it, and one with a combining mark, a soft hyphen, a CJK character
+or an emoji glued after it — each of which loses its equation before, and
+four that are written as typed, as before: after a display equation, a
+letter, a digit after a space, and an italic ending in a digit with no
+equation. Two readings by the reviewer found the glued word, the characters
+a letter class misses, the decision saying less than the code does, and that
+tasks/typed-delimiters-whole-block.md still listed this item and the
+flanking one as open; both are marked closed there. A Playwright case in `equation-typing.spec.mjs` types the digit with
+real keys, saves and reloads, in all three engines, and fails before in
+Chromium. `sw.js` goes to `v1.121`. tasks/digit-after-equation.md has the plan
+and the record.
+
+Also fills `b17cd69` into the previous entry's header.

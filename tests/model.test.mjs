@@ -2101,6 +2101,65 @@ export default function run(check) {
     }
   }
 
+  // A digit typed straight after an inline equation keeps the equation
+  // (tasks/digit-after-equation.md). A closing `$` before a digit is the
+  // parser's price rule, so the digit is written as its character reference.
+  // The oracle: the written bytes reparsed, leaf by leaf against the tree.
+  {
+    const leaves = (nodes, out = []) => {
+      for (const n of nodes || []) {
+        if (n.children) {
+          out.push("<" + n.kind);
+          leaves(n.children, out);
+          out.push(">");
+        } else if (n.kind === "text") {
+          if (typeof out.at(-1) === "string" && out.at(-1).startsWith("T:")) out[out.length - 1] += n.content;
+          else out.push("T:" + n.content);
+        } else out.push(n.kind + ":" + (n.content ?? ""));
+      }
+      return out;
+    };
+    const typed = (src, edits) => {
+      const doc = parse(src);
+      const block = doc.blocks[0];
+      for (const [from, to, text] of edits) modelInlineSplice(block, from, to, text);
+      const out = modelEmitLeaf(block, md, doc);
+      return { out, same: JSON.stringify(leaves(parse(out + "\n").blocks[0].inlines)) === JSON.stringify(leaves(block.inlines)) };
+    };
+    for (const [label, src, edits, want] of [
+      ["a digit typed straight after an equation", "a $x$ b\n", [[3, 3, "5"]], "a $x$&#53; b"],
+      ["a number typed straight after an equation", "a $x$\n", [[3, 3, "500 apples"]], "a $x$&#53;00 apples"],
+      ["a digit typed after an equation in italics", "a *$x$* b\n", [[3, 3, "2"]], "a *$x$&#50;* b"],
+      ["a digit typed after an equation, then an equation-like pair", "a $x$ b\n", [[3, 3, "5$y$"]], "a $x$&#53;\\$y$ b"],
+      ["the space deleted between an equation and a number", "a $x$ 7 b\n", [[3, 4, ""]], "a $x$&#55; b"],
+      ["a digit typed after one equation of two", "$x$ and $y$ end\n", [[1, 1, "9"]], "$x$&#57; and $y$ end"],
+      // The reference ends in `;`, so a mark closing straight after it with a
+      // letter straight after the mark writes that letter as a reference too
+      // (found by the review).
+      ["a digit ending an italic, with a word glued after it", "a *$x$ 1* b c\n", [[3, 5, "2"], [4, 5, ""]], "a *$x$&#50;*&#98; c"],
+      ["a digit ending a bold, with a word glued after it", "a **$x$ 1** b c\n", [[3, 5, "2"], [4, 5, ""]], "a **$x$&#50;**&#98; c"],
+      ["a digit ending an underscore italic, with a word glued after it", "a _$x$ 1_ b c\n", [[3, 5, "2"], [4, 5, ""]], "a *$x$&#50;*&#98; c"],
+      ["a number ending an italic, with a word glued after it", "a *$x$ 1* b c\n", [[3, 5, "27"], [5, 6, ""]], "a *$x$&#50;7*b c"],
+      ["a digit ending an italic, with a space after it", "a *$x$ 1* b\n", [[3, 5, "2"]], "a *$x$&#50;* b"],
+      ["a digit ending an italic, with a combining mark glued after it", "a *$x$ 1* \u0301b c\n", [[3, 5, "2"], [4, 5, ""]], "a *$x$&#50;*&#769;b c"],
+      ["a digit ending an italic, with a soft hyphen glued after it", "a *$x$ 1* \u00adb c\n", [[3, 5, "2"], [4, 5, ""]], "a *$x$&#50;*&#173;b c"],
+      ["a digit ending an italic, with a CJK character glued after it", "a *$x$ 1* \u5b57 c\n", [[3, 5, "2"], [4, 5, ""]], "a *$x$&#50;*&#23383; c"],
+      ["a digit ending an italic, with an emoji glued after it", "a *$x$ 1* \u{1F600} c\n", [[3, 5, "2"], [4, 5, ""]], "a *$x$&#50;*\u{1F600} c"],
+    ]) {
+      const { out, same } = typed(src, edits);
+      check(`${label} reads back with the equation (${JSON.stringify(out)})`, same && out === want);
+    }
+    for (const [label, src, edits, want] of [
+      ["a digit typed after a display equation", "$$x$$ b\n", [[1, 1, "5"]], "$$x$$5 b"],
+      ["a letter typed after an equation", "a $x$ b\n", [[3, 3, "q"]], "a $x$q b"],
+      ["a digit typed after an equation and a space", "a $x$ b\n", [[4, 4, "5"]], "a $x$ 5b"],
+      ["a digit ending an italic with no equation, a word glued after it", "a *y1* b c\n", [[3, 4, "2"], [4, 5, ""]], "a *y2*b c"],
+    ]) {
+      const { out, same } = typed(src, edits);
+      check(`${label} is written as typed (${JSON.stringify(out)})`, same && out === want);
+    }
+  }
+
   // Text inside an autolink is read and written literally
   // (tasks/autolink-literal-text.md). Inside `<…>` a backslash escapes
   // nothing and the parser's text is the address with its percent-escapes

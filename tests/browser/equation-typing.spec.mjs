@@ -283,3 +283,22 @@ test("8. what a save writes comes back as the same equations", async ({ page }) 
     containers.evaluateAll((all) => all.slice(-2).map((c) => c.dataset.tex)), { timeout: 15_000 },
   ).toEqual(["x^2", "\\frac{a}{b}"]);
 });
+
+// A closing `$` before a digit reads as a price, so a digit typed straight
+// after an equation is saved as its character reference, and the equation is
+// still there when the saved markdown comes back (tasks/digit-after-equation.md).
+test("a digit typed straight after an equation saves without losing it", async ({ page }) => {
+  const id = await newParagraph(page);
+  await page.keyboard.type("Area $x^2$ ");
+  await expect(equations(page, id)).toHaveCount(1);
+  await page.keyboard.press("Backspace");
+  await page.keyboard.type("5 apples");
+  expect(await shown(page, id)).toBe("Area ⟦x^2⟧5 apples");
+  const markdown = await saved(page);
+  expect(markdown.trimEnd().endsWith("\n\nArea $x^2$&#53; apples"), markdown.slice(-80)).toBe(true);
+
+  await page.evaluate((src) => loadDocumentMarkdown(src), markdown);
+  const last = page.locator("#editor > p").last();
+  await expect(last.locator("mjx-container")).toHaveCount(1, { timeout: 15_000 });
+  await expect(last).toContainText("5 apples");
+});
