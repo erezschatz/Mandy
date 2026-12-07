@@ -870,6 +870,13 @@ Twelve things that are decisions rather than details:
   own — a quote is a container and re-emits from its children. It is also what
   makes an item behind a `> ` an ordinary item: `modelItemPrefix` now scans the
   line with the chain already claimed, where before it found no marker at all.
+  **A quote that opens its item records its first line's chain as the item's
+  other lines carry it** (TODO 1.18): in `- > one` the marker comes before the
+  `>`, so the chain read off that line is nothing, and every block made beside
+  it copied that. `modelItemQuoteOpening` records `  > ` there instead, and
+  `modelOpeningChain` has the emitter write the item's marker in place of the
+  indent on the line the item opens on, as an item's own marker is written by
+  whichever block comes first.
 - **A heading's spelling is recorded too, and it is the model's one suffix.**
   Slice 3's step 2, same day. `level` has been on the block since slice 1 and
   says nothing about how the heading was written — `# T`, `# T #` and `T` over
@@ -886,7 +893,7 @@ Twelve things that are decisions rather than details:
   (`modelItemHeadingShape`, TODO 1.17), and the emitter writes its marker or
   indent from the item, as it does a paragraph's — so whatever moves the item
   moves the heading. One whose lines do not fit the prefix keeps a shape
-  marked `absolute`. `- > # h` and `- - # h` are still null. 1b's step 5 left it open between that and re-applying the
+  marked `absolute`. `- - # h` is still null; `- > # h` has had one since TODO 1.18. 1b's step 5 left it open between that and re-applying the
   chain at emit time, for want of anything to measure — this repo has no
   blockquote in any of its nine markdown files. `tests/fixtures/torture.md` is
   the measurement, and it decides it: `modelItemPrefix` returns null for every

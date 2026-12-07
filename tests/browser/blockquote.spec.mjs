@@ -95,3 +95,33 @@ test("the Format menu checks Blockquote with the caret in a quote, and not outsi
   expect(await menuState(page, "h2")).toBe("true");
 });
 
+
+// A quote that opens a list item, `- > one` (TODO 1.18). The item's marker
+// comes before the quote's `>` on that line, and until 2026-12-07 every block
+// made beside the first one in such a quote copied that line's affix: a paste
+// wrote it with no `>`, out of the list, and Enter wrote a second item. Each
+// case reads the markdown a save writes and then reopens it.
+const opening = (page) => page.locator("#editor li blockquote p");
+
+test("blocks pasted into a quote opening a list item stay in the quote", async ({ page }) => {
+  await open(page, "- > one\n- next\n");
+  await opening(page).click();
+  await page.keyboard.press(LINE_END);
+  await page.evaluate(() => modelPasteInto("<p>A</p><blockquote><p>q</p></blockquote><p>B</p>", "A\n\nq\n\nB"));
+  const written = await markdown(page);
+  expect(written).toBe("- > oneA\n  >\n  > > q\n  >\n  > B\n- next\n");
+  await open(page, written);
+  await expect(page.locator("#editor li > blockquote > p")).toHaveCount(2);
+  await expect(page.locator("#editor li > blockquote > blockquote > p")).toHaveText("q");
+  await expect(page.locator("#editor > ul > li")).toHaveCount(2);
+});
+
+test("Enter in a quote opening a list item makes a second paragraph in the quote", async ({ page }) => {
+  await open(page, "- > one\n- next\n");
+  await opening(page).click();
+  await page.keyboard.press(LINE_END);
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("two");
+  await expect(opening(page)).toHaveText(["one", "two"]);
+  expect(await markdown(page)).toBe("- > one\n  >\n  > two\n- next\n");
+});

@@ -1487,3 +1487,37 @@ new record that quotes the phrase makes it harder to trace. Erez asked for it
 next.
 
 Source: [tasks/6.9-the-recorded-firefox-failure.md](../tasks/6.9-the-recorded-firefox-failure.md)
+
+## D67 · 2026-12-07 · The opening line records the continued chain, and the emitter writes the marker
+
+**Decision** — A block on the line a quote opens its item on records that
+line's chain as the item's continuation lines carry it (`  > `), and the
+emitter writes the item's marker in place of the content indent on the first
+line of whichever block opens the item through the quotes.
+**Rejected** — Keeping the chain as read off the line (nothing) and teaching
+each place that copies a chain for a new block to work out the continued one;
+there are a dozen of them, and every new one would have to know. Also
+rejected: recording `- > ` as the first line's chain, which every one of those
+copies would then carry to a new block as a second marker.
+**Why** — It is how an item's own marker already works: recorded once,
+written by the first block, a continuation indent everywhere else. With the
+continued chain recorded, a block made by a split, a paste or the gap joiner
+copies the right chain without knowing about the case, and a block that
+becomes first after a deletion writes the marker. Not when the block left
+first is a quote's `>` gap, as before this change; the app has no edit that
+leaves one there.
+
+Source: [tasks/1.18-quote-opening-an-item.md](../tasks/1.18-quote-opening-an-item.md)
+
+## D68 · 2026-12-07 · An item opening inside such a quote is left as it is
+
+**Decision** — `- > - x`, an item opening inside the quote on the line the
+outer item opens on, keeps what it recorded before, and so does the inner
+item.
+**Rejected** — Reading it as well, which needs the inner item's marker read
+off the right column first.
+**Why** — The inner item's marker is read off the line's start, so it is the
+outer item's marker; nothing recorded below it can be trusted, and fixing that
+is a parse fault of its own. A paste into it writes what it wrote before.
+
+Source: [tasks/1.18-quote-opening-an-item.md](../tasks/1.18-quote-opening-an-item.md)

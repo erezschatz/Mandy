@@ -1841,15 +1841,13 @@ export default function run(check) {
     );
     check(
       "a heading whose shape did not line up refuses rather than inventing a spelling",
-      // A heading opening a quote that opens an item: the quote stands between
-      // it and the item, so the marker on its line is nobody's to write. Until
-      // 2026-11-28 the case here was `- # Heading`, which TODO 1.17 gave a
-      // shape, since refusing it made a file with one unsaveable at a keystroke.
-      throwsOn("- > # A heading opening a quote that opens an item\n", kind("heading")) &&
-        // And one opening an item that opens an item: the inner item's marker
-        // is not the first thing on the line, and a paragraph there keeps the
-        // other in a leading affix that goes stale. Refused, as before.
-        throwsOn("- - # h\n", kind("heading")),
+      // One opening an item that opens an item: the inner item's marker is not
+      // the first thing on the line, and a paragraph there keeps the other in
+      // a leading affix that goes stale. Until 2026-11-28 the case here was
+      // `- # Heading`, which TODO 1.17 gave a shape, and until 2026-12-07 it
+      // was also `- > # h`, which TODO 1.18 did: refusing either made a file
+      // with one unsaveable at a keystroke.
+      throwsOn("- - # h\n", kind("heading")),
     );
     // **A heading that opens a list item is written behind the item's marker**
     // (TODO 1.17), and so is every other heading that recorded no shape until
@@ -4232,17 +4230,18 @@ export default function run(check) {
       check(`${label} (${JSON.stringify(got)})`, got === want);
     }
 
-    // Two landings whose chain was never recorded, a quote four columns in and
-    // a quote opening an item. Both are older faults this does not fix, and
-    // what is pinned is that it does not move them: with no `>` in the landing
-    // chain the item's indent is all that keeps a pasted list or fence in the
-    // list, so it is still applied.
+    // A landing whose chain was never recorded, a quote four columns in. An
+    // older fault this does not fix, and what is pinned is that it does not
+    // move it: with no `>` in the landing chain the item's indent is all that
+    // keeps a pasted list in the list, so it is still applied. The second, a
+    // quote opening an item, pinned the same way until TODO 1.18 recorded its
+    // chain: the fence now lands in the quote, behind its `>`.
     const deep = paste("- a\n  - b\n\n    > one two\n", "x\n\n- p\n- q\n\ny", 2).markdown;
     check(`a list pasted beside a quote with no recorded chain stays in its item (${JSON.stringify(deep)})`,
       deep === "- a\n  - b\n\n    > onex\n\n    - p\n    - q\n\ny two\n");
     const opening = paste("- > one two\n", "A\n\n```\nf\n```\n\nC").markdown;
     check(`and a fence pasted into a quote opening an item (${JSON.stringify(opening)})`,
-      opening === "- > oneA\n\n  ```\n  f\n  ```\n\nC two\n");
+      opening === "- > oneA\n  >\n  > ```\n  > f\n  > ```\n  >\n  > C two\n");
 
     // What is written has to be what is drawn: the pasted blocks are rendered
     // from their tokens, which never lost the quote, so the file is checked
@@ -4280,6 +4279,103 @@ export default function run(check) {
     }
     check(`every quote-bearing block of torture.md pastes back as its own bytes, bare and in a quote (${bearing.length} blocks, ${bearing.length * landings.length} pastes)` +
       (missed.length ? ` — ${missed[0]}` : ""), bearing.length > 0 && missed.length === 0);
+  }
+
+  {
+    // **A quote that opens a list item keeps new blocks in it** (TODO 1.18).
+    // In `- > one` the item's marker comes before the quote's `>`, so the
+    // first line's chain was read as nothing and the marker and the `>` went
+    // into the paragraph's leading affix. Every edit that made a block beside
+    // it copied both: a paste wrote the new blocks with no `>`, out of the
+    // list, and Enter wrote a second item. Each case is also re-parsed, and
+    // every paragraph has to be where it should: the kinds it sits in,
+    // innermost first.
+    const where = (markdown) => textLeaves(parse(markdown)).map((leaf) => {
+      const kinds = [];
+      for (let up = leaf.parent; up; up = up.parent) kinds.push(up.kind);
+      return modelInlineText(leaf.inlines || []) + ":" + kinds.join("<");
+    }).join(" | ");
+    const paste = (src, markdown, index = 0) => {
+      const doc = parse(src);
+      modelInsertBlocks(doc, textLeaves(doc)[index], 3, parse(markdown).blocks);
+      return emit(doc);
+    };
+    const pastes = [
+      ["two paragraphs pasted into it", "- > one two\n", "A\n\nB", 0,
+        "- > oneA\n  >\n  > B two\n", "oneA:quote<item<list | B two:quote<item<list"],
+      ["with a second line already there", "- > one two\n  > more\n", "A\n\nB", 0,
+        "- > oneA\n  >\n  > B two\n  > more\n", "oneA:quote<item<list | B two\nmore:quote<item<list"],
+      ["a numbered item", "1. > one two\n", "A\n\nB", 0,
+        "1. > oneA\n   >\n   > B two\n", "oneA:quote<item<list | B two:quote<item<list"],
+      ["the second item of three", "- a\n- > one two\n- c\n", "A\n\nB", 1,
+        "- a\n- > oneA\n  >\n  > B two\n- c\n", "a:item<list | oneA:quote<item<list | B two:quote<item<list | c:item<list"],
+      ["an item nested in another", "- a\n  - > one two\n", "A\n\nB", 1,
+        "- a\n  - > oneA\n    >\n    > B two\n", "a:item<list | oneA:quote<item<list<item<list | B two:quote<item<list<item<list"],
+      ["under an outer quote", "> - > one two\n", "A\n\nB", 0,
+        "> - > oneA\n>   >\n>   > B two\n", "oneA:quote<item<list<quote | B two:quote<item<list<quote"],
+      ["a quote two deep", "- > > one two\n", "A\n\nB", 0,
+        "- > > oneA\n  > >\n  > > B two\n", "oneA:quote<quote<item<list | B two:quote<quote<item<list"],
+      ["a pasted list", "- > one two\n", "A\n\n- x\n- y\n\nC", 0,
+        "- > oneA\n  >\n  > - x\n  > - y\n  >\n  > C two\n",
+        "oneA:quote<item<list | x:item<list<quote<item<list | y:item<list<quote<item<list | C two:quote<item<list"],
+      ["a pasted quote", "- > one two\n", "A\n\n> q\n\nC", 0,
+        "- > oneA\n  >\n  > > q\n  >\n  > C two\n",
+        "oneA:quote<item<list | q:quote<quote<item<list | C two:quote<item<list"],
+    ];
+    for (const [label, src, markdown, index, want, shape] of pastes) {
+      const got = paste(src, markdown, index);
+      check(`${label}, a quote opening an item keeps what is pasted into it (${JSON.stringify(got)})`, got === want);
+      check(`and it reopens where it was drawn (${where(got)})`, where(got) === shape);
+    }
+    const table = paste("- > one two\n", "A\n\n|a|b|\n|-|-|\n|1|2|\n\nC");
+    check(`a pasted table goes behind the quote's \`>\` too (${JSON.stringify(table)})`,
+      table === "- > oneA\n  >\n  > |a|b|\n  > |-|-|\n  > |1|2|\n  >\n  > C two\n");
+
+    // Enter, which is the same copy: a quote is not an item, so Enter makes a
+    // second paragraph in it.
+    const enter = (src) => {
+      const doc = parse(src);
+      modelInsertParagraph(doc, textLeaves(doc)[0], 3, md);
+      return emit(doc);
+    };
+    for (const [src, want] of [
+      ["- > one two\n", "- > one\n  >\n  > two\n"],
+      ["- > one two\n  > more\n", "- > one\n  >\n  > two\n  > more\n"],
+      ["> - > one two\n", "> - > one\n>   >\n>   > two\n"],
+    ]) {
+      const got = enter(src);
+      check(`Enter in a quote opening an item makes a second paragraph in the quote (${JSON.stringify(got)})`, got === want);
+    }
+
+    // What is recorded, and the shape that is left as it was.
+    const recorded = textLeaves(parse("- > one\n"))[0];
+    check(`the first line records the chain its continuation lines carry (${JSON.stringify(recorded.quotePrefixes)}, ${JSON.stringify(recorded.leadingAffix)})`,
+      JSON.stringify(recorded.quotePrefixes) === JSON.stringify(["  > "]) && recorded.leadingAffix === "");
+    const nested = textLeaves(parse("- > - > one\n"))[0];
+    check(`an item opening inside such a quote keeps what it recorded (${JSON.stringify(nested.quotePrefixes)})`,
+      JSON.stringify(nested.quotePrefixes) === JSON.stringify([""]));
+
+    // Whichever block opens the item writes its marker, and the rest write the
+    // continuation; and a file nobody edited is its own bytes.
+    for (const [index, want] of [[0, "- > Zone\n  >\n  > two\n"], [1, "- > one\n  >\n  > Ztwo\n"]]) {
+      const doc = parse("- > one\n  >\n  > two\n");
+      modelInlineSplice(textLeaves(doc)[index], 0, 0, "Z");
+      check(`typing into either paragraph of it writes the marker once (${JSON.stringify(emit(doc))})`, emit(doc) === want);
+    }
+    const heading = parse("- > # h\n");
+    modelInlineSplice(textLeaves(heading)[0], 0, 0, "Z");
+    check(`a heading opening the quote is written behind the marker (${JSON.stringify(emit(heading))})`, emit(heading) === "- > # Zh\n");
+    for (const [src, index, want] of [
+      ["- > one\n  >\n  > two\n", 0, "- > ```\n  > one\n  > ```\n  >\n  > two\n"],
+      ["- > one\n  >\n  > two\n", 1, "- > one\n  >\n  > ```\n  > two\n  > ```\n"],
+      ["> - > one\n", 0, "> - > ```\n>   > one\n>   > ```\n"],
+    ]) {
+      const doc = parse(src);
+      modelMakeFence(doc, [textLeaves(doc)[index]], md);
+      check(`Format → Code there puts the marker on the fence only when it opens the item (${JSON.stringify(emit(doc))})`, emit(doc) === want);
+    }
+    const untouched = ["- > one\n", "1. > one\n   > two\n", "> - > a\n>   >\n>   > b\n", "- > # h\n", "- > > x\n", "-\t> x\n", "- > |a|\n  > |-|\n"];
+    check("and an untouched file with one is its own bytes", untouched.every((src) => emit(parse(src)) === src));
   }
 
   {

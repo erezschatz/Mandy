@@ -1298,6 +1298,107 @@ function modelItemHeadingShape(item, heading, first) {
 }
 
 /**
+ * **A quote that opens its item records its first line's chain as the item's
+ * continuation lines carry it** (TODO 1.18). In `- > one` the line the item
+ * opens on holds the item's marker before the quote's `>`, so
+ * `modelQuotePrefix`, reading from the line's start, finds no chain, and the
+ * marker and the `>` both went into `leadingAffix`. The line was written back
+ * right, but every edit that makes a block beside it copies its chain and its
+ * affix — so a split or a paste wrote the new block with no `>`, or as a new
+ * item.
+ *
+ * So every block on the first-child path through the quotes (and only a leaf
+ * at its end: an item opening inside the quote on the same line, `- > - x`, is
+ * left as it was, and so is that inner item) records the chain `  > ` the item's other lines carry: the
+ * item's own chain, its content indent, then the quote markers as written after
+ * its marker. `leadingAffix` keeps what is left, and a heading's shape is read
+ * with the whole opening prefix taken off, which is what `- > # h` lacked.
+ * `modelOpeningChain` writes the marker back on whichever block opens the item,
+ * as an item's own marker is written by its first block.
+ *
+ * Validated before anything is changed: a line that does not hold the item's
+ * chain, its marker and then the quote markers is a shape this does not read,
+ * and the blocks keep what they recorded.
+ */
+function modelItemQuoteOpening(item, quoteDepth) {
+  if (item.marker === null || item.contentIndent === null || item.leading !== "" || !item.children) return;
+  const base = item.quotePrefixes && item.quotePrefixes.length ? item.quotePrefixes[0] : "";
+  // An item whose own first line's chain was not read — one opening inside a
+  // quote that opens an item, `- > - x` — has a marker read off the wrong
+  // column, and nothing here can be trusted.
+  if (modelQuotePrefix(base, quoteDepth) !== base || (base.match(/>/g) || []).length !== quoteDepth) return;
+  const path = [];
+  let node = item.children[0];
+  let depth = 0;
+  while (node) {
+    if (depth > 0) path.push({ node, depth });
+    if (node.kind !== "quote") break;
+    if (node.leading !== "" || !node.children || !node.children.length) return;
+    depth += 1;
+    node = node.children[0];
+  }
+  if (!path.length || path[path.length - 1].node.children) return;
+
+  const plans = [];
+  for (const { node: block, depth: levels } of path) {
+    const chain = block.quotePrefixes;
+    if (!chain || !chain.length || chain[0] !== base || block.source === null) return;
+    const line = block.source.split("\n")[0];
+    if (!line.startsWith(base + item.marker)) return;
+    let rest = line.slice(base.length + item.marker.length);
+    let quotes = "";
+    for (let level = 0; level < levels; level += 1) {
+      const match = MODEL_QUOTE_MARKER.exec(rest);
+      if (!match) return;
+      quotes += match[0];
+      rest = rest.slice(match[0].length);
+    }
+    const opening = item.marker + quotes;
+    if (block.leadingAffix !== null && block.leadingAffix !== undefined && !block.leadingAffix.startsWith(opening)) return;
+    plans.push({ block, chain0: base + item.contentIndent + quotes, opening });
+  }
+
+  for (const { block, chain0, opening } of plans) {
+    block.quotePrefixes[0] = chain0;
+    if (block.leadingAffix !== null && block.leadingAffix !== undefined) {
+      block.leadingAffix = block.leadingAffix.slice(opening.length);
+    }
+    if (block.kind === "heading" && block.inline) {
+      const lines = block.source.split("\n");
+      const stripped = lines.map((text, i) => (i === 0
+        ? text.slice(base.length + opening.length)
+        : text.slice((block.quotePrefixes[i] ?? "").length)));
+      const shape = modelHeadingShape(stripped, block.inline.content, block.tokens[0].markup);
+      if (shape) block.headingShape = shape;
+    }
+  }
+}
+
+/**
+ * The chain a block's first line is written with: its recorded one, except on
+ * the line its item opens on, through one quote or more, where the item's
+ * marker stands in place of the content indent (TODO 1.18). The quote's twin
+ * of `modelItemAffix`'s `first`: whichever block opens the item writes the
+ * marker, so a block that becomes first by a deletion writes it too.
+ */
+function modelOpeningChain(block, chain0) {
+  let node = block;
+  let quoted = false;
+  for (let parent = block.parent; parent; node = parent, parent = parent.parent) {
+    if (parent.leading !== "" || !parent.children || parent.children[0] !== node) return chain0;
+    if (parent.kind === "quote") {
+      quoted = true;
+      continue;
+    }
+    if (parent.kind !== "item" || !quoted || parent.marker === null || parent.contentIndent === null) return chain0;
+    const base = parent.quotePrefixes && parent.quotePrefixes.length ? parent.quotePrefixes[0] : "";
+    const continued = base + parent.contentIndent;
+    return chain0.startsWith(continued) ? base + parent.marker + chain0.slice(continued.length) : chain0;
+  }
+  return chain0;
+}
+
+/**
  * Tile one line range with the spans at one level: the blocks in it, each
  * carrying its exact bytes and the exact bytes that followed it, plus the text
  * before the first of them.
@@ -1478,6 +1579,7 @@ function modelTileRange(ctx, spans, from, to, quoteDepth = 0) {
         // makes the model cyclic and so not `JSON.stringify`-able — see that
         // function for why that is the cheaper of the two costs.
         for (const child of tiled.blocks) child.parent = piece.block;
+        if (piece.block.kind === "item") modelItemQuoteOpening(piece.block, quoteDepth);
       }
     }
   }
@@ -2154,8 +2256,10 @@ function modelEmitLeaf(block, md, doc, width = 0) {
   const out = [];
 
   for (let i = 0; i < lines.length; i += 1) {
+    // The chain the line continues under, and on the line a quote opens its
+    // item on, the one with the item's marker in it (TODO 1.18).
     const quote = chain ? chain[i] ?? last : "";
-    const first = quote + (i === 0 ? opener + extra : indent);
+    const first = (i === 0 && chain ? modelOpeningChain(block, quote) : quote) + (i === 0 ? opener + extra : indent);
     // **An affix with nothing behind it loses its trailing whitespace**, which
     // is the heading rule two paragraphs up read one level out: a spelling is
     // put back when content needs it and taken off when the content goes. An
@@ -2312,7 +2416,7 @@ function modelTablePrefixes(table) {
   const indent = item ? item.contentIndent : "";
   const chain = table.quotePrefixes;
   const last = chain && chain.length ? chain[chain.length - 1] : "";
-  return (i) => (chain ? chain[i] ?? last : "") + (i === 0 ? opener : indent);
+  return (i) => (chain ? (i === 0 ? modelOpeningChain(table, chain[0] ?? last) : chain[i] ?? last) : "") + (i === 0 ? opener : indent);
 }
 
 /**
@@ -4999,13 +5103,18 @@ function modelMakeFence(doc, blocks, md) {
   // Read before the adoption moves anything: whether the first block opens its
   // item, in which case the fence's first line carries the item's marker where
   // `modelAdoptBlocks` would put the continuation indent.
+  // Through a quote it is the chain that carries the marker (TODO 1.18).
   const affix = modelItemAffix(blocks[0]);
+  const recorded = blocks[0].quotePrefixes && blocks[0].quotePrefixes.length ? blocks[0].quotePrefixes[0] : null;
+  const opening = recorded === null ? null : modelOpeningChain(blocks[0], recorded);
   const [block] = modelAdoptBlocks(doc, parsed.blocks, blocks[0]);
   if (affix && affix.first && affix.marker) {
     const chain = block.quotePrefixes && block.quotePrefixes.length ? block.quotePrefixes[0] : "";
     const lines = block.source.split("\n");
     lines[0] = chain + affix.marker + lines[0].slice(chain.length).replace(/^[ \t]*/, "");
     block.source = lines.join("\n");
+  } else if (opening !== null && opening !== recorded && block.source.startsWith(recorded)) {
+    block.source = opening + block.source.slice(recorded.length);
   }
   block.id = blocks[0].id;
   block.separator = blocks[blocks.length - 1].separator;

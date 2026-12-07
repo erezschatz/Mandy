@@ -11710,7 +11710,7 @@ The comments and docs that named 13 as the app's version name 15, and the root
 VERSION v1.111. The record is in tasks/markdown-it-15-app.md. Also fills
 `763e72e` into the previous entry's header.
 
-## 2026-12-06 — Task 6.9: the recorded Firefox failure
+## 2026-12-06 — `2b82c1e` — Task 6.9: the recorded Firefox failure
 
 A new task, tasks/6.9-the-recorded-firefox-failure.md. Since 2026-11-14 the
 Playwright results in the records read "with the one recorded Firefox
@@ -11719,3 +11719,27 @@ test or several. The task traces which test failed at the commits that quote
 the phrase, finds why, fixes it, and has every later result name its failing
 tests. A decision in it makes it the next thing worked on once Erez's open
 hand runs are done. Also fills `1691042` into the previous entry's header.
+
+## 2026-12-07 — Task 1.18: a quote that opens a list item keeps new blocks in it
+
+A quote that opens a list item, `- > one`, lost every block made beside its
+first one. Pasting several blocks into it wrote them with no `>`, outside the
+list; Enter wrote a second item holding a second quote, where Enter in a quote
+makes a second paragraph in the same quote. The same held under an outer
+quote, `> - > one`, and in a numbered or nested item. Task 1.15 found it on
+2026-11-28 and left it.
+
+The fault was in what the parse records for the line the item opens on. The
+item's marker comes before the `>` there, so the quote chain read off that
+line was nothing and the marker and the `>` went into the paragraph's leading
+affix. That line was written back right, but a split or a paste copies the
+chain and the affix of the block it starts from, so the new block got no `>`,
+or a marker of its own. Now that line records the chain the item's other
+lines carry, `  > `, and the emitter writes the item's marker in its place on
+whichever block opens the item, the way an item's own marker is written by its
+first block. A table and a fence Format → Code makes there take the marker
+the same way, and a heading opening such a quote, `- > # h`, now has a shape
+and can be edited, where the emitter refused it before. An untouched file
+keeps its bytes. An item opening inside such a quote on the same line,
+`- > - x`, is read as it was before. `sw.js` is `v1.112`. Also fills
+`2b82c1e` into the previous entry's header.
