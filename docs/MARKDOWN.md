@@ -7,7 +7,7 @@ adds on top, with where each one stands today and what the rewrite
 ([REWRITE.md](REWRITE.md)) is expected to do about it.
 
 **This is a checklist for 3.1, not a description of the running app.** The
-running app is CLAUDE.md's "Document state" and "Save fidelity" sections. This
+running app is [architecture/model.md](architecture/model.md)'s "Document state" and "Save fidelity" sections. This
 file exists so the rewrite can be measured against a list drawn up in advance
 rather than one discovered a keystroke at a time — the same reason
 [REWRITE.md](REWRITE.md) exists. When 3.1 lands, the "after 3.1" column is what
@@ -110,7 +110,7 @@ an edited one is where the work is. The argument is in [ROADMAP.md](ROADMAP.md).
 ## Mandy's own two
 
 Not in either guide; both work by stashing the source where the renderer cannot
-destroy it. CLAUDE.md's "Document state" section is the detail.
+destroy it. [architecture/model.md](architecture/model.md)'s "Document state" section is the detail.
 
 | Construct | Render | Author | Round-trip | After 3.1 |
 | --- | --- | --- | --- | --- |

@@ -1815,8 +1815,8 @@ function modelPasteMarkdown(text) {
 //
 // After app.js, which defines `editor` and `md`, and after model.js, which
 // defines everything else here. Registered only under the model core: with the
-// flag off this file is inert, and the editor is the one the rest of CLAUDE.md
-// describes.
+// flag off this file is inert, and the editor is the one
+// docs/architecture/model.md describes.
 
 /**
  * A caret that lands *inside* an equation moves to the edge it is nearer.

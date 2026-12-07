@@ -101,7 +101,7 @@ that were not in CLAUDE.md, which the record and the CHANGELOG did not name.
 **Done when**
 
 - [x] The stage 1 record and the CHANGELOG entry name every difference between the removed text and tests.md → headings, links, the added title and paragraph
-- [ ] Stages 2 to 4 → every moved file's additions are named in that stage's record
+- [ ] Stages 2 to 4 → every moved file's additions are named in that stage's record (stage 2's are)
 
 **Not asked** — Removing the paragraph.
 
@@ -129,3 +129,67 @@ fidelity paragraph sent the reader to a recipe that moved.
 - [x] CLAUDE.md's other references to the Tests section (Commands, Making a change, Division of labour) → answered by the short section
 
 **Not asked** — Editing task files, CHANGELOG.md or REWRITE.md.
+
+## What was done
+
+2026-12-07, stage 2: **done.** "Document state", "The model", "Save
+fidelity", "execCommand" and "Undo", 1,182 lines, moved verbatim to
+`docs/architecture/model.md`. The differences from the removed text, all of
+them: headings one level up; relative links made to work from
+`docs/architecture/`; a title and an opening paragraph added, saying what the
+file holds, that "under the flag" reads as *now*, and when to read it; and
+"(see `documentKey` below)" now points to CLAUDE.md, where that paragraph
+stays until stage 3. CLAUDE.md has a 39-line "The document model" section in
+their place and is 1,167 lines. Pointers moved with it: the format bar's and
+the outline's in CLAUDE.md, docs/MARKDOWN.md's two, and two comments in
+`front/model.js` (comments only, so no suite was run). Stages 3 to 5 are not
+started.
+
+The review below found the summary stating the parser-judges rule more
+strictly than the moved text and leaving out three rules that fail silently,
+and one comment in `front/model-input.js` still pointing at CLAUDE.md. All
+three are answered: the summary now says a tree is fixed at its edges or
+refused, carries the synthetic `input`, the composition and the
+`mathSpan`/`hasMathSpan` rules, and is 47 lines, and the comment names the
+new file. CLAUDE.md is 1,175 lines.
+
+Reviewed by: a read-only subagent that had not seen the work, against the staged diff, briefed with docs/reviewer.md. It rebuilt the five removed ranges from HEAD and diffed them against the new file, finding only the 16 rewritten links (all resolving), the added opening and the `documentKey` pointer; its three findings are the second Review section below.
+
+## Review · 2026-12-07, stage 2
+
+### The summary says a format result the parser does not read back is refused; the moved text says it is fixed at its edges or refused
+
+**Found** — CLAUDE.md, "The document model", the token bullet, against
+docs/architecture/model.md's slice 7 step 3.
+
+**Done when**
+
+- [x] CLAUDE.md's statement of the parser-judges rule → fixed at its edges or refused, never written
+- [x] The other summary bullets → each still agrees with the moved text
+
+**Not asked** — Expanding the bullet beyond the correction.
+
+### Three silent-failure rules for the core are now only in model.md
+
+**Found** — CLAUDE.md, "The document model": the synthetic `input`, no
+render during a composition, and `mathSpan` with `hasMathSpan`.
+
+**Done when**
+
+- [x] A session reading only CLAUDE.md before adding a model command → learns that the command must send a synthetic `input` event
+- [x] … before touching the render or input path → learns that nothing re-renders during a composition
+- [x] … before changing the maths heuristics → learns that `mathSpan` and `hasMathSpan` change together
+- [x] Rules the summary already carries → unchanged
+
+**Not asked** — More than one line per rule.
+
+### front/model-input.js still sends the reader to CLAUDE.md for the editor's description
+
+**Found** — front/model-input.js:1818–1819.
+
+**Done when**
+
+- [x] model-input.js's header comment → names docs/architecture/model.md
+- [x] The repointed comments at model.js:866 and 4896 → unchanged
+
+**Not asked** — Rewriting the comment's "flag" wording.

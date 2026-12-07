@@ -863,7 +863,7 @@ function modelEscapeLinkTitle(title) {
  * exactly as step 3's own tail-parsing does, not re-decided here: a link
  * still stamped with a label re-emits as a reference, in the label's
  * **explicit** form regardless of whatever shortcut or collapsed form the
- * source might once have used — CLAUDE.md's own accepted loss for an edited
+ * source might once have used — docs/architecture/model.md's accepted loss for an edited
  * reference link, unchanged and needing no new argument here.
  *
  * **Whether that label still resolves is slice 3's step 4**, and `defines` is
@@ -4893,7 +4893,7 @@ function modelImageNode(md, fields) {
  *
  * - **A selection that is exactly one image is that image, changed.** Its
  *   recorded spelling goes with the change, so it is written inline — which is
- *   CLAUDE.md's reference-image limit, met here rather than added.
+ *   docs/architecture/model.md's reference-image limit, met here rather than added.
  * - **Anything else puts a new image in**: at a bare caret, or in place of the
  *   selection, which is taken out first the way typing over it would be.
  *

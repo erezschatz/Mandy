@@ -11744,7 +11744,7 @@ keeps its bytes. An item opening inside such a quote on the same line,
 `- > - x`, is read as it was before. `sw.js` is `v1.112`. Also fills
 `2b82c1e` into the previous entry's header.
 
-## 2026-12-07 — CLAUDE.md split, stage 1: the tests move out
+## 2026-12-07 — `0f5eae1` — CLAUDE.md split, stage 1: the tests move out
 
 CLAUDE.md was 2,702 lines, and every session loads all of it before any work
 starts. tasks/claude-md-split.md is the plan: CLAUDE.md keeps the rules and
@@ -11763,3 +11763,24 @@ data, never saving over `break-test.md`, and the rule that a change no suite
 reaches is reported with a recipe and not as verified. `tests/browser/package.json`,
 the header of `open-edit-save.spec.mjs`, CLAUDE.md's pointer to the break-test
 recipe and docs/SPEC.md point at the new file. Also fills `2f0e6ee` into the previous entry's header.
+
+## 2026-12-07 — CLAUDE.md split, stage 2: the model moves out
+
+The second stage of tasks/claude-md-split.md moves "Document state", "The
+model", "Save fidelity", "execCommand" and "Undo", 1,182 lines, to
+`docs/architecture/model.md`. The text is as it was, except that the headings
+went up a level, the relative links were made to work from the new folder, the
+file gained a title and a paragraph saying what it holds, that it reads as the
+history of the rewrite, and when to read it, and "see `documentKey` below"
+became a pointer to CLAUDE.md, where that paragraph still is. CLAUDE.md keeps a
+short "The document model" section of the rules every change to the core
+needs: the model tiles the file, the two doors and one way out, `modelTouch`,
+every `beforeinput` cancelled and no `execCommand`, tokens from the parser,
+the synthetic `input` every edit ends with, no render during a composition,
+`mathSpan` and `hasMathSpan` changing together, edited blocks composed from
+what they recorded, what Turndown still converts, and undo states as forks.
+CLAUDE.md is 1,175 lines. The format bar's and the
+outline's pointers to the moved sections, docs/MARKDOWN.md's two, and two
+comments in `front/model.js` and one in `front/model-input.js` now name the
+new file. Also fills `0f5eae1` into
+the previous entry's header.
