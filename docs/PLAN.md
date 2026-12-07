@@ -59,6 +59,7 @@ up yet rather than tasks.
 - [6.8-check-pages-under-machine](../tasks/6.8-check-pages-under-machine.md) — 6.8 — The check pages run under a machine · recorded, 3 boxes open
 - [6.9-the-recorded-firefox-failure](../tasks/6.9-the-recorded-firefox-failure.md) — 6.9 — "The one recorded Firefox failure" names no test
 - [adopt-unities](../tasks/adopt-unities.md) — Adopt the Unities · done
+- [autolink-literal-text](../tasks/autolink-literal-text.md) — Text inside an autolink is read and written literally · done
 - [claude-md-split](../tasks/claude-md-split.md) — CLAUDE.md split into a core and docs/architecture/ · done
 - [export-equations](../tasks/export-equations.md) — Equations in the PDF and Word exports · done
 - [format-bar-click-away](../tasks/format-bar-click-away.md) — Pressing a format button counts as clicking away · recorded, 1 box open

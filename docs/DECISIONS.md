@@ -1624,3 +1624,27 @@ Source: [tasks/typed-delimiters-whole-block.md](../tasks/typed-delimiters-whole-
 **Why** — the fragment is written and read back by the same rules only if both know the same labels, and a link moving as a link is what a person dragging it expects; a paste from outside keeps its own path.
 
 Source: [tasks/typed-delimiters-whole-block.md](../tasks/typed-delimiters-whole-block.md)
+
+## D81 · 2026-12-07 · An edited autolink is percent-encoded only where it would stop being one
+
+**Decision** — an edited autolink's text is written literally, but for a space, a control character, `<` and `>`, which are written as their percent-escapes; the parser decodes those back to the same character.
+**Rejected** — `modelEscapeText`, which wrote backslashes that inside `<…>` are part of the address; writing every character literally, where a typed space ends the autolink; markdown-it's own `normalizeLink`, which would also rewrite characters nobody touched, such as an `é` in the path.
+**Why** — inside `<…>` the only way to write a character is the character itself or its percent-escape, and the escape is needed only where the character itself would end the autolink.
+
+Source: [tasks/autolink-literal-text.md](../tasks/autolink-literal-text.md)
+
+## D82 · 2026-12-07 · Text leaving an autolink is written afresh
+
+**Decision** — when a link command unlinks an autolink or gives it another address, its text leaf's `raw` is cleared, so the text is escaped as ordinary text in its new place.
+**Rejected** — keeping the bytes, which out of `<…>` read differently (`\*` reads as `*`) and which made the command's readback refuse an unlink that `1f43771` could not do.
+**Why** — the bytes were spelled for inside `<…>`, where nothing is an escape, and the text is what the person sees and means to keep.
+
+Source: [tasks/autolink-literal-text.md](../tasks/autolink-literal-text.md)
+
+## D83 · 2026-12-07 · An edited autolink keeps the bytes of what was not touched
+
+**Decision** — an autolink text leaf records the spelling it was read with, and an edit writes the stretch unchanged at each end from those bytes, found by decoding raw prefixes with the parser's own `normalizeLinkText`, and only the edited middle afresh; the whole is read back by the parser, and written afresh unless it is an autolink holding the text.
+**Rejected** — writing the decoded text whole, as the first version did, which respelt `%C3%A9` as `é`, `%41` as `A`, `%7e` as `~` and a punycode host as Unicode, anywhere in an autolink once a character was typed into it — the respelling the first decision rejected `normalizeLink` for; a per-character map from text to bytes, which a punycode host has no answer for.
+**Why** — the parser decodes what an autolink holds, so its text alone cannot say how the file spelled it, and the file's spelling is the author's (D1).
+
+Source: [tasks/autolink-literal-text.md](../tasks/autolink-literal-text.md)

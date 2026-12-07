@@ -109,7 +109,7 @@ Open, found by this work and not fixed by it:
 - the leaf pass's backslashes inside an edited autolink, which write a
   different address — and a file holding `<http://a.com\\>` throws when
   Mandy opens it, at `2830d25` as now ("cannot recover the raw spelling of a
-  text node");
+  text node") — moved to tasks/autolink-literal-text.md and closed there;
 - a code span loses its mark when its whole word is typed over, where bold
   keeps it;
 - a dragged continuation line that reads as a definition, `[b]: v`, lands as
@@ -233,3 +233,11 @@ as `[b]: v` and lands as a definition that shows nothing, at `2830d25` as now.
 
 Reviewed by: the same read-only subagent, whose third reading found this; the fix is the record its Done-when lines name.
 
+## What was done
+
+2026-12-07, a pointer. The open item on the leaf pass's backslashes inside an
+edited autolink, and the throw on opening `<http://a.com\\>`, moved to
+tasks/autolink-literal-text.md, which fixes both; its open list now says so.
+The rest of the list stands.
+
+Reviewed by: the read-only subagent that reviewed tasks/autolink-literal-text.md, whose reading asked for this pointer.

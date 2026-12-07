@@ -356,15 +356,36 @@ The decisions in its structure:
   delimiter run and escaping part of one frees the rest; a backslash is
   escaped by doubling it. Only fresh bytes are candidates, so an untouched
   leaf keeps its `raw` (D1); a leaf that was edited is fresh as a whole, so an
-  older character in it can be the one escaped. Text inside an autolink is
-  never a candidate: a backslash is literal there, and escaping would write a
-  different address. Every caller of `modelInlineSource` gets the pass — the
-  save path, the drag fragment, table cells and the format commands'
-  readback. Open, in tasks/typed-delimiters-whole-block.md: a digit typed
-  straight after an equation (`$x$5`), which no backslash fixes; a mark whose
-  delimiter can no longer flank, from a space typed just inside it (`*e *`)
-  or a letter typed against an `_` mark (`a_e_`); and the leaf pass's own
-  backslashes inside an edited autolink.
+  older character in it can be the one escaped. Every caller of
+  `modelInlineSource` gets the pass — the save path, the drag fragment, table
+  cells and the format commands' readback. Open, in
+  tasks/typed-delimiters-whole-block.md: a digit typed straight after an
+  equation (`$x$5`), which no backslash fixes; and a mark whose delimiter can
+  no longer flank, from a space typed just inside it (`*e *`) or a letter
+  typed against an `_` mark (`a_e_`).
+- **Text inside an autolink is literal, both ways.** Inside `<…>` a
+  backslash escapes nothing, and the parser hands back the address with its
+  percent-escapes and a punycode host decoded, so neither the escape scan nor
+  the escaping above applies there. At parse the text leaf's `raw` is the
+  bytes up to the closing `>`, whole, while its `content` is the decoded
+  text the caret walks; the two may differ in length because `raw` is only
+  ever written back whole. The leaf also keeps that spelling, with the text
+  it decoded to, as `spelling`, which an edit does not clear. An edited one
+  is written by `modelAutolinkText`: what is unchanged at either end from its
+  recorded bytes, cut where a raw prefix decodes to a prefix of the old text
+  — found by halving, so tried only where a longer prefix decodes to longer
+  text: where a character starts, and inside the host at a label's edge,
+  punycode decoding a label at a time — and the edited middle literally, but for a space, a control character, `<`
+  and `>`, which would end the autolink and are percent-encoded instead,
+  decoding back to the same character. The whole is read back by the
+  parser, and written afresh unless it is an autolink holding the text.
+  It is never a candidate for the whole-block pass. A link command that
+  unlinks an autolink or gives it another address clears the text's `raw`
+  and `spelling`, since those bytes were spelled for inside `<…>` — after
+  refusing a command that changes nothing, never before. Open, in
+  tasks/autolink-literal-text.md: text typed so that the address can no
+  longer be an autolink at all — into its scheme, or a character an email
+  address cannot hold.
 - **Re-wrapping is applied to one block.** `modelEmitLeaf` takes a width and
   hands each over-long composed line to `wrapMarkdownLine` — **with the
   prefixes it recorded at parse rather than letting the wrapper read them back

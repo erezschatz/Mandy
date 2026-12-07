@@ -12030,7 +12030,7 @@ docs/REWRITE.md say so, and `sw.js` goes to `v1.116`.
 
 Also fills `75639f1` into the previous entry's header.
 
-## 2026-12-07 — Every typed delimiter is judged against the whole block
+## 2026-12-07 — `1f43771` — Every typed delimiter is judged against the whole block
 
 The last three entries closed one family a member at a time: a `$`, then a
 backtick, typed beside a neighbour changed what the neighbour meant, because
@@ -12080,3 +12080,44 @@ after an equation, the leaf pass inside autolinks, and a file holding
 `v1.117`.
 
 Also fills `2830d25` into the previous entry's header.
+
+## 2026-12-07 — Text inside an autolink is read and written literally
+
+A file holding an autolink whose address has two backslashes in it,
+`<http://a.com\\>`, or a percent-escape, `<http://a.com/%20x>`, no longer
+fails to open. Inside `<…>` a backslash escapes nothing, and the parser hands
+the address back with its percent-escapes decoded, but the model recovered the
+text's spelling by scanning for escapes as in ordinary text: it took `\\` as
+one backslash, lost its place, and threw. It now takes the bytes up to the
+closing `>` whole. Writing went wrong the same way round: text typed into an
+autolink was escaped as ordinary text, so a `\` typed before punctuation was
+written `\\` and `&amp;` as `\&amp;`, which inside `<…>` is a different
+address. It is now written as typed, but for a space, a control character,
+`<` and `>`, which would end the autolink and are written as their
+percent-escapes, which read back as the same character. Since the parser
+hands the address back decoded, an edited autolink remembers how it was
+spelt, and what was not touched at either end keeps its bytes: typing into
+`<http://a.com/%C3%A9/x>` leaves `%C3%A9` as it was rather than writing `é`,
+and a punycode host stays punycode unless the edit is in the host or changes
+the scheme, when the address is written afresh. Writing an edited
+autolink costs a few dozen decodes of it, whatever its length. Unlinking an autolink,
+or giving it another address, now writes its text afresh as ordinary text,
+where the old bytes read differently; unlinking `<http://a.com\*>` used to be
+refused.
+
+The `model` suite gains twenty-four checks — two files opened, sixteen kinds of
+typed text, unlink, a new address, three Link… commands that change nothing
+and the decodes an edit into a long address costs — of which only the one
+pinning `*_` as bare passes before. The review found the escape respelling,
+a Link… with the autolink's own address that, refused, still left it to be
+respelt at the next keystroke, and a first version of the escape-keeping
+that cost 431 ms on a long `data:` address and could cut inside a
+multi-byte escape or a punycode label. The reviewers'
+fuzz, with four kinds of autolink paragraph added, is never worse than before
+over three seeds, and every autolink case it still finds wrong is one where
+the typed text means the address can no longer be an autolink at all, typed
+into its scheme or a character an email address cannot hold.
+tasks/autolink-literal-text.md lists that, undecided between writing an
+inline link and writing text, as open. `sw.js` goes to `v1.118`.
+
+Also fills `1f43771` into the previous entry's header.

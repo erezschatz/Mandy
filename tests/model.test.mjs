@@ -1850,6 +1850,132 @@ export default function run(check) {
     }
   }
 
+  // Text inside an autolink is read and written literally
+  // (tasks/autolink-literal-text.md). Inside `<…>` a backslash escapes
+  // nothing and the parser's text is the address with its percent-escapes
+  // decoded, so neither the escape scan nor `modelEscapeText` applies there.
+  {
+    const leaves = (nodes, out = []) => {
+      for (const n of nodes || []) {
+        if (n.children) {
+          out.push("<" + n.kind + (n.markup === "autolink" ? " autolink" : ""));
+          leaves(n.children, out);
+          out.push(">");
+        } else if (n.kind === "text" && typeof out.at(-1) === "string" && out.at(-1).startsWith("text:")) {
+          out[out.length - 1] += n.content;
+        } else out.push(n.kind + ":" + (n.content ?? ""));
+      }
+      return out;
+    };
+    const readsAs = (out, block) =>
+      JSON.stringify(leaves(parse(out + "\n").blocks[0].inlines)) === JSON.stringify(leaves(block.inlines));
+
+    // Opening: the file comes back byte for byte, and an edit beside the
+    // autolink writes its bytes as they were.
+    for (const [label, src] of [
+      ["two backslashes", "pre <http://a.com\\\\> post\n"],
+      ["a percent-escape", "x <http://a.com/%20y> z\n"],
+    ]) {
+      let opened = false, same = false, out = "";
+      try {
+        const doc = parse(src);
+        opened = modelSerialise(doc) === src;
+        const block = doc.blocks[0];
+        const at = modelInlineText(block.inlines).length;
+        modelInlineSplice(block, at, at, "!");
+        out = modelEmitLeaf(block, md, doc);
+        same = out === src.slice(0, -1) + "!" && readsAs(out, block);
+      } catch { /* the parse threw: the file does not open */ }
+      check(`an autolink holding ${label} opens, and an edit beside it keeps its bytes (${JSON.stringify(out)})`,
+        opened && same);
+    }
+
+    // Typing into the address: written as typed, and read back as typed. A
+    // space, `<` and `>` would end the autolink, so they are percent-encoded,
+    // which the parser decodes back to the same character.
+    for (const [label, typed, want] of [
+      ["a backslash before punctuation", "\\.", "pre <http://a.com/\\.x> post"],
+      ["an entity-shaped run", "&amp;", "pre <http://a.com/&amp;x> post"],
+      ["a star and an underscore", "*_", "pre <http://a.com/*_x> post"],
+      ["a backslash before a star", "\\*", "pre <http://a.com/\\*x> post"],
+      ["a space", " ", "pre <http://a.com/%20x> post"],
+      ["angle brackets", "<>", "pre <http://a.com/%3C%3Ex> post"],
+    ]) {
+      const doc = parse("pre <http://a.com/x> post\n");
+      const block = doc.blocks[0];
+      modelInlineSplice(block, 17, 17, typed);
+      const out = modelEmitLeaf(block, md, doc);
+      check(`${label} typed into an autolink is written as typed (${JSON.stringify(out)})`,
+        out === want && readsAs(out, block));
+    }
+
+    // The parser hands back an autolink's text decoded, so an edit keeps the
+    // bytes of what it did not touch: escapes, their case and a punycode host.
+    for (const [src, at, typed, want] of [
+      ["<http://a.com/%C3%A9/x>\n", 16, "y", "<http://a.com/%C3%A9/xy>"],
+      ["<http://a.com/%41x>\n", 15, "y", "<http://a.com/%41xy>"],
+      ["<HTTP://A.COM/%7ex>\n", 15, "y", "<HTTP://A.COM/%7exy>"],
+      ["<http://xn--e1afmkfd.xn--p1ai/x>\n", 19, "y", "<http://xn--e1afmkfd.xn--p1ai/xy>"],
+      ["<http://a.com/%C3%A9/x>\n", 16, " <", "<http://a.com/%C3%A9/x%20%3C>"],
+      ["<a%41b@c.de>\n", 3, "q", "<a%41bq@c.de>"],
+      ["<https://a.com/%41%C3%A9%F0%9F%98%80%e2%82%ac%F0%9F%98%80?q=%7e%2F%20>\n", 21, "<",
+        "<https://a.com/%41%C3%A9%F0%9F%98%80%e2%82%ac%F0%9F%98%80%3C?q=%7e%2F%20>"],
+      ["<http://xn--e1afmkfd.xn--p1ai/abc%7e>\n", 19, "z", "<http://xn--e1afmkfd.xn--p1ai/abzc%7e>"],
+      ["<http://xn--e1afmkfd.xn--p1ai/?q=%C3%A9>\n", 18, ".", "<http://xn--e1afmkfd.xn--p1ai/?.q=%C3%A9>"],
+      ["<a.%2F%F0%9F%98%80%C3%A9%e2%82%acxn%25%C3@xn--fiqs8s.xn--80akhbyknj4f.xn--wgv71a119e.xn--bcher-kva>\n", 54, ".",
+        "<a.%2F%F0%9F%98%80%C3%A9%e2%82%acxn%25%C3@xn--fiqs8s.xn--80akhbyknj4f.xn--wgv71a.119e.xn--bcher-kva>"],
+    ]) {
+      const doc = parse(src);
+      const block = doc.blocks[0];
+      modelInlineSplice(block, at, at, typed);
+      const out = modelEmitLeaf(block, md, doc);
+      check(`${JSON.stringify(typed)} typed into ${src.trim()} keeps the escapes it did not touch (${JSON.stringify(out)})`,
+        out === want && readsAs(out, block));
+    }
+
+    // What keeping them costs, counted in decodes: a character typed into a
+    // long address is a few dozen, not one per byte of it.
+    {
+      const counting = Object.create(md);
+      let decodes = 0;
+      counting.normalizeLinkText = (url) => { decodes++; return md.normalizeLinkText(url); };
+      const src = "a <data:image/png;base64," + "QUJD%41".repeat(3000) + "> b\n";
+      const doc = parse(src);
+      const block = doc.blocks[0];
+      modelInlineSplice(block, 30, 30, "Z");
+      const out = modelEmitLeaf(block, counting, doc);
+      check(`a character typed into a ${src.length - 8}-byte autolink costs dozens of decodes (${decodes})`,
+        decodes < 100 && out === src.slice(0, 33) + "Z" + src.slice(33, -1));
+    }
+
+    // A Link… that changes nothing is refused, and the autolink keeps its bytes.
+    for (const src of ["a <http://a.com/%41%C3%A9%20x> b\n", "a <http://xn--e1afmkfd.xn--p1ai/> b\n", "a <HTTP://A.COM/%7e> b\n"]) {
+      const doc = parse(src);
+      const block = doc.blocks[0];
+      const link = block.inlines.find((n) => n.kind === "link");
+      const refused = !modelSetLink(block, 3, 4, link.token.attrGet("href"), md, modelReferenceEnv(doc, md));
+      const end = modelInlineText(block.inlines).length;
+      modelInlineSplice(block, end, end, "!");
+      const out = modelEmitLeaf(block, md, doc);
+      check(`Link… with its own address on ${src.trim()} changes nothing it writes (${JSON.stringify(out)})`,
+        refused && out === src.slice(0, -1) + "!");
+    }
+
+    // Unlinking an autolink, or giving it another address, takes its text
+    // out of `<…>`, where its bytes no longer mean what they read as.
+    for (const [label, href, want] of [
+      ["unlinked", "", "a http://a.com\\\\* b"],
+      ["given another address", "http://z.com", "a [http://a.com\\\\*](http://z.com) b"],
+    ]) {
+      const doc = parse("a <http://a.com\\*> b\n");
+      const block = doc.blocks[0];
+      const applied = !!modelSetLink(block, 4, 6, href, md, modelReferenceEnv(doc, md));
+      const out = modelEmitLeaf(block, md, doc);
+      check(`an autolink holding a backslash, ${label}, keeps its text (${JSON.stringify(out)})`,
+        applied && out === want && readsAs(out, block));
+    }
+  }
+
   // The oracle: every text node's own content, run through `modelEscapeText`
   // and decoded back through the real parser, has to reproduce that content
   // exactly — the same fixpoint property step 3's offset space is checked

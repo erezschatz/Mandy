@@ -415,7 +415,19 @@ function modelInlines(block, md) {
       stack.push(node.children);
       opens.push(node);
     } else {
-      pos = modelLeafInline(node, content, pos, md);
+      // Inside `<…>` every byte is literal and the parser's text is the
+      // address decoded (`%20` reads as a space), so the raw spelling is
+      // the bytes up to the closing `>`, which an autolink cannot hold, and
+      // never a scan for escapes, which takes `\\` as one backslash.
+      const autolink = opens[opens.length - 1]?.markup === "autolink";
+      if (autolink && node.kind === "text") {
+        const close = content.indexOf(">", pos);
+        node.raw = content.slice(pos, close);
+        // Kept past an edit, which clears `raw`, so the escapes nobody
+        // touched are written as they were (`modelAutolinkText`).
+        node.spelling = { raw: node.raw, content: node.content };
+        pos = close;
+      } else pos = modelLeafInline(node, content, pos, md);
     }
   }
   return root;
@@ -933,6 +945,112 @@ function modelEmitFresh(emit, md, content) {
   emit.fresh.push([start, emit.out.length]);
 }
 
+// An edited autolink's text as it is written between `<` and `>`: literally,
+// but for the characters that would end the autolink or stop it being one — a
+// space, a control character, `<` and `>` — which are percent-encoded, since
+// the parser decodes `%20`, `%3C` and the rest back to the same character.
+//
+// The parser hands the text back decoded (`%C3%A9` reads as `é`, a punycode
+// host as Unicode), so writing the text alone would respell escapes nobody
+// touched. What is unchanged at either end since the file was read keeps the
+// bytes it was read from: the longest stretch of the old spelling at each end
+// that decodes to the unchanged text, with only the edited middle written
+// afresh. The whole is read back with the parser's own decoding, and if it
+// does not give the text, as when a cut lands inside an escape, the text is
+// written afresh whole.
+function modelAutolinkText(node, md) {
+  const encode = (text) => text.replace(/[\x00-\x20<>\x7f]/g,
+    (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0"));
+  const text = node.content;
+  const was = node.spelling;
+  if (!was || !md || typeof md.normalizeLinkText !== "function") return encode(text);
+  const raw = was.raw;
+  const n = raw.length;
+  const email = !/^[a-zA-Z][a-zA-Z0-9+.-]{1,31}:/.test(raw);
+  const decode = (bytes) => email ? md.normalizeLinkText("mailto:" + bytes).replace(/^mailto:/, "") : md.normalizeLinkText(bytes);
+  // Written back only if the parser reads it as an autolink holding the text.
+  const readsBack = (out) => {
+    const tokens = md.parseInline("<" + out + ">", {})[0].children;
+    return tokens.length === 3 && tokens[0].type === "link_open" && tokens[1].content === text;
+  };
+  let head = 0;
+  while (head < text.length && head < was.content.length && text[head] === was.content[head]) head++;
+  let tail = 0;
+  while (tail < text.length - head && tail < was.content.length - head &&
+    text[text.length - 1 - tail] === was.content[was.content.length - 1 - tail]) tail++;
+  // Both cuts are found by decoding raw prefixes, never a suffix alone, which
+  // decodes out of context (`mailto:@c.de` reads as `c.de`). A cut is where
+  // a raw prefix decodes to a prefix of the old text: the last one inside the
+  // unchanged head, and the first after it whose rest lies inside the
+  // unchanged tail. Each is searched for by halving, a few dozen decodes
+  // rather than one per byte, which on a long `data:` address costs seconds.
+  //
+  // Halving needs a longer prefix to decode to longer text, so a cut is only
+  // tried where that holds: where a character of the address starts — never
+  // inside a `%XX`, nor before an escape of a UTF-8 continuation byte
+  // (`%80`–`%BF`) that follows another escape, half a character decoding to
+  // replacement characters — and inside the host, where the parser decodes
+  // punycode a label at a time, only at a label's edge.
+  const escape = new Array(n).fill(false); // true inside a `%XX`, past its `%`
+  const continues = new Array(n + 1).fill(false); // a continuation escape after another escape
+  for (let i = 0, prior = false; i < n; i++) {
+    if (raw[i] === "%" && /^[0-9a-f]{2}$/i.test(raw.slice(i + 1, i + 3))) {
+      if (prior && /^[89ab]/i.test(raw[i + 1])) continues[i] = true;
+      escape[i + 1] = escape[i + 2] = true;
+      i += 2;
+      prior = true;
+    } else prior = false;
+  }
+  let hostStart = -1, hostEnd = -1;
+  const authority = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.exec(raw);
+  if (authority) {
+    hostStart = authority[0].length;
+    const end = raw.slice(hostStart).search(/[/?#]/);
+    hostEnd = end < 0 ? n : hostStart + end;
+    const at = raw.lastIndexOf("@", hostEnd - 1);
+    if (at >= hostStart) hostStart = at + 1;
+  } else if (raw.includes("@")) {
+    hostStart = raw.lastIndexOf("@") + 1;
+    const end = raw.slice(hostStart).search(/[?#]/);
+    hostEnd = end < 0 ? n : hostStart + end;
+  }
+  const cuts = [];
+  for (let i = 0; i <= n; i++) {
+    if (escape[i] || continues[i]) continue;
+    if (i > hostStart && i < hostEnd && raw[i - 1] !== "." && raw[i] !== ".") continue;
+    cuts.push(i);
+  }
+  const decoded = new Map();
+  const at = (k) => {
+    const i = cuts[k];
+    if (!decoded.has(i)) decoded.set(i, decode(raw.slice(0, i)));
+    return decoded.get(i);
+  };
+  const fits = (k) => was.content.startsWith(at(k));
+  const first = (test) => { // the first cut passing `test`, taking it as monotone
+    let lo = 0, hi = cuts.length;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (!test(mid)) lo = mid + 1; else hi = mid; }
+    return lo;
+  };
+  const WIDTH = 16;
+  const last = cuts.length - 1;
+  let rawHead = 0, headLength = 0, headCut = 0;
+  const past = first((k) => at(k).length > head);
+  for (let k = Math.min(last, past + WIDTH); k >= Math.max(0, past - 1 - WIDTH); k--) {
+    if (at(k).length <= head && fits(k)) { rawHead = cuts[k]; headLength = at(k).length; headCut = k; break; }
+  }
+  let rawTail = n, tailLength = 0;
+  const reach = first((k) => was.content.length - at(k).length <= tail);
+  for (let k = Math.max(headCut, reach - WIDTH); k <= Math.min(last, reach + WIDTH); k++) {
+    const length = at(k).length;
+    if (length >= headLength && was.content.length - length <= tail && fits(k)) {
+      rawTail = cuts[k]; tailLength = was.content.length - length; break;
+    }
+  }
+  const out = raw.slice(0, rawHead) + encode(text.slice(headLength, text.length - tailLength)) + raw.slice(rawTail);
+  return readsBack(out) ? out : encode(text);
+}
+
 function modelInlineSourceInto(emit, nodes, md, defines) {
   for (const node of nodes || []) {
     switch (node.kind) {
@@ -967,12 +1085,19 @@ function modelInlineSourceInto(emit, nodes, md, defines) {
       case "link":
         if (node.markup === "autolink") {
           // Inside an autolink a backslash is literal and escapes nothing, so
-          // its text is never the whole-block pass's to escape: what it would
-          // write is a different address. Its fresh ranges are dropped.
+          // its text is written as it reads, never through `modelEscapeText`
+          // and never the whole-block pass's: an escape there is a different
+          // address. An untouched leaf keeps its bytes, percent-escapes and
+          // all; an edited one gets `modelAutolinkText`.
           emit.out += "<";
-          const fresh = emit.fresh.length;
-          modelInlineSourceInto(emit, node.children, md, defines);
-          emit.fresh.length = fresh;
+          for (const child of node.children || []) {
+            if (child.kind === "text") emit.out += child.raw ?? modelAutolinkText(child, md);
+            else {
+              const fresh = emit.fresh.length;
+              modelInlineSourceInto(emit, [child], md, defines);
+              emit.fresh.length = fresh;
+            }
+          }
           emit.out += ">";
         } else {
           emit.out += "[";
@@ -1032,9 +1157,10 @@ function modelInlineSourceInto(emit, nodes, md, defines) {
  * older character in it is a candidate too, and may be the one escaped.
  *
  * Not reached: a digit typed straight after an equation, `$x$5`, which no
- * backslash can fix; and text inside an autolink, where a backslash is literal
- * and which is never fresh here. Both are open in
- * tasks/typed-delimiters-whole-block.md.
+ * backslash can fix, which is open in tasks/typed-delimiters-whole-block.md;
+ * and text inside an autolink, where a backslash is literal and which is
+ * never fresh here, since `modelAutolinkText` writes it
+ * (tasks/autolink-literal-text.md).
  *
  * Costs nothing when nothing typed can be syntax, and two parses when what
  * was typed already reads right.
@@ -4982,10 +5108,20 @@ function modelSetLink(block, from, to, href, md, env) {
   if (existing) {
     const tree = block.inlines;
     const node = existing.node;
+    // An autolink's text leaves `<…>` either way, and its bytes were spelled
+    // for there, where a backslash is literal: out here they are written
+    // afresh from what they read as. Not before a command that changes
+    // nothing has been refused, or the autolink is respelt for no edit.
+    const leaveAutolink = () => {
+      if (node.markup !== "autolink") return;
+      for (const child of node.children) if (child.kind === "text") { child.raw = null; child.spelling = null; }
+    };
     if (!href) {
+      leaveAutolink();
       existing.list.splice(existing.list.indexOf(node), 1, ...node.children);
     } else {
       if ((node.token.attrGet("href") || "") === href) return null;
+      leaveAutolink();
       const token = modelCloneToken(node.token);
       token.attrSet("href", href);
       if (Array.isArray(token.attrs)) token.attrs = token.attrs.filter(([name]) => name !== "data-ref-label");
