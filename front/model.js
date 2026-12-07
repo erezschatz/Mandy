@@ -5936,6 +5936,98 @@ function modelListHidesParagraphs(block) {
 }
 
 /**
+ * An inline tree with every line break taken out, for a heading that is one
+ * line. A soft or hard break becomes a space, one character for one, so an
+ * offset into the tree stays where it was.
+ *
+ * A line break can also sit *inside* a leaf's recorded bytes: an image's alt
+ * text, a link's or an image's tail — its reference label or its title. On a
+ * heading that newline would end it halfway through, so the bytes are kept
+ * with a space for each line ending, which is what the parser reads a line
+ * ending inside them as: the alt keeps its markup, escapes and entities, a
+ * label still matches its definition, which is matched with its whitespace
+ * collapsed, and a reference stays a reference. A title takes the space too,
+ * where it held a line ending. A code span is written afresh from its
+ * content, where the parser already has the space; an equation's TeX takes a
+ * space for its newline, which TeX reads the same. Mutates the nodes, so the
+ * caller has unshared the block.
+ */
+// Recorded bytes on one line: each line ending becomes one space, and nothing
+// else changes. A backslash before it and the spaces around it stay, since
+// what they mean there — a hard break, a literal backslash in a title, a code
+// span's own spaces — is either read the same before a space or is the
+// bytes' own.
+function modelOneLineBytes(bytes) {
+  return bytes.replace(/\r?\n/g, " ");
+}
+
+function modelOneLine(nodes) {
+  return nodes.map((node) => {
+    // A reference label is matched with its whitespace collapsed, so a label
+    // written over two lines is the same label on one.
+    const label = node.token && node.token.attrGet ? node.token.attrGet("data-ref-label") : null;
+    if (typeof label === "string" && label.includes("\n")) {
+      node.token = modelCloneToken(node.token);
+      node.token.attrSet("data-ref-label", label.replace(/\n/g, " "));
+    }
+    // A title written in the heading's own bytes — an inline link's or
+    // image's, not a reference's, whose title is its definition's and is
+    // written there unchanged — holds the space the file now does.
+    const title = node.token && node.token.attrGet ? node.token.attrGet("title") : null;
+    const inline = (node.kind === "link" || node.kind === "image") && modelReferenceLabelOf(node) === null;
+    if (typeof node.tail === "string" && node.tail.includes("\n")) node.tail = modelOneLineBytes(node.tail);
+    if (inline && typeof title === "string" && title.includes("\n")) {
+      node.token = modelCloneToken(node.token);
+      node.token.attrSet("title", modelOneLineBytes(title));
+    }
+    if (node.children) {
+      node.children = modelOneLine(node.children);
+      return node;
+    }
+    if (node.kind === "softbreak" || node.kind === "hardbreak") return modelTextNode(" ");
+    if (node.kind === "code-span" && node.raw && node.raw.includes("\n")) node.raw = null;
+    // An image's alt text is its label too, when its tail names none.
+    if (node.kind === "image" && node.raw && node.raw.includes("\n")) {
+      node.raw = modelOneLineBytes(node.raw);
+      node.content = node.content.replace(/\n/g, " ");
+    }
+    if (node.kind === "math" && node.content.includes("\n")) {
+      node.content = node.content.replace(/\n/g, " ");
+      if (node.token) {
+        node.token = modelCloneToken(node.token);
+        node.token.content = node.content;
+      }
+    }
+    return node;
+  });
+}
+
+/**
+ * Whether a block is a heading written on one line — an ATX heading, `# h`.
+ * A setext heading's content runs over as many lines as it likes, over its
+ * underline, and a heading not yet given a shape is ATX when it gets one.
+ */
+function modelIsAtxHeading(block) {
+  return !!block && block.kind === "heading" && !(block.headingShape && block.headingShape.underline !== null);
+}
+
+/**
+ * Keep an ATX heading to one line after content has landed in it: a paragraph
+ * joined on, a block pasted or dropped in. Its breaks become spaces by
+ * `modelOneLine`, which is the rule `modelSetHeading` applies when a paragraph
+ * becomes one. Any other block is left alone. A written ATX heading ends at its
+ * first line ending, so a break left in the tree cut the heading there on the
+ * next open, with the rest a paragraph after it; the screen showed it whole.
+ */
+function modelHeadingOneLine(block) {
+  if (!modelIsAtxHeading(block) || !block.inlines) return block;
+  modelUnshare(block);
+  block.inlines = modelOneLine(block.inlines);
+  if (block.inline) block.inline.children = modelInlineTokens(block.inlines);
+  return block;
+}
+
+/**
  * Make a leaf a heading of `level`, or a paragraph when `level` is 0. Returns
  * whether it changed.
  *
@@ -5964,31 +6056,7 @@ function modelSetHeading(doc, block, level, md) {
   const extra = block.kind === "paragraph" ? modelBlockExtra(block) : "";
 
   if (level) {
-    // A line break can also sit *inside* a leaf's recorded bytes: a code span
-    // or a link's tail written across two lines. On a heading that newline
-    // would end it halfway through, so those bytes are dropped and the leaf is
-    // written afresh — a code span from its content, where the parser already
-    // has a space, a link from its token. An equation's TeX takes a space for
-    // its newline, which TeX reads the same.
-    const breaks = (list) => list.map((node) => {
-      if (node.children) {
-        node.children = breaks(node.children);
-        if (typeof node.tail === "string" && node.tail.includes("\n")) node.tail = null;
-        return node;
-      }
-      if (node.kind === "softbreak" || node.kind === "hardbreak") return modelTextNode(" ");
-      if (node.kind === "code-span" && node.raw && node.raw.includes("\n")) node.raw = null;
-      if ((node.kind === "image") && typeof node.tail === "string" && node.tail.includes("\n")) node.tail = null;
-      if (node.kind === "math" && node.content.includes("\n")) {
-        node.content = node.content.replace(/\n/g, " ");
-        if (node.token) {
-          node.token = modelCloneToken(node.token);
-          node.token.content = node.content;
-        }
-      }
-      return node;
-    });
-    block.inlines = breaks(block.inlines);
+    block.inlines = modelOneLine(block.inlines);
     if (old && old.underline && level <= 2) {
       const length = old.underline.replace(/\s+$/, "").replace(/^\s+/, "").length;
       const indent = /^\s*/.exec(old.underline)[0];
@@ -7841,6 +7909,8 @@ function modelInsertParagraph(doc, block, offset, md) {
  * writes backslashes.
  */
 function modelInsertBreak(block, offset, spelling = "  ") {
+  // An ATX heading is one line, and a break in it ends it there in the file.
+  if (modelIsAtxHeading(block)) return null;
   modelUnshare(block);
   if (!block.inlines) return null;
   const cut = modelInlineSplit(block.inlines, offset);
@@ -7880,6 +7950,7 @@ function modelMergeBlocks(doc, first, second) {
   const at = modelInlineText(first.inlines).length;
   for (const node of second.inlines) first.inlines.push(node);
   if (first.inline) first.inline.children = modelInlineTokens(first.inlines);
+  modelHeadingOneLine(first);
   modelTouch(first);
   modelPruneBlock(doc, second);
   return at;
@@ -8680,6 +8751,7 @@ function modelInsertBlocks(doc, block, offset, blocks) {
     const cut = modelInlineSplit(block.inlines, offset);
     block.inlines = cut.head.concat(first.inlines, cut.tail);
     if (block.inline) block.inline.children = modelInlineTokens(block.inlines);
+    modelHeadingOneLine(block);
     modelTouch(block);
     return { block, offset: offset + modelInlineText(first.inlines).length };
   }

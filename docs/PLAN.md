@@ -63,6 +63,7 @@ up yet rather than tasks.
 - [autolink-edited-keeps-address](../tasks/autolink-edited-keeps-address.md) — An edited autolink keeps its old address
 - [autolink-literal-text](../tasks/autolink-literal-text.md) — Text inside an autolink is read and written literally · done
 - [backslash-ending-a-cell](../tasks/backslash-ending-a-cell.md) — A backslash at the end of a cell escapes the pipe after it
+- [break-made-space-joins-syntax](../tasks/break-made-space-joins-syntax.md) — Text a line break held apart can read as syntax once the break is a space
 - [claude-md-split](../tasks/claude-md-split.md) — CLAUDE.md split into a core and docs/architecture/ · done
 - [code-span-typed-over](../tasks/code-span-typed-over.md) — Text typed over a code span stays code · done
 - [digit-after-equation](../tasks/digit-after-equation.md) — A digit typed straight after an equation keeps the equation · done
@@ -73,19 +74,22 @@ up yet rather than tasks.
 - [format-bar-click-away](../tasks/format-bar-click-away.md) — Pressing a format button counts as clicking away · recorded, 1 box open
 - [join-leaves-empty-item](../tasks/join-leaves-empty-item.md) — An item joined into the one above leaves its nested list behind a missing marker
 - [joined-literal-delimiters](../tasks/joined-literal-delimiters.md) — Delimiters that were text in two blocks pair when the blocks are joined
+- [leading-hard-break-dropped](../tasks/leading-hard-break-dropped.md) — A line break at the very start of a block is not kept by the file
 - [list-tightness-after-edit](../tasks/list-tightness-after-edit.md) — A list drawn tight or loose reopens the other way after some edits
 - [mark-edge-punctuation](../tasks/mark-edge-punctuation.md) — Punctuation at a mark's edge against a letter outside it loses the mark
 - [markdown-it-15-app](../tasks/markdown-it-15-app.md) — The app on markdown-it 15 · recorded, 2 boxes open
 - [markdown-it-15-suite](../tasks/markdown-it-15-suite.md) — The model suite on markdown-it 15 · done
 - [model-md-current-state](../tasks/model-md-current-state.md) — docs/architecture/model.md as a description of the running code · done
 - [ordered-list-loses-first-item](../tasks/ordered-list-loses-first-item.md) — An ordered list whose first item is joined away reads back starting later
-- [paragraph-joined-into-heading](../tasks/paragraph-joined-into-heading.md) — A paragraph joined into a heading splits it at its line breaks
+- [paragraph-joined-into-heading](../tasks/paragraph-joined-into-heading.md) — A paragraph joined into a heading splits it at its line breaks · done
+- [quote-opening-item-emptied](../tasks/quote-opening-item-emptied.md) — A quote that opens a list item loses the item once its first paragraph is empty
 - [raw-spelling-alt-and-label](../tasks/raw-spelling-alt-and-label.md) — An image's alt text with `&amp;`, and a reference label with `\]`, open · done
 - [struck-edge-space](../tasks/struck-edge-space.md) — A struck space at a strike's edge is written outside it
 - [touching-code-spans](../tasks/touching-code-spans.md) — Two code spans left touching are written as one
 - [typed-delimiters-whole-block](../tasks/typed-delimiters-whole-block.md) — Every typed delimiter is judged against the whole block · done
 - [typed-dollar-whole-block](../tasks/typed-dollar-whole-block.md) — A typed `$` is judged against the whole block · done
 - [typed-flanking-marks](../tasks/typed-flanking-marks.md) — A mark keeps its delimiters readable when text is typed at its edge · done
+- [typed-newline-throws](../tasks/typed-newline-throws.md) — Typed text that holds a newline cannot be saved
 - [unities-plugin-asks](../tasks/unities-plugin-asks.md) — Unities plugin: three asks from Mandy's 0.6.8 upgrade · done
 - [wrap-at-a-run-of-spaces](../tasks/wrap-at-a-run-of-spaces.md) — A re-wrapped paragraph loses a run of spaces it breaks at
 - [wrap-inside-link-destination](../tasks/wrap-inside-link-destination.md) — A re-wrapped paragraph breaks inside a link's angle-bracket destination

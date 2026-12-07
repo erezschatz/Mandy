@@ -1169,10 +1169,7 @@ function modelInputInCell(span) {
  */
 function modelInputParagraph(doc, span) {
   if (!span) return false;
-  if (modelInputInCell(span)) {
-    if (performance.now() - modelEnterShifted < 200) return true;
-    return modelInputTableMove("enter", false) || true;
-  }
+  if (modelInputInCell(span)) return modelInputTableMove("enter", false) || true;
   const target = modelInputRetarget(doc, span);
 
   let block = target.from.block;
@@ -1207,6 +1204,10 @@ function modelInputLineBreak(doc, span) {
   if (!span) return false;
   if (modelInputInCell(span)) return true;
   const target = modelInputRetarget(doc, span);
+  // An ATX heading is one line, as a cell is, so Shift+Enter there does
+  // nothing — asked before a selection is deleted for a break never made.
+  // The break lands where the selection starts, so that is the block asked.
+  if (modelIsAtxHeading(target.from.block)) return true;
   let block = target.from.block;
   let offset = target.from.offset;
   if (!target.collapsed) {
@@ -1214,6 +1215,16 @@ function modelInputLineBreak(doc, span) {
     if (!landed) return false;
     block = landed.block;
     offset = landed.offset;
+    // A deletion that took whole blocks can land the caret in a heading
+    // before them; the selection is gone, as asked, and the break is not made.
+    if (modelIsAtxHeading(block)) return modelInputRestructure(doc, landed, "deleteContentBackward");
+  }
+  // In a fence a line break is a newline in the body, as Enter's is: its
+  // content is source and holds no break to make.
+  if (modelBearsSource(block)) {
+    const at = modelSourceSplice(block, offset, offset, "\n", md);
+    if (at === null) return false;
+    return modelInputShow(doc, block, { block, offset: at }, "insertLineBreak");
   }
   const spelling = typeof markdownStyle === "object" && markdownStyle ? markdownStyle.hardBreak : "  ";
   const at = modelInsertBreak(block, offset, spelling);
@@ -1258,19 +1269,26 @@ function modelIndentAtCaret(outdent) {
 let modelKeyFormatted = null;
 const MODEL_FORMAT_KEYS = { b: "strong", i: "em" };
 
-// When a Shift+Enter keydown last arrived, or never after a plain Enter. WebKit
-// reports Shift+Enter in a table cell as `insertParagraph` — measured
-// 2026-11-01, where Chromium sends `insertLineBreak` — so without this a cell's
-// Enter rule would take Shift+Enter for Enter and move down a row.
-//
-// "Never" is -Infinity and not 0. Zero is a time like any other: it read as a
-// Shift+Enter at the page's first instant, so for the first 200ms after a load
-// a plain Enter in a cell did nothing. Found 2026-11-12, by the `model-input`
-// suite, which runs inside that window.
-let modelEnterShifted = -Infinity;
-
 function modelInputKeydown(event) {
-  if (event.key === "Enter") modelEnterShifted = event.shiftKey ? performance.now() : -Infinity;
+  // Shift+Enter is taken here, not from the `beforeinput` it raises, because
+  // **WebKit raises `insertParagraph` for it** — in a table cell (measured
+  // 2026-11-01) and, under Playwright on 2026-12-07, everywhere else too,
+  // where Chromium and Firefox send `insertLineBreak`. Read from the
+  // `beforeinput`, Shift+Enter in WebKit was Enter: a new paragraph, a new
+  // item, a row down. Taken at the key, it is one line break in every engine
+  // and every block, and the empty-item and quote rules, which are Enter's,
+  // are never asked. Cancelling the keydown means no `beforeinput` follows.
+  // `keyCode` 229 is a key an IME took: WebKit raises `compositionend` before
+  // the keydown of the key that commits, so that keydown says `isComposing`
+  // false, and taking it would put a break after the committed text.
+  if (event.key === "Enter" && event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey &&
+      !event.isComposing && event.keyCode !== 229) {
+    const doc = modelCurrentDocument();
+    if (!doc || modelInputComposing()) return;
+    event.preventDefault();
+    modelInputLineBreak(doc, modelInputSpan(event, doc));
+    return;
+  }
   // Ctrl/Cmd+B and Ctrl/Cmd+I, slice 7's step 8 and TODO 1.7 for the model
   // core. Matched on a lowercased `key`, CLAUDE.md's rule, so Caps Lock does not
   // hand the key back to the browser. `preventDefault` takes it from the
@@ -1291,7 +1309,7 @@ function modelInputKeydown(event) {
   // key while Chromium sent `deleteContentBackward`. Cancelling the keydown
   // means no `beforeinput` follows, so the rule runs once either way.
   if (event.key === "Backspace" && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey &&
-      !event.isComposing) {
+      !event.isComposing && event.keyCode !== 229) {
     const doc = modelCurrentDocument();
     if (doc && modelInputQuoteKey(doc, true)) event.preventDefault();
     return;

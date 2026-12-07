@@ -89,6 +89,9 @@ export default async function run(check) {
           calls.broke.push({ block: b, offset, spelling });
           return offset + 1;
         },
+        // Which block is an ATX heading is the model's question; a case
+        // marks its block `atx` to be one.
+        modelIsAtxHeading: (b) => !!b && b.atx === true,
         modelItemAncestor: () => item,
         modelIsEmptyBlock: () => empty,
         modelEmptyItemKey: (d, i, parser, backspace) => {
@@ -540,6 +543,19 @@ export default async function run(check) {
       r.api.modelInputBeforeInput(e);
       check(`a new hard break takes the document's own spelling (${label})`,
         r.calls.broke.length === 1 && r.calls.broke[0].spelling === spelling);
+    }
+  }
+
+  {
+    // An ATX heading is one line, as a cell is: Shift+Enter there makes no
+    // break, and a selection in it is not deleted for one.
+    for (const [from, to, label] of [[2, 2, "at a caret"], [1, 3, "over a selection"]]) {
+      const target = { id: 26, kind: "heading", atx: true, inlines: [] };
+      const r = rig({ doc: { blocks: [target] }, range: [here(target, from), here(target, to)] });
+      const e = event("insertLineBreak", { targets: [{ startContainer: 1, startOffset: from, endContainer: 1, endOffset: to }] });
+      r.api.modelInputBeforeInput(e);
+      check(`Shift+Enter in an ATX heading ${label} makes no break and deletes nothing, and is cancelled`,
+        e.prevented === 1 && r.calls.broke.length === 0 && r.calls.splice.length === 0 && r.calls.merged.length === 0);
     }
   }
 
@@ -1294,15 +1310,54 @@ export default async function run(check) {
   }
 
   {
-    // WebKit reports Shift+Enter in a cell as insertParagraph, so the keydown
-    // before it is what says which key it was.
+    // Shift+Enter is taken at its keydown, since WebKit raises insertParagraph
+    // for it: in a cell it does nothing, and nothing reaches the engine.
     const { cells, doc } = tableOf();
-    const r = rig({ doc, at: here(cells[0], 1), below: cells[2], range: [here(cells[0], 1), here(cells[0], 1)] });
-    r.api.modelInputKeydown({ key: "Enter", shiftKey: true, preventDefault() {} });
-    const e = event("insertParagraph", { targets: [{ startContainer: 1, startOffset: 1, endContainer: 1, endOffset: 1 }] });
-    r.api.modelInputBeforeInput(e);
-    check("an insertParagraph straight after a Shift+Enter keydown in a cell is Shift+Enter, and does nothing",
-      e.prevented === 1 && r.calls.applied.length === 0 && r.calls.render.length === 0);
+    const r = rig({ doc, at: here(cells[0], 1), below: cells[2], selection: "caret", range: [here(cells[0], 1)] });
+    const e = { key: "Enter", shiftKey: true, prevented: 0, preventDefault() { this.prevented += 1; } };
+    r.api.modelInputKeydown(e);
+    check("a Shift+Enter keydown in a cell is taken from the engine and does nothing",
+      e.prevented === 1 && r.calls.applied.length === 0 && r.calls.render.length === 0 && r.calls.broke.length === 0);
+  }
+
+  {
+    // Taken at the key, Shift+Enter is a line break wherever it lands: refused
+    // in an ATX heading, made in a paragraph and in an empty item — whose
+    // rule is Enter's and is not asked — and never a split.
+    for (const [kind, atx, label, broke, extra] of [
+      ["heading", true, "an ATX heading, where it does nothing", 0, {}],
+      ["paragraph", false, "a paragraph, where it makes a break", 1, {}],
+      ["paragraph", false, "an empty item, where it makes a break and the item stays", 1, { item: { kind: "item" }, empty: true }],
+    ]) {
+      const target = { id: 27, kind, atx, inlines: [] };
+      const r = rig({ doc: { blocks: [target] }, at: here(target, 2), selection: "caret", range: [here(target, 2)], ...extra });
+      const e = { key: "Enter", shiftKey: true, prevented: 0, preventDefault() { this.prevented += 1; } };
+      r.api.modelInputKeydown(e);
+      check(`a Shift+Enter keydown in ${label}`,
+        e.prevented === 1 && r.calls.broke.length === broke && r.calls.split.length === 0 && r.calls.emptyItem.length === 0);
+    }
+  }
+
+  {
+    // An IME's Enter is the IME's.
+    const target = { id: 28, kind: "paragraph", inlines: [] };
+    const r = rig({ doc: { blocks: [target] }, range: [here(target, 0), here(target, 0)] });
+    const e = { key: "Enter", shiftKey: true, isComposing: true, prevented: 0, preventDefault() { this.prevented += 1; } };
+    r.api.modelInputKeydown(e);
+    check("a Shift+Enter keydown during composition is left to the engine", e.prevented === 0 && r.calls.broke.length === 0);
+  }
+
+  {
+    // WebKit raises compositionend before the keydown that commits, so that
+    // keydown says isComposing false and keyCode 229.
+    const target = { id: 29, kind: "paragraph", inlines: [] };
+    const r = rig({ doc: { blocks: [target] }, at: here(target, 0), selection: "caret", range: [here(target, 0)] });
+    for (const k of ["Enter", "Backspace"]) {
+      const e = { key: k, shiftKey: k === "Enter", isComposing: false, keyCode: 229, prevented: 0, preventDefault() { this.prevented += 1; } };
+      r.api.modelInputKeydown(e);
+      check(`a ${k === "Enter" ? "Shift+Enter" : "Backspace"} keydown an IME took (keyCode 229) is left to the engine`,
+        e.prevented === 0 && r.calls.broke.length === 0 && r.calls.quoteKey.length === 0);
+    }
   }
 
   // ── Stage 3's slice 5: moving through a table, and its controls ──────────

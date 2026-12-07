@@ -49,13 +49,15 @@ const EDITS = 60;
 // file reads back as. An entry comes off when its task's fix lands, and the
 // shapes are kept as narrow as the cause allows, since a shape too wide hides
 // the next fault that looks like it: an entry whose cause is one kind of edit
-// matches only after that kind. `pin` (or `pins`) is the reproduction in the
-// task file, which the suite checks the entry still matches. `shifts` marks a fault that changes how
+// matches only after that kind, and a fault seen from two sides is two
+// entries naming one task, each with its own reproduction. `pin` (or `pins`) is
+// the reproduction in the task file, which the suite checks the entry still matches. `shifts` marks a fault that changes how
 // many leaves or containers the file reads back: every report after it pairs
 // leaves the fault has moved, and says nothing of its own, so none after it is
 // judged.
 const href = (leaf) => (leaf.tag || "").split("|")[1] || "";
 const sameAt = (report) => report.want.char === report.got.char;
+const marksOf = (leaf) => (leaf.tag || "").split("|")[0].replace(/s/g, "");
 const depth = (leaf) => (leaf.chain.match(/item#/g) || []).length;
 // A link read back from an autolink: its address is its text, decoded, with a
 // `mailto:` for an address.
@@ -69,18 +71,6 @@ const listsMerged = (r) => topList(r.got) < topList(r.want) &&
   r.want.chain.replace(/#\d+|@\d+/g, "") === r.got.chain.replace(/#\d+|@\d+/g, "");
 const topList = (leaf) => Number((leaf.chain.match(/^list#(\d+)/) || [0, Infinity])[1]);
 const KNOWN = [
-  {
-    // A line break comes into a heading with a paragraph joined into it, or
-    // with text dragged into it, and a heading cannot hold one, so it ends at
-    // the first.
-    task: "tasks/paragraph-joined-into-heading.md",
-    shifts: true,
-    pins: [
-      ["# h\n\npara one\npara two\n", [{ kind: "join", leaf: 0.6 }]],
-      ["# h\n\npara one\npara two\n", [{ kind: "drag", leaf: 0.6, from: 0.3, span: 0.4, toLeaf: 0, toAt: 0.99 }]],
-    ],
-    match: (r, edit) => (edit.kind === "join" || edit.kind === "drag") && r.want.kind.startsWith("heading") && r.got.kind === r.want.kind && r.got.text.length < r.want.text.length,
-  },
   {
     // A run of spaces the re-wrap breaks at is written as one.
     task: "tasks/wrap-at-a-run-of-spaces.md",
@@ -99,9 +89,21 @@ const KNOWN = [
     // against a code span, whose backtick is the punctuation.
     task: "tasks/mark-edge-punctuation.md",
     pin: ["a *b.*\n\nc\n", [{ kind: "join", leaf: 0.6 }]],
-    match: (r) => r.at !== null && /^[bis]+\|/.test(r.want.tag || "") && "*_~".includes(r.got.char || "x") &&
-      (/[^\s*_~\p{L}\p{N}][*_~]+[\p{L}\p{N}]|[\p{L}\p{N}][*_~]+[^\s*_~\p{L}\p{N}]/u.test(r.got.text) ||
-        (r.want.tag || "").endsWith("|code-span")),
+    match: (r) => r.at !== null && (
+      /^[bis]+\|/.test(r.want.tag || "") && "*_~".includes(r.got.char || "x") &&
+        (/[^\s*_~\p{L}\p{N}][*_~]+[\p{L}\p{N}]|[\p{L}\p{N}][*_~]+[^\s*_~\p{L}\p{N}]/u.test(r.got.text) ||
+          (r.want.tag || "").endsWith("|code-span"))),
+  },
+  {
+    // The same fault seen from the other side, which only a drop has made:
+    // text dropped between the halves of a code span inside a mark is written
+    // with the mark closed and reopened against the backticks, where neither
+    // run can act, so the dropped text reads back marked.
+    task: "tasks/mark-edge-punctuation.md",
+    pin: ["x yy\n\n**a `bc` d**\n", [{ kind: "drag", leaf: 0, from: 0.6, span: 0.3, toLeaf: 0.9, toAt: 0.5 }]],
+    match: (r, edit, written) => edit.kind === "drag" && r.at !== null && sameAt(r) &&
+      marksOf(r.want) !== marksOf(r.got) && [...marksOf(r.want)].every((m) => marksOf(r.got).includes(m)) &&
+      /`[*_~]+[^\s*_~`]|[^\s*_~`][*_~]+`/.test(written || ""),
   },
   {
     // An autolink whose text is edited — typed into, or cut by Enter, a
@@ -162,7 +164,19 @@ const KNOWN = [
     // A delimiter that was text in each of two blocks, joined into one, pairs.
     task: "tasks/joined-literal-delimiters.md",
     pin: ["a *b\n\nc* d\n", [{ kind: "join", leaf: 0.6 }]],
-    match: (r, edit) => edit.kind === "join" && r.at !== null && "*_~".includes(r.want.char || "x") && /^[bis]+\|/.test(r.got.tag || ""),
+    match: (r, edit) => edit.kind === "join" && r.at !== null &&
+      "*_~".includes(r.want.char || "x") && /^[bis]+\|/.test(r.got.tag || ""),
+  },
+  {
+    // The same pairing seen from the mark's side: a mark's closing delimiter
+    // that a join leaves unable to close — punctuation inside it, a letter or
+    // digit after — pairs with a delimiter that was text in the joined block,
+    // and the mark's opening run reads as text.
+    task: "tasks/joined-literal-delimiters.md",
+    pin: ["*a b.*\n\n6 x*c\n", [{ kind: "join", leaf: 0.9 }]],
+    match: (r, edit) => edit.kind === "join" && r.at !== null &&
+      /^[bis]+\|/.test(r.want.tag || "") && "*_~".includes(r.got.char || "x") && /[*_~]/.test(r.want.text) &&
+      r.want.text.replace(/[*_~]/g, "") === r.got.text.replace(/[*_~]/g, ""),
   },
   {
     // A backslash typed at the end of a cell in a table written without
@@ -186,6 +200,19 @@ const KNOWN = [
     shifts: true,
     pin: ["- a\n\n  b\n", [{ kind: "enter", leaf: 0, from: 0.99 }]],
     match: (r, edit) => edit.kind === "enter" && r.got.kind === "empty" && r.want.kind === "paragraph" && r.want.chain.includes("item#"),
+  },
+  {
+    // A quote that opens a list item, its first paragraph emptied — by Enter
+    // at its start, or by deleting what was in it: the item's marker is not
+    // written, and the quote reads back outside the list.
+    task: "tasks/quote-opening-item-emptied.md",
+    shifts: true,
+    pins: [
+      ["- > one\n", [{ kind: "enter", leaf: 0, from: 0 }]],
+      ["- > o\n  >\n  > ne\n", [{ kind: "delete", leaf: 0, from: 0.99, span: 0 }]],
+    ],
+    match: (r) => r.at === null && r.want.text === r.got.text &&
+      /^list#\d+[^>]*> item#\d+ > quote#/.test(r.want.chain) && /^quote#/.test(r.got.chain),
   },
   {
     // A paragraph whose tightness alone differs.
@@ -373,7 +400,7 @@ export function apply(p, edit) {
 // What is wrong after an edit, or null: a throw, or a divergence not on the
 // known list. A divergence wholly on the known list is `{ known, written }`,
 // with the entries that own it. An entry is asked with the edit that was just
-// made, since after a known divergence the run reopens the file as written,
+// made and the file as written, since after a known divergence the run reopens the file as written,
 // so whatever diverges now, this edit made it.
 function judge(p, edit) {
   const doc = p.scope.modelCurrentDocument();
@@ -387,7 +414,7 @@ function judge(p, edit) {
   const { written, rest, ...first } = found;
   const known = [];
   for (const report of [first, ...(rest || [])]) {
-    const entry = report.want && report.got && KNOWN.find((k) => k.match(report, edit));
+    const entry = report.want && report.got && KNOWN.find((k) => k.match(report, edit, written));
     if (!entry) return { divergence: report, written };
     known.push(KNOWN.indexOf(entry));
     if (entry.shifts) break;
@@ -478,6 +505,25 @@ export default function run(check) {
   const after = typed.scope.modelDocumentMarkdown(typed.scope.modelCurrentDocument(), typed.md, 0);
   check("a `$x$` typed becomes an equation when the next edit moves the caret, through `selectionchange`",
     before === "hello \\$x$ world\n\nnext\n" && after === "hello $x$ world\n\nnextz\n");
+  // Shift+Enter over a selection whose deletion lands the caret in an ATX
+  // heading deletes it and makes no break (tasks/paragraph-joined-into-heading.md).
+  {
+    const shifted = page("# h\n\npara\n\nnext\n");
+    const { document, editor, scope } = shifted;
+    const leaves = scope.modelFlatten(scope.modelCurrentDocument()).filter((b) => b.inlines);
+    const a = scope.modelDomPosition(editor, leaves[1], 0);
+    const b = scope.modelDomPosition(editor, leaves[2], 4);
+    const r = document.createRange();
+    r.setStart(a.node, a.offset);
+    r.setEnd(b.node, b.offset);
+    document.selection.removeAllRanges();
+    document.selection.addRange(r);
+    const down = new Event("keydown", { key: "Enter", shiftKey: true, ctrlKey: false, metaKey: false, altKey: false, isComposing: false });
+    editor.dispatchEvent(down);
+    const out = scope.modelDocumentMarkdown(scope.modelCurrentDocument(), shifted.md, 0);
+    check(`Shift+Enter over two paragraphs after a heading deletes them and makes no break: ${JSON.stringify(out)}`,
+      down.defaultPrevented && out === "# h\n");
+  }
   // Each entry's own reproduction, from its task file, is matched by that
   // entry, with nothing unknown beside it — the ordered list's second entry is also the plan's
   // case of a line that becomes a lazy continuation of the block before it,

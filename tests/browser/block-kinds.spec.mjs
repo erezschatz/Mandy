@@ -90,3 +90,63 @@ test("one undo takes a kind change back", async ({ page }) => {
   await page.keyboard.press("ControlOrMeta+z");
   expect(await markdown(page)).toBe("A title\n");
 });
+
+// tasks/paragraph-joined-into-heading.md: an ATX heading is one line, so a
+// break that lands in it would end it there in the file.
+test("Backspace joining a two-line paragraph onto a heading keeps the heading one line", async ({ page }) => {
+  await open(page, "# Title\n\nline one\nline two\n");
+  await caretAtStart(page);
+  await page.keyboard.press("Backspace");
+  await expect(page.locator("#editor h1")).toHaveCount(1);
+  expect(await markdown(page)).toBe("# Titleline one line two\n");
+});
+
+test("Shift+Enter in a heading does nothing, and the caret stays put", async ({ page }) => {
+  await open(page, "# Title\n");
+  await page.locator("#editor h1").click();
+  await page.keyboard.press(LINE_END);
+  await page.keyboard.press("Shift+Enter");
+  await page.keyboard.type("x");
+  expect(await markdown(page)).toBe("# Titlex\n");
+});
+
+// Shift+Enter is taken at its keydown, because WebKit raises `insertParagraph`
+// for it where Chromium and Firefox raise `insertLineBreak`: it is one line
+// break in every engine and every block, and never Enter.
+for (const [where, src, locator, want] of [
+  ["a paragraph", "para\n", "#editor p", "para  \nx\n"],
+  ["a list item", "- a\n", "#editor li", "- a  \n  x\n"],
+  ["a quote", "> a\n", "#editor blockquote p", "> a  \n> x\n"],
+  ["a fenced code block, as a newline in its body", "```\na\n```\n", "#editor pre", "```\na\nx\n```\n"],
+]) {
+  test(`Shift+Enter in ${where} is a line break in every engine`, async ({ page }) => {
+    await open(page, src);
+    await page.locator(locator).first().click();
+    await page.keyboard.press(LINE_END);
+    await page.keyboard.press("Shift+Enter");
+    await page.keyboard.type("x");
+    expect(await markdown(page)).toBe(want);
+  });
+}
+
+test("Shift+Enter in an empty list item stays in the item, as Enter would not", async ({ page }) => {
+  await open(page, "- a\n");
+  await page.locator("#editor li").click();
+  await page.keyboard.press(LINE_END);
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Shift+Enter");
+  await page.keyboard.type("x");
+  await expect(page.locator("#editor li")).toHaveCount(2);
+  await expect(page.locator("#editor li").nth(1)).toContainText("x");
+});
+
+test("Shift+Enter in an empty quoted paragraph stays in the quote, as Enter would not", async ({ page }) => {
+  await open(page, "> a\n");
+  await page.locator("#editor blockquote p").click();
+  await page.keyboard.press(LINE_END);
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Shift+Enter");
+  await page.keyboard.type("x");
+  await expect(page.locator("#editor blockquote")).toContainText("x");
+  await expect(page.locator("#editor > p")).toHaveCount(0);
+});

@@ -1904,3 +1904,51 @@ Source: [tasks/write-read-back-check.md](../tasks/write-read-back-check.md)
 **Why** — a keystroke's path is the events around it as well as the edit; the ones left out belong to edits the fuzz does not make (a click, the clipboard, an IME), and a drag's own `dragstart`, `drop` and `dragend` are raised.
 
 Source: [tasks/write-read-back-check.md](../tasks/write-read-back-check.md)
+
+## D114 · 2026-12-07 · An ATX heading is kept to one line in the tree, where content lands in it
+
+**Decision** — the breaks are turned into spaces in the model, by the rule `modelSetHeading` already applied, at the two places content lands in a block — `modelMergeBlocks` and `modelInsertBlocks`'s inline paste — when that block is an ATX heading.
+**Rejected** — writing a break in an ATX heading as a space in the emitter, which would leave a hard break drawn on screen as a second line over a file holding one, and the tree disagreeing with the file it writes; a check in `modelTouch`, which some paths call before they write the content it would have to look at.
+**Why** — the screen is drawn from the tree, so the tree is where a heading has to be one line for the screen and the file to agree; and the rule already existed for the one path that had met it.
+
+Source: [tasks/paragraph-joined-into-heading.md](../tasks/paragraph-joined-into-heading.md)
+
+## D115 · 2026-12-07 · Shift+Enter in an ATX heading does nothing
+
+**Decision** — Shift+Enter in an ATX heading is refused, as in a table cell, before any selection is deleted; a setext heading still takes the break, which it can hold.
+**Rejected** — putting a space in for the break, which types a character the user did not ask for; a notice saying why, which a cell does not give either and which would speak on every press; making the heading a setext heading so it can hold the break, which changes the heading's spelling in the file under a keystroke that asked for a line.
+**Why** — a cell already answers the same question the same way, and nothing happening is what a heading that cannot hold a line looks like.
+
+Source: [tasks/paragraph-joined-into-heading.md](../tasks/paragraph-joined-into-heading.md)
+
+## D116 · 2026-12-07 · Shift+Enter is taken at its keydown, and is a line break in every block
+
+**Decision** — a Shift+Enter keydown, outside a composition, is cancelled and handed to `modelInputLineBreak` with the live selection, so no `beforeinput` follows it; the 200 ms memory of a shifted Enter that let a cell tell WebKit's `insertParagraph` apart is gone. Shift+Enter is then a hard break in every engine and every block: in a paragraph, an item, a quote and a setext heading; in an empty item and an empty quoted paragraph, which it no longer leaves; nothing in a cell or an ATX heading.
+**Rejected** — routing an `insertParagraph` that came within 200 ms of a Shift+Enter keydown to the line break, the first version of this change, which extended an old timing workaround and still let the empty-item and quote rules, which are Enter's, take the key first in WebKit; a heading-only case beside the cell's, which leaves Shift+Enter meaning Enter in WebKit everywhere else.
+**Why** — WebKit raises `insertParagraph` for Shift+Enter in every block (measured under Playwright on 2026-12-07), so read from the `beforeinput` Shift+Enter in WebKit was Enter: a new paragraph, a new item, a new heading. The key says what was asked, and Tab, Ctrl+B and Backspace at a quote are already taken at theirs.
+
+Source: [tasks/paragraph-joined-into-heading.md](../tasks/paragraph-joined-into-heading.md)
+
+## D117 · 2026-12-07 · Shift+Enter in a fence is a newline in its body
+
+**Decision** — Shift+Enter in a fence or an indented code block inserts a newline into the body, as Enter does there.
+**Rejected** — doing nothing, which is what Chromium and Firefox did before (their `insertLineBreak` found no inline tree to break) and what WebKit would have done once Shift+Enter stopped being Enter in it.
+**Why** — a fence's lines are its content, and a line break in it has one meaning.
+
+Source: [tasks/paragraph-joined-into-heading.md](../tasks/paragraph-joined-into-heading.md)
+
+## D118 · 2026-12-07 · Recorded bytes over two lines are kept on one, with a space for each line ending
+
+**Decision** — where an image's alt text, or a link's or image's tail, holds a line ending, `modelOneLine` keeps the recorded bytes and puts one space for each line ending, and changes nothing else: a backslash before it and the spaces around it stay. An inline link's or image's title that held a line ending holds the space in the tree too; a reference's title is its definition's, written there unchanged, and is left alone. The text either side of a soft or hard break that becomes a space keeps its bytes, escapes and all.
+**Rejected** — dropping the bytes and writing the leaf afresh from its content and token, this change's first two versions, which escaped the markup, escapes and entities an alt text held, wrote a label holding markup so that it no longer named its definition, and turned a full reference image into an inline one; a space taking a hard break's backslash and the spaces around the line ending with it, the third, which dropped a backslash that was literal in a title, made a label that named no definition name one, and took spaces a code span keeps; writing the text either side of a break afresh, the fourth, so the escape pass judges what the space joins, which also dropped every escape already written there, `foo\_bar` becoming `foo_bar` under Format → Heading, to answer one rare shape now in [break-made-space-joins-syntax.md](break-made-space-joins-syntax.md).
+**Why** — the parser reads a line ending inside those bytes as one character of whitespace or as a literal line ending, so a space in its place is the same alt, label and reference, a title reads differently by that one character, and a code span the same, since it reads a line ending as a space; and the text around a break keeps its bytes because the alternative loses the user's escapes to fix a shape the rest of the family ([joined-literal-delimiters.md](joined-literal-delimiters.md)) shares.
+
+Source: [tasks/paragraph-joined-into-heading.md](../tasks/paragraph-joined-into-heading.md)
+
+## D119 · 2026-12-07 · `modelSetHeading` goes on making every heading one line
+
+**Decision** — Format → Heading keeps flattening the paragraph it makes a heading, a setext one included.
+**Rejected** — asking `modelIsAtxHeading` once the shape is settled and leaving a setext heading its lines, which a setext heading can hold.
+**Why** — it is what the command did before this change, and a heading made from a paragraph is one line in either spelling; changing it is another question from this task's.
+
+Source: [tasks/paragraph-joined-into-heading.md](../tasks/paragraph-joined-into-heading.md)

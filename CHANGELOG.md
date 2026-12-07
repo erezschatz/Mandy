@@ -12523,7 +12523,7 @@ known one hide the next, so the check now reports every leaf that differs.
 
 Also fills `0797b5f` into the previous entry's header.
 
-## 2026-12-07 — The write check, stage three: a fuzz through the input layer
+## 2026-12-07 — `70c8c60` — The write check, stage three: a fuzz through the input layer
 
 `npm test` has a new suite, `write-fuzz`. It makes seeded random edits to the
 smaller fixture documents and, after each one, writes the document as a save
@@ -12567,3 +12567,40 @@ fix, and each entry is checked against the small reproduction in its task
 file. Four decisions are entered.
 
 Also fills `ef22363` into the previous entry's header.
+
+## 2026-12-07 — A heading stays on one line
+
+A paragraph joined onto the heading above it with Backspace brought its line
+breaks along. The heading looked whole on screen, but the file wrote it over
+several lines, so it reopened cut at the first break with the rest as a
+paragraph. Text pasted or dropped into a heading did the same, and so did
+Shift+Enter in a heading. Now the breaks in whatever lands in a `#` heading
+become spaces, as they already did when the Format menu made a paragraph a
+heading, including an image's alt text, a reference link's label or a
+link's title written over two lines, which keep their spelling with a space
+where the line ended. Shift+Enter in such a heading does nothing, as in a table
+cell. A heading underlined with `===` or `---` can hold several lines and
+keeps them.
+
+Shift+Enter is now taken when the key goes down, not from what the browser
+says it means. Safari reports it as a new paragraph, so in Safari Shift+Enter
+did what Enter does: a new paragraph, a new bullet, a new heading. It is now
+a line break in every browser and every block, an empty bullet or an empty
+quoted line included, where it used to leave the list or the quote in
+Safari. In a code block it is a new line, where Chrome and Firefox did
+nothing. The `model` and `model-input` suites and new browser checks in all
+three engines cover it, and `docs/architecture/model.md` says how. The fuzz's
+known entry for the heading is gone.
+
+With headings no longer cut, the fuzz's runs went further and found one more
+fault, now with its own task file and known entry: a list item that opens with
+a quote loses its marker when the quote's first paragraph is emptied, and the
+quote reopens outside the list. It also met two known faults in new shapes,
+recorded in this change's task file, each with a known entry and a
+reproduction of its own. The review found that typed text holding a line
+ending cannot be saved, in any block, as before this change; that a line
+break at the very start of a block is not kept by the file; and that text a
+line break held apart, such as `![a\` over `b]`, can read as a link once the
+break in a heading is a space. Each has its own task file.
+
+Also fills `70c8c60` into the previous entry's header.

@@ -7526,4 +7526,152 @@ export default function run(check) {
         item.children.length === 3 && modelIsEmptyBlock(item.children[1]) && found === null);
     }
   }
+
+  // ── An ATX heading stays one line ─────────────────────────────────────────
+  //
+  // tasks/paragraph-joined-into-heading.md. A break that lands in an ATX
+  // heading — from a joined paragraph, a pasted or dropped block, Shift+Enter —
+  // ended the written heading at it, and the rest reopened as a paragraph.
+  {
+    const shown = (found) => found ? JSON.stringify(found).slice(0, 300) : "reads back";
+    const written = (src, act) => {
+      const doc = parse(src);
+      const result = act(doc, modelFlatten(doc).filter((b) => b.inlines));
+      const out = modelDocumentMarkdown(doc, md);
+      return { doc, result, out, found: modelVerifyWrite(doc, md, out) };
+    };
+    for (const [label, src, want] of [
+      ["a paragraph over two lines", "# h\n\none\ntwo\n", "# hone two\n"],
+      ["a paragraph with a two-space hard break", "# h\n\none  \ntwo\n", "# hone two\n"],
+      ["a paragraph with a backslash hard break", "# h\n\none\\\ntwo\n", "# hone two\n"],
+      ["a code span written over two lines", "# h\n\na `b\nc` d\n", "# ha `b c` d\n"],
+      ["a heading with a closing run", "# h #\n\none\ntwo\n", "# hone two #\n"],
+      // The quoted blank line left after it is any join's in a quote, as before.
+      ["a heading in a quote", "> # h\n>\n> one\n> two\n", "> # hone two\n>\n"],
+    ]) {
+      const r = written(src, (d, l) => modelMergeBlocks(d, l[0], l[1]));
+      check(`${label} joined onto an ATX heading is written on its line: ${JSON.stringify(r.out)}, the caret at the join (${shown(r.found)})`,
+        r.out === want && r.found === null && r.result === 1);
+    }
+    {
+      const r = written("h\n===\n\none\ntwo\n", (d, l) => modelMergeBlocks(d, l[0], l[1]));
+      check(`a paragraph joined onto a setext heading keeps its lines: ${JSON.stringify(r.out)} (${shown(r.found)})`,
+        r.out === "hone\ntwo\n===\n" && r.found === null);
+    }
+    {
+      const r = written("# h x\n", (d, l) => modelInsertBlocks(d, l[0], 1, parse("one  \ntwo\n").blocks));
+      check(`a block with a break pasted into an ATX heading lands on its line: ${JSON.stringify(r.out)} (${shown(r.found)})`,
+        r.out === "# hone two x\n" && r.found === null && r.result.offset === 8);
+    }
+    {
+      const r = written("# h x\n", (d, l) => modelInsertBlocks(d, l[0], 1, parse("a\nb\n\nc\n").blocks));
+      check(`blocks pasted into an ATX heading leave it one line: ${JSON.stringify(r.out)} (${shown(r.found)})`,
+        r.out.split("\n")[0] === "# ha b" && r.found === null);
+    }
+    {
+      const r = written("# heading\n", (d, l) => modelInsertBreak(l[0], 4, "  "));
+      check(`a hard break is refused in an ATX heading: ${JSON.stringify(r.out)}`, r.result === null && r.out === "# heading\n");
+    }
+    {
+      const r = written("heading\n=======\n", (d, l) => modelInsertBreak(l[0], 4, "  "));
+      check(`and made in a setext heading, which reads back: ${JSON.stringify(r.out)} (${shown(r.found)})`,
+        r.result === 5 && r.found === null);
+    }
+    // An image's alt text and a reference label can hold a line break too, in
+    // bytes a leaf keeps. Each takes a space for it, and still names the same
+    // label, since a label is matched with its whitespace collapsed.
+    const def = "\n\n[a b]: u\n";
+    for (const [label, para] of [
+      ["an image whose alt text runs over two lines", "![a\nb](u) c"],
+      ["a shortcut reference image over two lines", "![a\nb] c"],
+      ["a full reference link whose label runs over two lines", "[x][a\nb] c"],
+      ["a full reference image whose label runs over two lines", "![x][a\nb] c"],
+      ["an image whose alt text holds emphasis over two lines", "![*a\nb*](u) c"],
+      ["an image whose alt text holds an entity over two lines", "![a &amp;\nb](u) c"],
+      ["an image whose alt text holds an escape over two lines", "![a\\*\nb](u) c"],
+      ["an image whose alt text holds a code span over two lines", "![a `x\ny`](u) c"],
+      ["an image whose alt text holds a hard break", "![a  \nb](u) c"],
+      ["a link whose title runs over two lines", "[a](u \"t\nx\") c"],
+    ]) {
+      const one = (out) => out.split("\n")[0];
+      const joined = written("# h\n\n" + para + def, (d, l) => modelMergeBlocks(d, l[0], l[1]));
+      check(`${label}, joined onto an ATX heading, is written on its line: ${JSON.stringify(one(joined.out))} (${shown(joined.found)})`,
+        !one(joined.out).includes("\n") && joined.out.split("\n")[1] === "" && joined.found === null);
+      const made = written(para + def, (d, l) => modelSetHeading(d, l[0], 1, md));
+      check(`and made a heading by Format → Heading 1: ${JSON.stringify(one(made.out))} (${shown(made.found)})`,
+        made.out.split("\n")[1] === "" && made.found === null);
+      const pasted = written("# h x" + def, (d, l) => modelInsertBlocks(d, l[0], 1, parse(para + def).blocks.slice(0, 1)));
+      check(`and pasted into an ATX heading: ${JSON.stringify(one(pasted.out))} (${shown(pasted.found)})`,
+        pasted.out.split("\n")[1] === "" && pasted.found === null);
+    }
+    {
+      // A label holding markup still names its definition, and a full
+      // reference stays a reference.
+      const ref = written("# h\n\n![*a\nb*] c\n\n[*a b*]: u\n", (d, l) => modelMergeBlocks(d, l[0], l[1]));
+      check(`a shortcut reference image whose label holds markup, joined, still names its definition: ${JSON.stringify(ref.out.split("\n")[0])} (${shown(ref.found)})`,
+        ref.out.split("\n")[0] === "# h![*a b*] c" && ref.found === null);
+      const full = written("# h\n\n![x][a\nb] c" + def, (d, l) => modelMergeBlocks(d, l[0], l[1]));
+      check(`a full reference image joined stays a reference: ${JSON.stringify(full.out.split("\n")[0])}`,
+        full.out.split("\n")[0] === "# h![x][a b] c" && full.found === null);
+    }
+    // Only the line ending becomes a space: a backslash before it and the
+    // spaces around it are the bytes' own.
+    for (const [label, para, line] of [
+      ["an alt whose line ends in a backslash", "![a\\\nb](u) c", "# h![a\\ b](u) c"],
+      ["a title whose line ends in a backslash, which keeps it", "[a](u \"t\\\nx\") c", "# h[a](u \"t\\ x\") c"],
+      ["a code span in an alt, which keeps its spaces", "![a `x  \n  y`](u) c", "# h![a `x     y`](u) c"],
+      ["a title with spaces around its line ending", "[a](u \"t  \n  x\") c", "# h[a](u \"t     x\") c"],
+    ]) {
+      const r = written("# h\n\n" + para + def, (d, l) => modelMergeBlocks(d, l[0], l[1]));
+      check(`${label}, joined onto an ATX heading: ${JSON.stringify(r.out.split("\n")[0])} (${shown(r.found)})`,
+        r.out.split("\n")[0] === line && r.found === null);
+    }
+    // The text either side of a break keeps its bytes, escapes and all: a
+    // heading made or joined from it writes them as they were.
+    for (const [label, para, line] of [
+      ["an escaped underscore", "foo\\_bar\nbaz", "foo\\_bar baz"],
+      ["an escaped asterisk", "a \\* b\nc", "a \\* b c"],
+      ["an escaped list marker", "x\n1\\. y", "x 1\\. y"],
+      ["an escaped hash", "x\n\\# y", "x \\# y"],
+      ["an entity", "a &amp;\n&copy; d", "a &amp; &copy; d"],
+    ]) {
+      const made = written(para + "\n", (d, l) => modelSetHeading(d, l[0], 1, md));
+      const joined = written("# h\n\n" + para + "\n", (d, l) => modelMergeBlocks(d, l[0], l[1]));
+      check(`${label} beside a break keeps its spelling when made a heading or joined onto one: ${JSON.stringify(made.out)}, ${JSON.stringify(joined.out)}`,
+        made.out === "# " + line + "\n" && joined.out === "# h" + line + "\n" && made.found === null && joined.found === null);
+    }
+    {
+      // A title that held a line ending holds the space the file now does.
+      const r = written("# h\n\n[a](u \"t\nx\") c\n", (d, l) => modelMergeBlocks(d, l[0], l[1]));
+      const link = modelFlatten(r.doc).filter((b) => b.inlines)[0].inlines.find((n) => n.kind === "link");
+      const back = parse(r.out);
+      const read = modelFlatten(back).filter((b) => b.inlines)[0].inlines.find((n) => n.kind === "link");
+      check(`a link's title joined onto a heading is the same in the tree as in the file read back: ${JSON.stringify(link.token.attrGet("title"))}`,
+        link.token.attrGet("title") === read.token.attrGet("title") && link.token.attrGet("title") === "t x");
+    }
+    for (const [label, para, kind] of [
+      ["a reference link", "[a][b] c", "link"], ["a reference image", "![a][b] c", "image"],
+      ["a shortcut reference", "[b] c", "link"], ["a collapsed reference", "[b][] c", "link"],
+    ]) {
+      // A reference's title is its definition's, written there unchanged.
+      const src = para + "\n\n[b]: u \"t\nx\"\n";
+      const titleOf = (d) => modelFlatten(d).filter((b) => b.inlines)[0].inlines.find((n) => n.kind === kind).token.attrGet("title");
+      for (const [how, r] of [
+        ["joined", written("# h\n\n" + src, (d, l) => modelMergeBlocks(d, l[0], l[1]))],
+        ["made a heading", written(src, (d, l) => modelSetHeading(d, l[0], 1, md))],
+      ]) {
+        check(`${label}'s title from its definition, ${how}, is the same in the tree as in the file read back: ${JSON.stringify(titleOf(r.doc))}`,
+          titleOf(r.doc) === titleOf(parse(r.out)) && titleOf(r.doc) === "t\nx");
+      }
+    }
+    for (const para of ["![a b](u) c", "![a b] c", "[x][a b] c", "[x][A  B] c", "![*a* &amp; \\* `x`](u) c"]) {
+      const r = written("# h\n\n" + para + def, (d, l) => modelMergeBlocks(d, l[0], l[1]));
+      check(`an image or link on one line keeps its bytes when joined onto a heading: ${JSON.stringify(r.out.split("\n")[0])}`,
+        r.out.split("\n")[0] === "# h" + para && r.found === null);
+    }
+    {
+      const r = written("one\n\ntwo\nthree\n", (d, l) => modelMergeBlocks(d, l[0], l[1]));
+      check(`a paragraph joined onto a paragraph keeps its line break: ${JSON.stringify(r.out)}`, r.out === "onetwo\nthree\n");
+    }
+  }
 }

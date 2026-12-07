@@ -705,6 +705,31 @@ block with no inline tree:
   both sides and into marks. Not tidying: four leading spaces make the tail an
   **indented code block**, and a space before a closing `**` stops it being
   emphasis at all.
+- **An ATX heading is one line, wherever content lands in it.** A written `#`
+  heading ends at its first line ending, so a break in its tree would cut it
+  there on the next open while the screen showed it whole. `modelOneLine`
+  turns soft and hard breaks into spaces, one character for one so offsets
+  hold; the text either side keeps its bytes, escapes and all. Recorded bytes that run over a line — an
+  image's alt text, a link's or image's tail — are kept with a space for each
+  line ending and nothing else changed, so an alt keeps its markup and a label
+  its definition, and an inline link's or image's title takes the same space
+  in its token (a reference's title is its definition's and is left alone); a code span's are dropped for a fresh write, and an
+  equation's TeX takes a space for its newline. `modelSetHeading` asks it, and
+  `modelHeadingOneLine` asks it for an ATX heading after a join
+  (`modelMergeBlocks`) and after a block lands inline (`modelInsertBlocks`).
+  A setext heading holds as many lines as it likes and keeps them.
+- **Shift+Enter is taken at its keydown**, not from the `beforeinput` it
+  raises, because WebKit raises `insertParagraph` for it in every block, where
+  Chromium and Firefox raise `insertLineBreak` (measured under Playwright on
+  2026-12-07, and in a cell on 2026-11-01). `modelInputLineBreak` is then the
+  one route in every engine: a hard break in the document's spelling; a
+  newline in a fence's body; nothing in a cell or an ATX heading, asked before
+  a selection is deleted, or after a deletion that lands in one. A keydown an
+  IME took (`keyCode` 229, which WebKit gives the key that commits, after
+  `compositionend`) is left to the engine. An empty item or an empty quoted paragraph takes the
+  break too, since leaving the list or the quote is Enter's rule and is not
+  asked. An `insertLineBreak` that still arrives, from an engine's own menu or
+  a mobile keyboard, goes the same way.
 
 ### Paste and drop
 
@@ -886,8 +911,9 @@ block formats are refused with a notice; Shift+Enter does nothing; and a paste
 or drop is flattened to one line — by `modelCellBlocks` for anything that
 arrives as blocks, and by joining the lines with a space for Paste without
 formatting. WebKit reports Shift+Enter in a cell as `insertParagraph`
-(measured 2026-11-01, where Chromium sends `insertLineBreak`), so the input
-layer remembers a shifted Enter keydown.
+(measured 2026-11-01, where Chromium sends `insertLineBreak`), which is one of
+the reasons the input layer takes Shift+Enter at its keydown (under Structure,
+above).
 
 Insert → Table makes three columns, a header and two body rows, in the
 convention the document's other tables keep. Ten Format controls — row above
