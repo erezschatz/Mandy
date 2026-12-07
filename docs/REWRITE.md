@@ -1291,7 +1291,10 @@ table's. Each line says where it stands — *done and tested*, *done, untested*,
             after an untouched price — `` costs $5 `x$` y `` — closes the
             price into an equation, where neither the span's bytes nor the
             untouched `$` may take a backslash. Both behave the same before
-            the fix; tasks/typed-dollar-whole-block.md keeps them.
+            the fix; tasks/typed-dollar-whole-block.md keeps them. **The
+            backtick case was closed later the same day**: the pass judges
+            backticks as well as dollars, against the block's `math` and
+            `code_inline` tokens together, in `modelEscapeStrayPairs`.
 
         5.  **Links — done and tested, 2026-09-15.** The one construct whose
             spelling is not in `markup` at all: re-emitting the tree naively

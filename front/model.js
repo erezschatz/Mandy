@@ -737,8 +737,8 @@ function modelEscapeSilentTriggers(text) {
  * paired into maths. That position depends on nothing to its right, which is
  * what makes it safe to escape and move on rather than re-deriving the whole
  * string's flanking rules from scratch. Nothing to its right *within this
- * candidate*, that is: a `$` can still pair with one in another leaf, which
- * is `modelEscapeStrayDollars`'s question rather than this one's.
+ * candidate*, that is: a `$` or a backtick can still pair with one in another
+ * leaf, which is `modelEscapeStrayPairs`'s question rather than this one's.
  *
  * Assumes there is nothing left for `modelScanEscaped` to fail on — no
  * unescaped backslash-before-punctuation, no entity — which is exactly what
@@ -805,11 +805,10 @@ function modelFirstConstruct(md, candidate) {
  *
  * What this does not reach: a character that is only ambiguous alongside a
  * *sibling* node's content (two texts either side of an untouched mark, say)
- * is judged on this node's own text alone — except a `$`, which
- * `modelInlineSource` judges again against the whole block through
- * `modelEscapeStrayDollars`, since maths pairs straight through a mark's
- * delimiters (a code span's backticks do too, and are not judged again) —
- * and a leading block marker (`#`,
+ * is judged on this node's own text alone — except a `$` or a backtick,
+ * which `modelInlineSource` judges again against the whole block through
+ * `modelEscapeStrayPairs`, since an equation and a code span both pair
+ * straight through a mark's delimiters — and a leading block marker (`#`,
  * `>`, a list marker) is not this function's question at all — only the
  * block emitter that places a leaf at a block's true start can answer that,
  * which is `modelEscapeLineStarts`, called from `modelEmitLeaf`.
@@ -914,7 +913,7 @@ function modelRebuildTail(token, destAttr, defines = () => true) {
  * token's `attrs` instead of the bytes nobody wrote yet.
  *
  * Then one pass over the whole result, because a `$` cannot be judged
- * inside its own leaf — see `modelEscapeStrayDollars`. The pass reaches every
+ * inside its own leaf, and nor can a backtick — see `modelEscapeStrayPairs`. The pass reaches every
  * caller: the save path, the drag fragment, table cells and the format
  * commands' readback all judge the escaped result. Untouched
  * leaves are never part of it, so on a tree nothing has touched this is the
@@ -923,11 +922,11 @@ function modelRebuildTail(token, destAttr, defines = () => true) {
 function modelInlineSource(nodes, md, defines) {
   const emit = { out: "", fresh: [] };
   modelInlineSourceInto(emit, nodes, md, defines);
-  return modelEscapeStrayDollars(md, emit.out, emit.fresh);
+  return modelEscapeStrayPairs(md, emit.out, emit.fresh);
 }
 
 // Escaped plain text, with where it landed recorded: these are the only bytes
-// `modelEscapeStrayDollars` may add a backslash to.
+// `modelEscapeStrayPairs` may add a backslash to.
 function modelEmitFresh(emit, md, content) {
   const start = emit.out.length;
   emit.out += modelEscapeText(md, content);
@@ -988,59 +987,96 @@ function modelInlineSourceInto(emit, nodes, md, defines) {
 }
 
 /**
- * The second half of `modelEscapeText`, for a character it cannot settle
- * inside a single leaf. `mathSpan` scans the raw source and walks straight through a
- * mark's delimiters: a fresh `$` inside `**b$**` and another after it each
- * reparse flat alone, and together `a **b$** c$` is an equation that swallows
- * the closing `**`. The same reach lets a fresh `$` pair with an untouched
- * equation's opener, or close an untouched price's `$` further left.
+ * The second half of `modelEscapeText`, for the characters it cannot settle
+ * inside a single leaf. Most constructs pair inside the mark they sit in, but
+ * two scan the raw source straight through a mark's delimiters: `mathSpan`,
+ * and markdown-it's `backticks` rule, which runs before emphasis is matched.
+ * A fresh `$` inside `**b$**` and another after it each reparse flat alone,
+ * and together `a **b$** c$` is an equation that swallows the closing `**`;
+ * backticks in the same places make `` a **b`** c` `` a code span holding
+ * `** c`. The same reach lets a fresh one pair with an untouched equation's
+ * or code span's opener, or close an untouched price's `$` further left.
  *
- * So each unescaped `$` in fresh text is judged against the whole emitted
- * block, by the same means `modelFirstConstruct` judges a leaf — asking the
- * real parser: if escaping it changes the block's sequence of `math` tokens, it
- * was taking part in one, and it takes the backslash. Leftmost first, then
- * again from the top, until no fresh `$` makes a difference. A fresh `$` can
- * never belong to an equation the tree holds, since those are emitted from
- * `math` nodes, so any `$` that matters is one that should not. Only fresh
- * bytes are candidates, which is what keeps an untouched leaf's `raw` — and
- * D1 — intact: where a `$` in an untouched leaf and a fresh one pair, it is
- * the fresh one that is escaped. A leaf that was edited is fresh as a whole,
- * though, so an older `$` in it is a candidate too, and leftmost-first may
- * escape that one instead.
+ * So each unescaped `$` and each run of backticks in fresh text is judged
+ * against the whole emitted block, by the same means `modelFirstConstruct` judges a leaf —
+ * asking the real parser: if escaping it changes the block's sequence of
+ * `math` and `code_inline` tokens, it was taking part in one, and it takes the
+ * backslash. Leftmost first — preferring one whose escape changes which
+ * pairings there are over one that changes only what a pairing holds — then
+ * again from the top, until the block parses
+ * as it would with every candidate escaped — and not before it is checked,
+ * so a block that already parses that way gets no backslash at all. A fresh one can never belong to an equation or code span the
+ * tree holds, since those are emitted from `math` and `code-span` nodes, so
+ * any that matters is one that should not. An image's alt is walked too,
+ * since its children can hold either. Only fresh bytes are candidates, which
+ * is what keeps an untouched leaf's `raw` — and D1 — intact: where a `$` in an
+ * untouched leaf and a fresh one pair, it is the fresh one that is escaped. A
+ * leaf that was edited is fresh as a whole, though, so an older `$` in it is a
+ * candidate too, and leftmost-first may escape that one instead.
  *
- * Not reached: a typed backtick pairs through a mark's delimiters the same
- * way, and a `$` typed inside a code span can close a price to its left, which
- * no backslash inside the span can prevent. Both are open in
+ * Not reached: a `$` typed inside a code span can close a price to its left,
+ * which no backslash inside the span can prevent. It is open in
  * docs/REWRITE.md, slice 2, step 4.
  *
- * Costs nothing on the common path: no fresh `$`, no parse.
+ * Costs nothing on the common path: no fresh `$` or backtick, no parse.
  */
-function modelEscapeStrayDollars(md, source, fresh) {
+function modelEscapeStrayPairs(md, source, fresh) {
+  // A candidate is a unit: one `$`, or a whole run of backticks typed side by
+  // side, since the code-span rule reads a run as one delimiter. Escaping one
+  // backtick of a run leaves the rest a shorter run free to pair with
+  // something else, so a run is escaped whole or not at all.
   let candidates = [];
   for (const [start, end] of fresh) {
     for (let i = start; i < end; i++) {
-      if (source[i] !== "$") continue;
+      if (source[i] !== "$" && source[i] !== "`") continue;
       let slashes = 0;
       while (i - slashes - 1 >= 0 && source[i - slashes - 1] === "\\") slashes++;
-      if (slashes % 2 === 0) candidates.push(i);
+      if (slashes % 2) continue;
+      const unit = [i];
+      if (source[i] === "`") while (i + 1 < end && source[i + 1] === "`") unit.push(++i);
+      candidates.push(unit);
     }
   }
   if (!candidates.length) return source;
 
-  const maths = (text) => JSON.stringify(
-    (md.parseInline(text, {})[0]?.children || [])
-      .filter((token) => token.type === "math")
-      .map((token) => token.markup + token.content),
-  );
+  const collect = (tokens, into, withContent) => {
+    for (const token of tokens || []) {
+      if (token.type === "math" || token.type === "code_inline") {
+        into.push(token.type, token.markup);
+        if (withContent) into.push(token.content);
+      }
+      if (token.children) collect(token.children, into, withContent);
+    }
+    return into;
+  };
+  const signature = (text, withContent) =>
+    JSON.stringify(collect(md.parseInline(text, {})[0]?.children, [], withContent));
+  const pairs = (text) => signature(text, true);
+  const shape = (text) => signature(text, false);
   const escapeAt = (text, at) => text.slice(0, at) + "\\" + text.slice(at);
+  const escapeUnit = (text, unit) => unit.reduceRight(escapeAt, text);
 
-  let current = maths(source);
+  // The target is the block as it parses with every candidate escaped: what
+  // the tree holds, as near as backslashes can get. Escaping stops the moment
+  // the block parses that way, and is not started on a block that already
+  // does, so a candidate is escaped only where it pairs into something.
+  const target = pairs(candidates.reduceRight(escapeUnit, source));
+  let current = pairs(source);
   for (;;) {
-    const at = candidates.find((pos) => maths(escapeAt(source, pos)) !== current);
-    if (at === undefined) return source;
-    source = escapeAt(source, at);
-    current = maths(source);
-    candidates = candidates.filter((pos) => pos !== at).map((pos) => (pos > at ? pos + 1 : pos));
+    if (current === target) return source;
+    // A unit inside a wrong pairing changes only what it holds when escaped,
+    // so one whose escape changes which pairings there are goes first, and
+    // the leftmost that changes anything only when none does.
+    const before = shape(source);
+    let index = candidates.findIndex((unit) => shape(escapeUnit(source, unit)) !== before);
+    if (index < 0) index = candidates.findIndex((unit) => pairs(escapeUnit(source, unit)) !== current);
+    if (index < 0) return source;
+    const [unit] = candidates.splice(index, 1);
+    source = escapeUnit(source, unit);
+    current = pairs(source);
+    candidates = candidates.map((other) =>
+      other.map((pos) => pos + unit.filter((at) => at < pos).length)
+    );
   }
 }
 

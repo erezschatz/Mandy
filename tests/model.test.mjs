@@ -1605,7 +1605,11 @@ export default function run(check) {
       for (const [at, text] of edits) modelInlineSplice(block, at, at, text);
       const out = modelEmitLeaf(block, md, doc);
       const tokens = md.parseInline(out, {})[0]?.children || [];
-      return { out, maths: tokens.filter((t) => t.type === "math").map((t) => t.content) };
+      return {
+        out,
+        maths: tokens.filter((t) => t.type === "math").map((t) => t.content),
+        codes: tokens.filter((t) => t.type === "code_inline").map((t) => t.content),
+      };
     };
 
     const across = emitted("a **b** c\n", [[3, "$"], [6, "$"]]);
@@ -1630,6 +1634,60 @@ export default function run(check) {
     check(
       `a typed dollar with nothing to pair with stays bare (${JSON.stringify(price.out)})`,
       price.out === "a **b$** c$5" && price.maths.length === 0,
+    );
+
+    // A code span pairs through a mark's delimiters the same way, so a typed
+    // backtick is judged against the whole block too.
+    const ticks = emitted("a **b** c\n", [[3, "`"], [6, "`"]]);
+    check(
+      `two typed backticks either side of a mark's closer do not pair into a code span (${JSON.stringify(ticks.out)})`,
+      ticks.out === "a **b\\`** c`" && ticks.codes.length === 0,
+    );
+
+    const opener = emitted("a `x` b\n", [[0, "`"]]);
+    check(
+      `a typed backtick does not pair with an untouched code span's opener and break it (${JSON.stringify(opener.out)})`,
+      opener.out === "\\`a `x` b" && opener.codes.length === 1 && opener.codes[0] === "x",
+    );
+
+    // A run of two or more is where "escaping it changes something" is not
+    // enough: a backslash does not stop a code span closing on the backtick
+    // after it, so escaping the second of a lone `` makes a span holding `\`.
+    // The pass stops once the block parses as it would with every typed one
+    // escaped, so a run that already pairs with nothing is left bare.
+    const lone = emitted("a b\n", [[0, "``"]]);
+    check(
+      `a typed run of two backticks that pairs with nothing stays bare (${JSON.stringify(lone.out)})`,
+      lone.out === "``a b" && lone.codes.length === 0,
+    );
+    const three = emitted("a `x` b\n", [[0, "```"]]);
+    check(
+      `a typed run of three before an untouched code span stays bare, and the span is kept (${JSON.stringify(three.out)})`,
+      three.out === "```a `x` b" && three.codes.length === 1 && three.codes[0] === "x",
+    );
+    const after = emitted("a `x` b\n", [[5, "``"]]);
+    check(
+      `a typed run of two after an untouched code span stays bare (${JSON.stringify(after.out)})`,
+      after.out === "a `x` b``" && after.codes.length === 1 && after.codes[0] === "x",
+    );
+    const runs = emitted("a **b** c\n", [[3, "``"], [7, "`"]]);
+    check(
+      `typed backticks either side of a mark that pair with nothing take no backslash (${JSON.stringify(runs.out)})`,
+      runs.out === "a **b``** c`" && runs.codes.length === 0,
+    );
+
+    // A fresh backtick inside a wrongly paired equation changes only what the
+    // equation holds when escaped; the `$` that closed it is the one to take.
+    const inside = emitted("costs $5 and `y` here\n", [[16, "`"], [18, "$"]]);
+    check(
+      `a typed backtick inside a wrong pairing is left alone, and the dollar that made it is escaped (${JSON.stringify(inside.out)})`,
+      inside.out === "costs $5 and `y` h`e\\$re" && inside.maths.length === 0 && inside.codes.length === 1,
+    );
+
+    const inLeaf = emitted("a b\n", [[3, " `x`"]]);
+    check(
+      `a typed backtick pair inside one leaf is settled by the leaf's own escaping, as before (${JSON.stringify(inLeaf.out)})`,
+      inLeaf.out === "a b \\`x`" && inLeaf.codes.length === 0,
     );
   }
 

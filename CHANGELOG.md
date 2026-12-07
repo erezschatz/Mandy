@@ -11913,7 +11913,7 @@ Firefox.
 
 Also fills `06d1c05` into the previous entry's header.
 
-## 2026-12-07 — A typed `$` is judged against the whole block
+## 2026-12-07 — `5bb2b1d` — A typed `$` is judged against the whole block
 
 Written 2026-10-03 on a worktree branch that was never merged, and landed now.
 In the meantime it became a bug that writes into files: since stage 4 the
@@ -11941,12 +11941,57 @@ The `model` suite gains four checks: the mark case, the untouched equation, the
 untouched price, and a typed `$5` that has nothing to pair with and stays bare.
 The first three fail against `main`'s `model.js`, and so does a new
 `format-marks.spec.mjs` case that types the mark case with real keys in all
-three engines. A backslash typed straight
-before an untouched equation still escapes its opener, a digit typed straight
-after one still reopens it as text, two typed backticks either side of `**`
-still pair into a code span, and a `$` typed inside a code span can still close
-a price to its left; docs/REWRITE.md's slice 2, step 4 keeps all four open, and the review that found the last two is in the task
-file. docs/architecture/model.md's emitter section gains the rule. `sw.js`'s `VERSION` goes to `v1.114`. The task
-file has the hand check.
+three engines. A backslash typed straight before an untouched equation still
+escapes its opener, a digit typed straight after one still reopens it as text,
+two typed backticks either side of `**` still pair into a code span, and a `$`
+typed inside a code span can still close a price to its left;
+docs/REWRITE.md's slice 2, step 4 keeps all four open, and the review that
+found the last two is in the task file. docs/architecture/model.md's emitter
+section gains the rule. `sw.js`'s `VERSION` goes to `v1.114`.
 
 Also fills `69767ac` into the previous entry's header.
+
+## 2026-12-07 — Typed backticks are judged against the whole block too
+
+Backticks typed after `b` in `a **b** c` and after ` c` saved as
+`` a **b`** c` ``, which reopens as a code span holding `** c`: markdown-it's
+`backticks` rule runs before emphasis is matched, so a code span pairs straight
+through a mark's delimiters exactly as an equation does, and the emitter's
+leaf-at-a-time escaping could not see it. A typed backtick could likewise pair
+with an untouched code span's opener and break it. The same on `main` before
+the `$` fix; the review that landed that fix found it.
+
+The whole-block pass from the previous entry now takes both characters.
+`modelEscapeStrayDollars` becomes `modelEscapeStrayPairs`: its candidates are
+the unescaped `$` and backticks in fresh bytes, and the block's signature is
+its sequence of `math` and `code_inline` tokens, an image's alt included. One
+whose escaping changes the signature takes the backslash, leftmost first, until
+none does. The reasoning is unchanged: a fresh backtick can never belong to a
+code span the tree holds, since those are emitted from `code-span` nodes.
+
+Two refinements came out of the review. A run of backticks typed side by side
+is one candidate, escaped whole or not at all, because the code-span rule reads
+a run as one delimiter and a backslash does not stop a span closing on the
+backtick after it: escaping the second of a lone `` `` `` made a span holding
+`\`, and the first version then escaped both. And the pass stops, or never
+starts, once the block parses as it would with every candidate escaped. Each
+round also prefers a candidate whose escape changes which pairings there are
+over one that only changes what a wrong pairing holds, so a backtick typed
+inside a wrongly paired equation is left alone and the `$` that paired it is
+escaped. Over 20,000 fuzzed edits on each of three seeds it is never worse than
+before, fixes about 3,200 to 3,400, and in at most 11 cases where both are
+right writes a backslash more or fewer than `main`, without changing what
+renders.
+
+The `model` suite gains eight checks: the mark case and the untouched code
+span's opener, which fail against the previous `model.js`; a backtick pair
+typed inside one leaf, which the leaf's own escaping already settled and still
+does; four runs that pair with nothing and must stay bare; and a backtick
+typed inside a wrong pairing. `format-marks.spec.mjs` types the mark case with real keys, and fails in
+all three engines without the fix. Three neighbours stay open in
+docs/REWRITE.md: a digit typed after an equation, a backslash typed before one,
+and a `$` typed inside a code span after a price. `sw.js` goes to `v1.115`.
+The previous entry loses a stale last sentence: its hand check had been
+replaced by the Playwright case before it landed.
+
+Also fills `5bb2b1d` into the previous entry's header.

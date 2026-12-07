@@ -1552,3 +1552,27 @@ Source: [tasks/format-bar-click-away.md](../tasks/format-bar-click-away.md)
 **Why** — maths pairs straight through a mark's delimiters, so only the whole block can say whether a `$` pairs, and the parser is the only judge that agrees with the parser.
 
 Source: [tasks/typed-dollar-whole-block.md](../tasks/typed-dollar-whole-block.md)
+
+## D72 · 2026-12-07 · Backticks and dollars are judged in one pass, on one signature
+
+**Decision** — the whole-block pass takes `$` and backtick candidates together and compares the block's `math` and `code_inline` tokens as one sequence.
+**Rejected** — a second pass for backticks after the `$` one, which would judge each character against a block the other pass has not settled; escaping every typed backtick, which writes `` \` `` into prose that only mentions one.
+**Why** — the two constructs interact: a code span hides a `$` from `mathSpan`, and an equation hides a backtick from the code-span rule, so escaping one can change what the other pairs with, and only a judgement on both at once is stable.
+
+Source: [tasks/typed-dollar-whole-block.md](../tasks/typed-dollar-whole-block.md)
+
+## D73 · 2026-12-07 · A run of typed backticks is one candidate, and a block that already parses right is left alone
+
+**Decision** — a run of backticks typed side by side is escaped whole or not at all, and the pass escapes nothing once the block parses as it would with every candidate escaped, checking that before the first escape too.
+**Rejected** — judging each backtick alone on "escaping it changes the signature", which the review measured writing a backslash before every backtick of a lone `` `` `` in 1,862 of 20,000 fuzzed edits; judging each candidate by whether it is needed with all the others escaped, which misreads a run the same way.
+**Why** — the code-span rule reads a run as one delimiter, and a backslash does not stop a span closing on the backtick after it, so escaping part of a run makes a new span out of the rest; only the whole run, judged against a fixed target, says whether the run pairs.
+
+Source: [tasks/typed-dollar-whole-block.md](../tasks/typed-dollar-whole-block.md)
+
+## D74 · 2026-12-07 · A unit that changes which pairings there are is escaped before one that changes only what a pairing holds
+
+**Decision** — each round of the pass first looks for the leftmost unit whose escaping changes the block's pairings themselves (their kinds and delimiters), and only when none does, the leftmost whose escaping changes anything.
+**Rejected** — plain leftmost-first on any change, which the review found escaping a typed backtick inside a wrongly paired equation before the `$` that paired it.
+**Why** — a unit inside a wrong pairing changes only that pairing's content when escaped, so it looks as if it matters when it does not; a change to which pairings exist is the evidence that a unit is taking part in one.
+
+Source: [tasks/typed-dollar-whole-block.md](../tasks/typed-dollar-whole-block.md)
