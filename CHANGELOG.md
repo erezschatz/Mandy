@@ -11720,7 +11720,7 @@ the phrase, finds why, fixes it, and has every later result name its failing
 tests. A decision in it makes it the next thing worked on once Erez's open
 hand runs are done. Also fills `1691042` into the previous entry's header.
 
-## 2026-12-07 — Task 1.18: a quote that opens a list item keeps new blocks in it
+## 2026-12-07 — `2f0e6ee` — Task 1.18: a quote that opens a list item keeps new blocks in it
 
 A quote that opens a list item, `- > one`, lost every block made beside its
 first one. Pasting several blocks into it wrote them with no `>`, outside the
@@ -11743,3 +11743,23 @@ and can be edited, where the emitter refused it before. An untouched file
 keeps its bytes. An item opening inside such a quote on the same line,
 `- > - x`, is read as it was before. `sw.js` is `v1.112`. Also fills
 `2b82c1e` into the previous entry's header.
+
+## 2026-12-07 — CLAUDE.md split, stage 1: the tests move out
+
+CLAUDE.md was 2,702 lines, and every session loads all of it before any work
+starts. tasks/claude-md-split.md is the plan: CLAUDE.md keeps the rules and
+traps every session needs, and how each subsystem works moves, verbatim, to a
+file of its own under `docs/architecture/`, one stage per commit. A decision
+in it supersedes D16, which had docs/SPEC.md point at CLAUDE.md for all of
+that.
+
+The first stage moves "Tests" and "The browser checks", 419 lines, to
+`docs/architecture/tests.md`. The text is as it was, except that the headings
+went up a level, the relative links were made to work from the new folder, and
+the file gained a title and a paragraph saying what it holds and when to read
+it. CLAUDE.md keeps a short
+Tests section: how `npm test` and Playwright run, the two rules about test
+data, never saving over `break-test.md`, and the rule that a change no suite
+reaches is reported with a recipe and not as verified. `tests/browser/package.json`,
+the header of `open-edit-save.spec.mjs`, CLAUDE.md's pointer to the break-test
+recipe and docs/SPEC.md point at the new file. Also fills `2f0e6ee` into the previous entry's header.

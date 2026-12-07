@@ -1521,3 +1521,18 @@ outer item's marker; nothing recorded below it can be trusted, and fixing that
 is a parse fault of its own. A paste into it writes what it wrote before.
 
 Source: [tasks/1.18-quote-opening-an-item.md](../tasks/1.18-quote-opening-an-item.md)
+
+## D69 · 2026-12-07 · How the code works lives in docs/architecture/, and CLAUDE.md points to it
+
+**Decision** — CLAUDE.md holds the rules and traps every session needs and
+points to one file per subsystem under `docs/architecture/` for how the code
+works and why. `docs/SPEC.md` points to that folder.
+**Rejected** — Keeping it all in CLAUDE.md, which loads 30,000 words into every
+session. Splitting CLAUDE.md with `@` imports, which loads the same text.
+Moving it into docs/REWRITE.md, which is the design and history of one task.
+**Why** — A session reads CLAUDE.md whole before it knows what it will touch;
+a subsystem file it reads when the work reaches that subsystem. The trap that
+must not be missed stays in CLAUDE.md as a line, with the detail one link away.
+Supersedes: D16
+
+Source: [tasks/claude-md-split.md](../tasks/claude-md-split.md)

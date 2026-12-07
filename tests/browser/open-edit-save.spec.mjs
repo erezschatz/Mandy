@@ -1,6 +1,6 @@
 // Open, edit, save — TODO 6.8's second item, and stage 4's slice 1 gate.
 //
-// The `break-test.md` recipe CLAUDE.md gives for a hand run, driven: open the
+// The `break-test.md` recipe docs/architecture/tests.md gives for a hand run, driven: open the
 // fixture through the file API, type into its four labelled paragraphs, save
 // to a scratch file outside the repo, and read what landed on disk. The save
 // is `saveFile` handed a path, which is what Save As calls once its dialog has
