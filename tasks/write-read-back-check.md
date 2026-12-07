@@ -80,7 +80,10 @@ the app; the fourth is a decision for Erez before anything is built.
        block at a time;
      - a composition's end;
      - an undo, through `undo.js`;
-     - an outline move, through `outline.js`.
+     - an outline move, through `outline.js` — *corrected at stage 2: no
+       outline move exists; `outline.js` raises `input` only for a table of
+       contents, which under the model goes through the input layer like
+       any other edit.*
      A load runs it once as well. With the check off, nothing is written or
      parsed on any of these paths.
    - **What it reports.** It logs `[model] write diverged from the model` with
@@ -150,8 +153,8 @@ Stages 1 to 3 are one commit each, each with its own record and review. Stage 4
 is not started until Erez has chosen.
 
 - [x] `modelVerifyWrite` accepts every oracle file with every leaf touched and rejects each divergent `written` in the `model` suite
-- [ ] A character typed, an in-block delete and a composition's end, each with the check on → the check has run after each
-- [ ] A Playwright run in three engines with the check on fails on no divergence missing from `model-page.mjs`'s known list, and every entry on that list names a task file
+- [x] A character typed, an in-block delete and a composition's end, each with the check on → the check has run after each
+- [x] A Playwright run in three engines with the check on fails on no divergence missing from `model-page.mjs`'s known list, and every entry on that list names a task file
 - [ ] The fuzz runs through `model-input.js`'s handlers, seeded, and reports a failing case as a seed, a document and a shortest edit sequence
 - [ ] Stage 4's choice is recorded as a decision in this file, with the check's measured cost in three engines on the longest fixture
 
@@ -211,6 +214,30 @@ is not started until Erez has chosen.
 **Rejected** — touching each leaf alone and checking every divergence, which found the same two faults and took about thirty seconds; leaving the widths out of the suite, which would have let both faults go unrecorded until stage 2.
 **Why** — the stage's job is the check, and what it finds is to be recorded and owned without being fixed here; the first divergence per file and width is enough to keep each fault visible, and the per-leaf survey that found them is in each task file.
 
+### 2026-12-07 · The harness check reads the save's own bytes, and waits out a composition
+
+**Decision** — `verifyDocumentWrite` in `app.js` runs on every editor `input` and in both load doors, hands `modelVerifyWrite` what `currentModelMarkdown()` writes, reports a save that would throw as a divergence, and skips an `input` raised mid-composition.
+**Rejected** — passing `markdownStyle.wrapWidth` and letting the check write its own bytes, which could drift from the save's call; running it mid-composition, where the IME owns the text and the model waits, so each check would re-read a model nothing has changed.
+**Why** — the check is for what a save writes, and the save's own call is the one way to be sure of that; the composition's end announces its edit with an `input` of its own, so nothing is missed.
+
+### 2026-12-07 · A paragraph of only whitespace is exempt as an empty one is
+
+**Decision** — the empty-paragraph exemption takes in a paragraph holding only whitespace, by the same position rule, since the emitter writes it as nothing too.
+**Rejected** — comparing it, which reported the paragraph of spaces `copy-gap.spec.mjs` already decides the file writes as a gap.
+**Why** — after D3 it shows the reader nothing, and where it sits between two blocks it is compared as the gap the file writes, as an empty one is.
+
+### 2026-12-07 · Bold or italic over a space is not compared; a strike through one is
+
+**Decision** — a space's, or a soft break's, bold and italic are left out of its marks; its strike is kept.
+**Rejected** — comparing every mark on every character, which reported the space typed at a bold word's end that D84 writes outside the mark on purpose; leaving every mark off a space, which would hide a strike through one.
+**Why** — bold and italic draw nothing on a space a reader could tell apart, which is D84's own reason; a strike draws a line through it.
+
+### 2026-12-07 · A known write divergence is matched by its shape
+
+**Decision** — an entry on `model-page.mjs`'s known list matches the report's shape (for the tightness entry: same chain and text, kinds differing only in `:bare`), not one test's leaf text, and names the task file that owns it.
+**Rejected** — one entry per failing test, matched on its text, which lists the same fault once for every test that happens to reach it and misses the next test that does.
+**Why** — the list says which faults are known, and a fault is a shape; since the check reports every differing leaf, one line each, and compares a leaf's content whatever its kind, a narrow shape still lets any other divergence through to fail the run. The tightness entry covers any tightness-only flip, wider than the two edits its task file names, and the task owns them all.
+
 ## Review · 2026-12-07
 
 ### The harness check would not run after a keystroke
@@ -219,10 +246,10 @@ is not started until Erez has chosen.
 
 **Done when**
 
-- [ ] A character typed inside a paragraph with the check on → the write check has run on the document after that keystroke
-- [ ] An in-block delete, and a composition's end, with the check on → the write check has run after each
-- [ ] A structural edit (Enter, a merge, a drop) and a load → the check runs, as now
-- [ ] The check off → no write or parse happens on any of those paths
+- [x] A character typed inside a paragraph with the check on → the write check has run on the document after that keystroke
+- [x] An in-block delete, and a composition's end, with the check on → the write check has run after each
+- [x] A structural edit (Enter, a merge, a drop) and a load → the check runs, as now
+- [x] The check off → no write or parse happens on any of those paths
 
 **Not asked** — turning on `modelVerifyRender` in `modelRerenderBlock` as well; separate choice, its own decision entry if wanted.
 
@@ -232,9 +259,9 @@ is not started until Erez has chosen.
 
 **Done when**
 
-- [ ] A write divergence during an equation-typing spec → that test fails
-- [ ] A write divergence during a storage-conversion or open-edit-save spec → that test fails, or the plan says why that spec is left out
-- [ ] A spec using `useModelPage` → fails on a write divergence not on the known list
+- [x] A write divergence during an equation-typing spec → that test fails
+- [x] A write divergence during a storage-conversion or open-edit-save spec → that test fails, or the plan says why that spec is left out
+- [x] A spec using `useModelPage` → fails on a write divergence not on the known list
 
 **Not asked** — moving every spec onto `useModelPage`.
 
@@ -256,7 +283,7 @@ is not started until Erez has chosen.
 
 **Done when**
 
-- [ ] A document ending on a table, loaded with the check on → no divergence reported
+- [x] A document ending on a table, loaded with the check on → no divergence reported
 - [x] Enter at the end of a document → no divergence reported
 - [x] An empty paragraph between two top-level paragraphs (D20 gap) → written as a blank line, read back, no divergence reported
 - [ ] A typed line that becomes a lazy continuation of the block before it → reported
@@ -502,3 +529,105 @@ decision answers it. No code changes; stages 2 and 3 not started, stage 4
 waiting on Erez.
 
 Reviewed by: a read-only reader subagent that had not seen the work, carrying out docs/reviewer.md against the staged diff and this file; it found that all five questions hold.
+
+## What was done
+
+2026-12-07, stage 2: the check on in the harness. **Done and tested** in
+Chromium, Firefox and WebKit under Playwright; the composition case in
+Chromium only.
+
+- **Where it runs.** `verifyDocumentWrite` in `front/app.js`, behind
+  `modelVerifySetEnabled`, after every editor `input` and in both load doors,
+  on `currentModelMarkdown()`'s bytes; an `input` raised mid-composition is
+  skipped. It logs `[model] write diverged from the model` once for each
+  leaf that differs, with the report as JSON and the written bytes left out:
+  `modelVerifyWrite` now hands back every differing leaf after the first, in
+  `rest`, up to a handful, and compares the content of two leaves whenever
+  their chains agree, so `at` is null only where the content does. `tests/browser/write-check.spec.mjs`
+  counts the calls: once after a load, a letter, an in-block delete, Enter,
+  and after an undo; at a composition's end and not while it is open,
+  through Chromium's DevTools protocol; and with the verify off, no check and
+  no parse beyond the load's own. A merge and a drop announce through the same
+  `modelInputAnnounce` and are not counted separately.
+- **Where it fails a test.** `model-page.mjs` has `modelProblem` and
+  `KNOWN_WRITE_DIVERGENCES`; `useModelPage`, `equation-typing`,
+  `storage-conversion` and `open-edit-save` all use it. `open-edit-save` turns
+  the verify on before the open; `storage-conversion` turns it on after boot
+  and checks the converted document once, since the verify is off while the
+  app boots.
+- **What the first run found**, every test in three engines:
+  - a list's tightness flipping after blocks are pasted into a list item, and
+    after Enter in a heading that opens one — real, owned by
+    [list-tightness-after-edit.md](list-tightness-after-edit.md), on the known
+    list and not fixed here;
+  - a space typed at a bold word's end, which D84 writes outside the mark, and
+    a paragraph of only spaces, which `copy-gap.spec.mjs` already decides is
+    written as a gap — both the check being stricter than decisions already
+    made, answered by the two decisions above and checked in the `model`
+    suite;
+  - one timeout in Chromium's `format-marks.spec.mjs` "typing over a bold word
+    keeps it bold", waiting for the page to load, which passed on the rerun
+    and in the run after.
+  The run also showed stage 1 had given strong and strike the same letter in
+  a character's marks, so bold could stand for a strike; each mark has its
+  own letter now, and the suite rejects a strike written as bold.
+- **The last full run**, after every change above: 453 passed, 2 skipped
+  (the composition case outside Chromium), and 10 failed in Chromium on the
+  network — `ERR_NETWORK_CHANGED`, a CDN script and MathJax not arriving — and
+  passed when rerun; no `write diverged` line in it.
+- **`npm test`** passes. Two suites load `app.js` with the model faked: the
+  fake core in `tests/dom.mjs` now carries the verify flag, off, and
+  `file-path` hands its `input` listeners an event, as a real one always has.
+- **The review** found the known list could hide a divergence, in the same
+  leaf as a tightness flip or in any leaf after one, since only the first was
+  reported; answered by the change to `rest` and `at` above, with `model`
+  suite checks. The design reader found a further fault that way, Enter in a
+  loose item moving its next paragraph out of the list, owned by
+  [enter-in-loose-item.md](enter-in-loose-item.md) and pinned in the `model`
+  suite; no spec types it. The doc comment and the CHANGELOG named an outline
+  move that does not exist; both are corrected, and the plan's list notes it.
+- **Left open**: a typed line that becomes a lazy continuation — no spec types
+  one; stage 3's fuzz is where it is reached.
+
+Stage 3 not started; stage 4 waiting on Erez.
+
+Reviewed by: a read-only reader subagent that had not seen the work, carrying out docs/reviewer.md against the staged diff and this file; and a design reader subagent that saw the staged source and tests and this file's Context only. Their findings are in the Review below, with what answers each.
+
+## Review · 2026-12-07 · stage 2
+
+### The check was said to run after an outline move, which does not exist
+
+**Found** — `verifyDocumentWrite`'s doc comment, the CHANGELOG entry and the plan's stage 2 list named an outline move; `outline.js` raises `input` only for a table of contents, which under the model goes through the input layer.
+
+**Done when**
+
+- [x] `app.js`'s comment on `verifyDocumentWrite` → names only paths that raise `input`: the input layer's announcements and the undo stack
+- [x] The stage-two CHANGELOG entry → says what the check runs after without naming an outline move
+- [x] The plan's stage 2 "Where it runs" list → says no such edit exists
+- [x] The undo, composition-end and load wording in all three places → unchanged
+
+**Not asked** — building an outline move, or a counting test for the table of contents.
+
+### The known-list entry could hide another divergence
+
+**Found** — `modelVerifyWrite` reported only the first differing leaf and compared no content where the kinds differed, so a tightness flip on the known list hid a lost mark in the same leaf and any divergence in a later one; the design reader showed one, Enter in a loose item.
+
+**Done when**
+
+- [x] A leaf whose tightness flipped and whose marks, link or node kind also differ → reported with `at` set, which the tightness entry does not match, so the test fails
+- [x] A document holding a known tightness flip, then a different divergence in a later leaf → reported as its own line from `rest`, so the test fails
+- [x] A tightness flip alone, in either of the two named shapes → still passes as known
+- [x] Any divergence that is not a tightness flip, in a document with no flip → fails, as now
+
+**Not asked** — fixing the tightness fault, or moving every spec onto `useModelPage`.
+
+### Enter in a loose item moves its next paragraph out of the list
+
+**Found** — the design reader: in `- a`, a blank line, `  b`, Enter at the end of `a` writes `- a\n-\n\n  b\n`, and `b` reopens outside the list; it was hidden behind the tightness flip before it.
+
+**Done when**
+
+- [x] The fault → has a task file of its own, [enter-in-loose-item.md](enter-in-loose-item.md), and is not fixed in this task
+- [x] The `model` suite → reports it past the first difference, and fails once the fix lands
+
+**Not asked** — the fix.

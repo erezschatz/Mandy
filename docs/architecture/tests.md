@@ -310,7 +310,15 @@ and the real handlers find the drop's place from the coordinates.
 `modelVerifyWrite` on the longest fixture in each engine and prints the figures,
 which [tasks/write-read-back-check.md](../../tasks/write-read-back-check.md)
 records.
-`model-page.mjs` fails a test on any render divergence or console error.
+`write-check.spec.mjs` shows the write check runs after a load, a letter, an
+in-block delete, Enter, an undo and (in Chromium, through its DevTools
+protocol) a composition's end, and that with the verify off nothing is
+written back or parsed.
+`model-page.mjs` fails a test on any render divergence or console error, and on
+any write divergence not on its `KNOWN_WRITE_DIVERGENCES` list, each entry of
+which names the task file that owns it; `equation-typing`, `storage-conversion`
+and `open-edit-save` use the same `modelProblem` rule through their own
+listeners.
 
 It is not part of `npm test` and will not be: it wants a browser engine and a
 `node_modules`, the one dependency of that kind this project has agreed to

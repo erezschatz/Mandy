@@ -4044,10 +4044,10 @@ function modelVerifyLog(report) {
  * `currentModelMarkdown()` wrote — since a re-wrap is where a save and a write
  * at no width part. Both trees are walked to a sequence of records, one per
  * leaf a reader sees, and the first pair that differs is handed back with both
- * sides and the bytes that were read; where one side runs out its record is
- * null. Where the two leaves have the same chain and kind, `at` is the first
- * character they part at, and each side carries that character and its tag:
- * its marks, link target and node kind.
+ * sides and the bytes that were read, and every later pair that differs in
+ * `rest`, up to a handful, so a difference a harness knows about cannot hide
+ * one after it; where one side runs out its record is null. What each pair
+ * holds is `modelWriteDivergence`'s.
  *
  * **The whole document**, because an edit can change how a neighbour reads: a
  * line that becomes a lazy continuation, a definition that makes a `[b]`
@@ -4061,28 +4061,53 @@ function modelVerifyWrite(doc, md, written = undefined, width = 0) {
   const want = modelWriteRecords(doc);
   const got = modelWriteRecords(modelParse(bytes, md));
   const length = Math.max(want.length, got.length);
+  const found = [];
   for (let i = 0; i < length; i++) {
     const a = want[i] || null;
     const b = got[i] || null;
     if (a && b && a.key === b.key) continue;
-    // Where the two leaves' content parts, and what each character there is
-    // — marks, link, node — so a difference the characters alone do not show
-    // (code become text, a lost mark, a changed address) can be read.
-    let at = null;
-    if (a && b && a.chain === b.chain && a.kind === b.kind) {
-      at = 0;
-      while (at < a.tags.length && a.text[at] === b.text[at] && a.tags[at] === b.tags[at]) at += 1;
-    }
-    const show = (record) => record && {
-      chain: record.chain, kind: record.kind, text: record.text, id: record.id,
-      ...(at === null ? {} : { char: record.text[at] === undefined ? null : record.text[at], tag: record.tags[at] || null }),
-    };
-    // A leaf the file has and the model does not is anchored on the model's
-    // last leaf, which is where it was written from.
-    const anchor = a ? a.id : want.length ? want[want.length - 1].id : null;
-    return { index: i, at, id: anchor, want: show(a), got: show(b), written: bytes };
+    found.push(modelWriteDivergence(want, a, b, i));
+    if (found.length > MODEL_WRITE_MAX_REPORTED) break;
   }
-  return null;
+  if (!found.length) return null;
+  return { ...found[0], rest: found.slice(1), written: bytes };
+}
+
+// How many differing leaves one check reports past the first. A difference
+// that moves the leaves out of step makes every one after it differ, and a
+// handful is enough to read.
+const MODEL_WRITE_MAX_REPORTED = 8;
+
+/**
+ * One differing pair of leaves, as the check reports it. Where the two have
+ * the same chain, `at` is the first character they part at and each side
+ * carries that character and its tag — marks, link, node — so a difference
+ * the characters alone do not show (code become text, a lost mark, a changed
+ * address) can be read; `at` is null where the content agrees, which leaves a
+ * difference of kind alone, or where the chains differ. A leaf the file has
+ * and the model does not is anchored on the model's last leaf, which is where
+ * it was written from.
+ */
+function modelWriteDivergence(want, a, b, index) {
+  let at = null;
+  if (a && b && a.chain === b.chain) {
+    let i = 0;
+    const end = Math.max(a.tags.length, b.tags.length, a.text.length, b.text.length);
+    while (i < end && a.text[i] === b.text[i] && a.tags[i] === b.tags[i]) i += 1;
+    at = i < end || a.key.split("\u0003")[2] !== b.key.split("\u0003")[2] ? i : null;
+  }
+  const show = (record) => record && {
+    chain: record.chain, kind: record.kind, text: record.text, id: record.id,
+    ...(at === null ? {} : { char: record.text[at] === undefined ? null : record.text[at], tag: record.tags[at] || null }),
+  };
+  const anchor = a ? a.id : want.length ? want[want.length - 1].id : null;
+  return { index, at, id: anchor, want: show(a), got: show(b) };
+}
+
+// A paragraph with nothing a reader sees in it: empty, or only whitespace,
+// which the emitter writes as nothing too.
+function modelWriteBlank(block) {
+  return block.kind === "paragraph" && !!block.inlines && modelWriteContent(block).text === "";
 }
 
 // The kinds that hold other blocks. An item is one even as a leaf, which is
@@ -4144,7 +4169,8 @@ function modelWriteRecord(block, chain, kind, content, text = content, tags = []
 
 /**
  * Whether an empty paragraph is one the file cannot hold, and so not compared
- * (the task's second decision). Judged by position, never by asking the
+ * (the task's second decision), and one holding only whitespace with it.
+ * Judged by position, never by asking the
  * joiner, and the position is read off the nearest enclosing container: in a
  * list item, anywhere; at the top level or in a quote, first or last among
  * what that container shows — gaps and other empty paragraphs not counting.
@@ -4152,9 +4178,9 @@ function modelWriteRecord(block, chain, kind, content, text = content, tags = []
  * and is compared.
  */
 function modelWriteExempt(block, siblings, container) {
-  if (block.kind !== "paragraph" || !modelIsEmptyBlock(block)) return false;
+  if (!modelWriteBlank(block)) return false;
   if (container && container.kind === "item") return true;
-  const shown = (other) => other.kind !== "gap" && !(other.kind === "paragraph" && modelIsEmptyBlock(other));
+  const shown = (other) => other.kind !== "gap" && !modelWriteBlank(other);
   const at = siblings.indexOf(block);
   return !siblings.slice(0, at).some(shown) || !siblings.slice(at + 1).some(shown);
 }
@@ -4182,6 +4208,8 @@ function modelWriteExempt(block, siblings, container) {
  * HTML block, front matter — is its parser token's content, and a fence its
  * info string too. A rule has no content but its kind.
  */
+const MODEL_WRITE_MARK_LETTER = { strong: "b", em: "i", strike: "s" };
+
 function modelWriteContent(block) {
   if (!block.inlines) {
     const token = (block.tokens || []).find((t) => t.nesting === 0 && t.type !== "inline");
@@ -4195,7 +4223,7 @@ function modelWriteContent(block) {
         // A set, not a nesting order: `***a***` reads back as em in strong
         // whatever order the tree holds them in, and a mark inside the same
         // mark draws nothing more.
-        const own = MODEL_MARK_KINDS.has(node.kind) ? [...new Set(marks + node.kind[0])].sort().join("") : marks;
+        const own = MODEL_MARK_KINDS.has(node.kind) ? [...new Set(marks + MODEL_WRITE_MARK_LETTER[node.kind])].sort().join("") : marks;
         const to = node.kind === "link" ? (node.token && node.token.attrGet("href")) || "" : href;
         walk(node.children, own, to);
         continue;
@@ -4207,7 +4235,13 @@ function modelWriteContent(block) {
       if (node.kind === "math") kind += `(${node.markup || ""}${squeeze(node.content)})`;
       if (node.kind === "image") kind += `(${squeeze(node.content)}|${(node.token && node.token.attrGet("src")) || ""})`;
       for (const ch of modelInlineText([node])) {
-        chars.push({ ch: ch === " " ? " " : ch, tag: `${marks}|${href === null ? "" : href}|${kind}` });
+        const c = ch === "\u00A0" ? " " : ch;
+        // Bold or italic over a space draws nothing a reader can tell from
+        // the plain space beside it, and the emitter writes one at a mark's
+        // edge outside the mark on purpose (D84); a strike through it shows.
+        const blankChar = node.kind === "softbreak" || (node.kind === "text" && /^[ \t]$/.test(c));
+        const seen = blankChar ? marks.replace(/[bi]/g, "") : marks;
+        chars.push({ ch: c, tag: `${seen}|${href === null ? "" : href}|${kind}` });
       }
     }
   })(block.inlines, "", null);

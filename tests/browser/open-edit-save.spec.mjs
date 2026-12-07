@@ -19,6 +19,7 @@ import { test, expect } from "@playwright/test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { modelProblem } from "./model-page.mjs";
 
 const FIXTURE = resolve("../fixtures/break-test.md");
 const LABELS = ["ALPHA", "BRAVO", "CHARLIE", "DELTA"];
@@ -30,12 +31,15 @@ test.afterAll(() => { rmSync(scratch, { recursive: true, force: true }); });
 async function openEditSave(page, name) {
   const problems = [];
   page.on("pageerror", (err) => problems.push(err.message));
-  page.on("console", (msg) => { if (msg.type() === "error") problems.push(msg.text()); });
+  page.on("console", (msg) => { if (modelProblem(msg.type(), msg.text())) problems.push(msg.text()); });
 
   await page.goto("/");
   await page.waitForFunction(() => typeof openFile === "function" && typeof saveFile === "function");
   await page.waitForLoadState("networkidle");
   await page.waitForFunction(() => editor.children.length > 0);
+  // Both verifies on before the open, so the file is checked as it arrives
+  // and after every letter typed into it.
+  await page.evaluate(() => modelVerifySetEnabled(true));
 
   expect(await page.evaluate((path) => openFile(path), FIXTURE)).not.toBe(false);
   await page.waitForFunction(() => editor.textContent.includes("ECHO"));
@@ -64,7 +68,7 @@ async function openEditSave(page, name) {
 
   const path = join(scratch, `${name}.md`);
   expect(await page.evaluate((path) => saveFile(path), path), "the save reports success").toBe(true);
-  expect(problems, "console errors").toEqual([]);
+  expect(problems, "console errors, or render or write divergences").toEqual([]);
   return readFileSync(path, "utf8");
 }
 

@@ -64,9 +64,11 @@ up yet rather than tasks.
 - [code-span-typed-over](../tasks/code-span-typed-over.md) — Text typed over a code span stays code · done
 - [digit-after-equation](../tasks/digit-after-equation.md) — A digit typed straight after an equation keeps the equation · done
 - [dragged-block-start](../tasks/dragged-block-start.md) — A dragged piece of a line lands as the text it was · recorded, 1 box open
+- [enter-in-loose-item](../tasks/enter-in-loose-item.md) — Enter in a loose item moves its next paragraph out of the list
 - [entities-open](../tasks/entities-open.md) — A file holding an HTML entity opens · done
 - [export-equations](../tasks/export-equations.md) — Equations in the PDF and Word exports · done
 - [format-bar-click-away](../tasks/format-bar-click-away.md) — Pressing a format button counts as clicking away · recorded, 1 box open
+- [list-tightness-after-edit](../tasks/list-tightness-after-edit.md) — A list drawn tight or loose reopens the other way after some edits
 - [markdown-it-15-app](../tasks/markdown-it-15-app.md) — The app on markdown-it 15 · recorded, 2 boxes open
 - [markdown-it-15-suite](../tasks/markdown-it-15-suite.md) — The model suite on markdown-it 15 · done
 - [model-md-current-state](../tasks/model-md-current-state.md) — docs/architecture/model.md as a description of the running code · done
@@ -77,4 +79,4 @@ up yet rather than tasks.
 - [unities-plugin-asks](../tasks/unities-plugin-asks.md) — Unities plugin: three asks from Mandy's 0.6.8 upgrade · done
 - [wrap-at-a-run-of-spaces](../tasks/wrap-at-a-run-of-spaces.md) — A re-wrapped paragraph loses a run of spaces it breaks at
 - [wrap-inside-link-destination](../tasks/wrap-inside-link-destination.md) — A re-wrapped paragraph breaks inside a link's angle-bracket destination
-- [write-read-back-check](../tasks/write-read-back-check.md) — What is written reads back as what is on screen · recorded, 19 boxes open
+- [write-read-back-check](../tasks/write-read-back-check.md) — What is written reads back as what is on screen · recorded, 9 boxes open

@@ -427,6 +427,9 @@ export function fakeModelCore(editor) {
     modelReadSelection: () => null,
     modelRecordSelection: () => null,
     modelResolveSelection: () => null,
+    // The verify flag app.js's write check reads; off, as the real core's is
+    // until a harness turns it on.
+    modelVerifyEnabled: false,
   };
   return core;
 }

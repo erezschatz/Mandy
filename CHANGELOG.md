@@ -12480,7 +12480,7 @@ is handed the bytes.
 
 Also fills `569532a` into the previous entry's header.
 
-## 2026-12-07 — Two answered lines of the write check's reviews struck
+## 2026-12-07 — `0797b5f` — Two answered lines of the write check's reviews struck
 
 Two lines in tasks/write-read-back-check.md's reviews asked for something
 that stage one chose not to build and recorded a decision for instead. One
@@ -12490,3 +12490,35 @@ own wrap width. Erez struck both. Each stays in the file, struck through,
 naming who struck it and the decision that answers it.
 
 Also fills `22f9204` into the previous entry's header.
+
+## 2026-12-07 — The write check, stage two: on in every browser test
+
+Under Playwright, every edit is now checked for what a save would write. With
+the verify on, `app.js` reads back what a save would write after every edit
+and undo, and on each document load, and compares it with what is on
+screen. It skips the keystrokes of an open composition and checks at
+its end. Each leaf that differs is logged as `[model] write diverged from the
+model`, and every browser test fails on one, unless it is on a known list in
+`tests/browser/model-page.mjs` that names the task file owning it. A new spec,
+`write-check.spec.mjs`, shows where the check runs and that with the verify
+off nothing is written back or parsed.
+
+The first run in Chromium, Firefox and WebKit found one real fault. After
+blocks are pasted into a list item, or Enter is pressed in a heading that
+opens one, the list is drawn tight and reopens loose, or the other way. It
+has its own task file, tasks/list-tightness-after-edit.md, and is on the known
+list, not fixed. The run also found the check stricter than two choices
+already made. A space typed at a bold word's end is written outside the bold
+on purpose, and a paragraph of only spaces is written as a gap. Both are now
+left out by decision. It also showed that stage one had given bold and
+strikethrough the same letter, so one could pass for the other. Four
+decisions are entered.
+
+The review found a second real fault, which no browser test reaches. When a
+list item holds two paragraphs and Enter is pressed at the end of the first,
+the second paragraph falls out of the list when the file is reopened. It has
+its own task file, tasks/enter-in-loose-item.md, and the `model` suite pins
+it. The review also showed that reporting only the first difference let a
+known one hide the next, so the check now reports every leaf that differs.
+
+Also fills `0797b5f` into the previous entry's header.

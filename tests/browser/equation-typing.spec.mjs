@@ -12,10 +12,12 @@
 // save — what documentMarkdown, the save path, would write.
 //
 // Like the protocol, every test fails on a `[model] render diverged` warning or
-// on any console error.
+// on any console error, and on a `[model] write diverged` warning that is not
+// on model-page.mjs's known list.
 
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import { modelProblem } from "./model-page.mjs";
 
 const FIXTURE = readFileSync(new URL("../fixtures/format-check.md", import.meta.url), "utf8");
 
@@ -26,7 +28,7 @@ const DOC_END = process.platform === "darwin" ? "Meta+ArrowDown" : "Control+End"
 test.beforeEach(async ({ page }, testInfo) => {
   const problems = [];
   page.on("console", (msg) => {
-    if (msg.type() === "error" || /render diverged/.test(msg.text())) {
+    if (modelProblem(msg.type(), msg.text())) {
       problems.push(`${msg.type()}: ${msg.text()}`);
     }
   });

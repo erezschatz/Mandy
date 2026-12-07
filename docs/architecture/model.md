@@ -527,8 +527,13 @@ default, so a caller in the app passes the save's `markdownStyle.wrapWidth`.
 Whitespace nobody can see is no difference (D3), and an empty paragraph the
 file cannot hold is not compared — first or last at the top level or in a
 quote, anywhere in a list item. It is stage 1 of
-[tasks/write-read-back-check.md](../../tasks/write-read-back-check.md), and
-nothing in the app calls it yet: stage 2 turns it on in the harness.
+[tasks/write-read-back-check.md](../../tasks/write-read-back-check.md).
+Behind the same `modelVerifySetEnabled`, `verifyDocumentWrite` in `app.js`
+runs it after every editor `input` and in both load doors — not in
+`modelRender`, which typing never reaches — on the bytes
+`currentModelMarkdown()` writes, and logs `[model] write diverged from the
+model` (stage 2). An `input` raised mid-composition is skipped. With the
+verify off nothing is written or parsed.
 
 ### The selection mapping
 

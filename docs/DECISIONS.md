@@ -1840,3 +1840,35 @@ Source: [tasks/write-read-back-check.md](../tasks/write-read-back-check.md)
 **Why** — the model is a pure function over a string and a parser (the head of `model.js`), and where a wrap width comes from is the app's business; a width-0 default is what every suite caller wants, and the one caller that wants the save's has it to hand.
 
 Source: [tasks/write-read-back-check.md](../tasks/write-read-back-check.md)
+
+## D106 · 2026-12-07 · The harness check reads the save's own bytes, and waits out a composition
+
+**Decision** — `verifyDocumentWrite` in `app.js` runs on every editor `input` and in both load doors, hands `modelVerifyWrite` what `currentModelMarkdown()` writes, reports a save that would throw as a divergence, and skips an `input` raised mid-composition.
+**Rejected** — passing `markdownStyle.wrapWidth` and letting the check write its own bytes, which could drift from the save's call; running it mid-composition, where the IME owns the text and the model waits, so each check would re-read a model nothing has changed.
+**Why** — the check is for what a save writes, and the save's own call is the one way to be sure of that; the composition's end announces its edit with an `input` of its own, so nothing is missed.
+
+Source: [tasks/write-read-back-check.md](../tasks/write-read-back-check.md)
+
+## D107 · 2026-12-07 · A paragraph of only whitespace is exempt as an empty one is
+
+**Decision** — the empty-paragraph exemption takes in a paragraph holding only whitespace, by the same position rule, since the emitter writes it as nothing too.
+**Rejected** — comparing it, which reported the paragraph of spaces `copy-gap.spec.mjs` already decides the file writes as a gap.
+**Why** — after D3 it shows the reader nothing, and where it sits between two blocks it is compared as the gap the file writes, as an empty one is.
+
+Source: [tasks/write-read-back-check.md](../tasks/write-read-back-check.md)
+
+## D108 · 2026-12-07 · Bold or italic over a space is not compared; a strike through one is
+
+**Decision** — a space's, or a soft break's, bold and italic are left out of its marks; its strike is kept.
+**Rejected** — comparing every mark on every character, which reported the space typed at a bold word's end that D84 writes outside the mark on purpose; leaving every mark off a space, which would hide a strike through one.
+**Why** — bold and italic draw nothing on a space a reader could tell apart, which is D84's own reason; a strike draws a line through it.
+
+Source: [tasks/write-read-back-check.md](../tasks/write-read-back-check.md)
+
+## D109 · 2026-12-07 · A known write divergence is matched by its shape
+
+**Decision** — an entry on `model-page.mjs`'s known list matches the report's shape (for the tightness entry: same chain and text, kinds differing only in `:bare`), not one test's leaf text, and names the task file that owns it.
+**Rejected** — one entry per failing test, matched on its text, which lists the same fault once for every test that happens to reach it and misses the next test that does.
+**Why** — the list says which faults are known, and a fault is a shape; since the check reports every differing leaf, one line each, and compares a leaf's content whatever its kind, a narrow shape still lets any other divergence through to fail the run. The tightness entry covers any tightness-only flip, wider than the two edits its task file names, and the task owns them all.
+
+Source: [tasks/write-read-back-check.md](../tasks/write-read-back-check.md)

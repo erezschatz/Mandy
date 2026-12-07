@@ -1,5 +1,5 @@
 // What the model specs share: a fresh page that fails
-// the test on any render divergence or console error, a document loaded the way
+// the test on any render or write divergence or console error, a document loaded the way
 // File → Open loads one, and the ways a person selects and formats.
 
 import { expect } from "@playwright/test";
@@ -17,12 +17,34 @@ export const LINE_END = process.platform === "darwin" ? "Meta+ArrowRight" : "End
 export const cancelledFont = (text) =>
   /downloadable font: download failed/.test(text) && /status=2152398850\b/.test(text);
 
+// The write check's divergences that are known and not yet fixed, each naming
+// the task file that owns it (tasks/write-read-back-check.md, stage 2). A spec
+// fails on any other `write diverged` line, and an entry comes off when its
+// fix lands. `match` is tested against the line's text, which carries the
+// report as JSON.
+export const KNOWN_WRITE_DIVERGENCES = [
+  // tasks/list-tightness-after-edit.md: a paragraph whose tightness alone
+  // differs, drawn tight and read back loose or the other way.
+  {
+    task: "tasks/list-tightness-after-edit.md",
+    match: /"at":null,"id":\d+,"want":\{"chain":"([^"]*)","kind":"paragraph(?::bare)?","text":("(?:[^"\\]|\\.)*")[^}]*\},"got":\{"chain":"\1","kind":"paragraph(?::bare)?","text":\2/,
+  },
+];
+
+// Whether a console line is a problem the spec should fail on: an error, a
+// render divergence, or a write divergence that is not on the known list.
+export function modelProblem(type, text) {
+  if (cancelledFont(text)) return false;
+  if (type === "error" || /render diverged/.test(text)) return true;
+  if (!/write diverged/.test(text)) return false;
+  return !KNOWN_WRITE_DIVERGENCES.some((known) => known.match.test(text));
+}
+
 export function useModelPage(test) {
 test.beforeEach(async ({ page }, testInfo) => {
   const problems = [];
   page.on("console", (msg) => {
-    if (cancelledFont(msg.text())) return;
-    if (msg.type() === "error" || /render diverged/.test(msg.text())) problems.push(`${msg.type()}: ${msg.text()}`);
+    if (modelProblem(msg.type(), msg.text())) problems.push(`${msg.type()}: ${msg.text()}`);
   });
   page.on("pageerror", (err) => problems.push(`pageerror: ${err.message}`));
   testInfo.problems = problems;
@@ -37,7 +59,7 @@ test.beforeEach(async ({ page }, testInfo) => {
 });
 
 test.afterEach(async ({}, testInfo) => {
-  expect(testInfo.problems, "console errors or render divergences").toEqual([]);
+  expect(testInfo.problems, "console errors, or render or write divergences").toEqual([]);
 });
 }
 

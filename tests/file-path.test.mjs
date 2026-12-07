@@ -308,7 +308,7 @@ function boot({
     // Typing, and anything else that goes through execCommand: file-api.js
     // hangs the dirty flag off the editor's own input event.
     type: () => {
-      for (const fn of editorEl.listeners.input || []) fn();
+      for (const fn of editorEl.listeners.input || []) fn({ inputType: "insertText" });
     },
     // app.js's handler is registered first and does the actual emptying; this
     // one only drops the file association on top of it. It used to be enough to

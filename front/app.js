@@ -503,6 +503,7 @@ function documentMarkdownFor(action) {
 function loadDocumentMarkdown(markdown) {
   adoptMarkdownStyle(markdown);
   modelLoad(editor, markdown, md);
+  verifyDocumentWrite();
 }
 
 // A document with nothing in it: a model with no blocks, which renders as the
@@ -510,7 +511,51 @@ function loadDocumentMarkdown(markdown) {
 // modelRender.
 function loadBlankDocument() {
   modelLoad(editor, "", md);
+  verifyDocumentWrite();
 }
+
+/**
+ * The write check, run on the open document when the verify is on
+ * (tasks/write-read-back-check.md, stage 2): what a save would write is read
+ * back and compared with the model, and a divergence is logged as
+ * `[model] write diverged from the model`, which the Playwright specs fail on.
+ *
+ * **It hangs off the editor's `input`**, which every model edit raises —
+ * typing and in-block deletion re-render one block and never reach
+ * `modelRender`, so a hook there would miss the shapes the check is for — and
+ * the undo stack raises it too. The two doors run it once. An
+ * `input` raised mid-composition is skipped: the IME owns the text and the
+ * model waits for `compositionend`, whose own announcement runs it.
+ *
+ * **The bytes are `currentModelMarkdown()`'s**, the save's own call, so the
+ * check cannot be at another wrap width than the save. A save that would
+ * throw is reported the same way. With the verify off nothing is written or
+ * parsed. Each differing leaf is its own log line, without the written bytes:
+ * it names the leaf, and the document is the test's own.
+ */
+function verifyDocumentWrite() {
+  if (!modelVerifyEnabled) return;
+  const doc = modelCurrentDocument();
+  if (!doc) return;
+  let found;
+  try {
+    found = modelVerifyWrite(doc, md, currentModelMarkdown());
+  } catch (error) {
+    found = { threw: error.message };
+  }
+  if (!found) return;
+  // One line per differing leaf, so a harness that knows one of them still
+  // fails on any other.
+  const { written, rest, ...first } = found;
+  for (const report of [first, ...(rest || [])]) {
+    console.warn("[model] write diverged from the model", JSON.stringify(report));
+  }
+}
+
+editor.addEventListener("input", (event) => {
+  if (event.isComposing) return;
+  verifyDocumentWrite();
+});
 
 /**
  * Put the reader at the top of the document with a caret in its first block.

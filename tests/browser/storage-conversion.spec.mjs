@@ -19,7 +19,7 @@
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { cancelledFont } from "./model-page.mjs";
+import { modelProblem } from "./model-page.mjs";
 
 const fixture = (name) =>
   JSON.parse(readFileSync(resolve(`../fixtures/storage/${name}.json`), "utf8"));
@@ -42,8 +42,7 @@ const list = (order, active) => ({ "mandy-tabs": JSON.stringify({ order, active,
 async function boot(page, seed) {
   const problems = [];
   page.on("console", (msg) => {
-    if (cancelledFont(msg.text())) return;
-    if (msg.type() === "error" || /render diverged/.test(msg.text())) problems.push(`${msg.type()}: ${msg.text()}`);
+    if (modelProblem(msg.type(), msg.text())) problems.push(`${msg.type()}: ${msg.text()}`);
   });
   page.on("pageerror", (err) => problems.push(`pageerror: ${err.message}`));
   await page.goto("/manifest.json");
@@ -55,6 +54,12 @@ async function boot(page, seed) {
   await page.waitForFunction(() =>
     typeof currentModelMarkdown === "function" && modelCurrentDocument() !== null);
   await page.waitForLoadState("networkidle");
+  // The verify is off while the app boots, so the converted document is
+  // checked once it is on screen, and every edit after it as it is made.
+  await page.evaluate(() => {
+    modelVerifySetEnabled(true);
+    verifyDocumentWrite();
+  });
   return problems;
 }
 

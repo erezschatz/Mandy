@@ -7439,7 +7439,43 @@ export default function run(check) {
       check(`italic then bold over the same word is accepted, written ${JSON.stringify(out)} (${shown(found)})`,
         found === null && /\*\*\*abc\*\*\*|___abc___|\*\*_abc_\*\*|_\*\*abc\*\*_/.test(out));
       const nested = verdict("*a *b* c*\n", "*a b c*\n");
+      const struck = verdict("~~a~~ b\n", "**a** b\n");
+      check(`a strikethrough written as bold is rejected (${shown(struck)})`, !!struck && struck.at === 0);
+      let spaced = "";
+      const edge = verdict("a beta gamma\n", undefined, (doc) => {
+        modelSetMark(doc.blocks[0], 2, 6, "strong", true, md);
+        modelInlineSplice(doc.blocks[0], 6, 6, " ");
+        spaced = modelDocumentMarkdown(doc, md);
+      });
+      check(`a space typed at a bold word's end, written outside the mark (D84), is accepted, written ${JSON.stringify(spaced)} (${shown(edge)})`,
+        edge === null);
+      const crossed = verdict("~~a b~~\n", "~~a~~ ~~b~~\n");
+      check(`a strike through a space written away is rejected (${shown(crossed)})`, !!crossed && crossed.at === 1);
       check(`an italic inside an italic written as one is accepted (${shown(nested)})`, nested === null);
+    }
+
+    // Every differing leaf is reported, so a harness that knows one of them —
+    // a tightness flip, stage 2's known entry — still sees any other: one in
+    // the same leaf, where the content is compared whatever the kinds say,
+    // and one in a later leaf, in `rest`.
+    {
+      const same = verdict("- a\n\n- b\n", "- **a**\n- b\n");
+      check(`a tightness flip and a mark lost in the same leaf report where the content parts (${shown(same)})`,
+        !!same && same.at === 0 && same.want.kind === "paragraph" && same.got.kind === "paragraph:bare");
+      const flip = verdict("- a\n- b\n", "- a\n\n- b\n");
+      check(`a tightness flip alone reports no place in the content (${shown(flip)})`, !!flip && flip.at === null && flip.rest.length === 1 && flip.rest[0].at === null);
+      // Enter at the end of a loose item's first paragraph writes an empty
+      // item and a blank line, and the item's second paragraph falls out of
+      // the list on reopening (tasks/enter-in-loose-item.md, not fixed yet).
+      // The first difference is the tightness flip; the loss is past it. This
+      // check fails once the fix lands, and comes off with it.
+      let out = "";
+      const lost = verdict("- a\n\n  b\n", undefined, (doc) => {
+        modelInsertParagraph(doc, doc.blocks[0].children[0].children[0], 1, md);
+        out = modelDocumentMarkdown(doc, md);
+      });
+      check(`Enter in a loose item before its second paragraph, written ${JSON.stringify(out)}, is reported past the first difference, until its fix lands (${shown(lost)})`,
+        !!lost && lost.rest.some((r) => r.want && r.want.text === "b" && (!r.got || r.got.kind !== "paragraph" || r.got.chain !== r.want.chain)));
     }
 
     // The empty paragraphs the file cannot hold are not compared (the task's
@@ -7464,6 +7500,10 @@ export default function run(check) {
       ["Enter at the end of a quote", "x\n\n> a\n", enter(1)],
       ["Enter at the end of a list item", "- a\n- b\n", enter(1)],
       ["Enter at the end of a list item inside a quote", "> - a\n> - b\n", enter(1)],
+      ["a paragraph of spaces at the end of a document", "a\n", (doc) => {
+        enter(1)(doc);
+        modelInlineSplice(doc.blocks[1], 0, 0, "   ");
+      }],
       ["an empty paragraph between two top-level paragraphs", "A\n\n\nB\n", null],
       ["an empty paragraph between two paragraphs of a quote", "> a\n>\n>\n> b\n", null],
       ["an empty paragraph between two paragraphs of a quote in a list item", "- > a\n  >\n  >\n  > b\n", null],
