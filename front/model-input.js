@@ -1753,11 +1753,26 @@ function modelInputDrop(event) {
     const env = modelReferenceEnv(doc, md);
     const moved = modelInlineSourceRange(source.from.block, start, end, md, env);
     if (moved === null || !moved.trim()) return;
+    // Read back as the inline text it was, never as a block its first
+    // characters open — a continuation line's `[b]: v`, a line's middle `# x`
+    // — and with its edge spaces where they land mid-line, which is the only
+    // place the file can hold them. Read before the source is taken out: a
+    // drop inside the range is refused above, so the characters either side
+    // of the drop are the same before and after.
+    const there = at.block.inlines ? modelInlineText(at.block.inlines) : "";
+    const edges = {
+      lead: at.offset > 0 && there[at.offset - 1] !== "\n",
+      trail: at.offset < there.length && there[at.offset] !== "\n",
+    };
+    const blocks = modelDropBlocks(moved, md, env, edges);
+    // A fragment that lands nothing — a break and nothing else — is not taken
+    // out of where it was either.
+    if (!blocks.length || (blocks.length === 1 && blocks[0].inlines && !modelInlineText(blocks[0].inlines))) return;
     if (modelInlineSplice(source.from.block, start, end, "") === null) return;
     // Only when the two are in the same block does taking the source out move
     // the target; anywhere else the offset still names the same place.
     if (at.block === source.from.block && at.offset > end) at = { block: at.block, offset: at.offset - (end - start) };
-    const landed = modelInputInsertBlocks(doc, at, modelParse(moved, md, env).blocks);
+    const landed = modelInputInsertBlocks(doc, at, blocks);
     if (landed) modelInputRestructure(doc, landed, "insertFromDrop");
     return;
   }

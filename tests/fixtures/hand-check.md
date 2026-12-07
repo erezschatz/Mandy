@@ -144,8 +144,9 @@ interrupting. The second time it reads the whole error again with its count
 Closes the second open box in tasks/markdown-it-15-app.md, and is the real
 check of the typing fixes landed on 2026-12-07 (tasks/typed-dollar-whole-block.md,
 tasks/typed-delimiters-whole-block.md, tasks/autolink-literal-text.md,
-tasks/typed-flanking-marks.md). Last, since it is your own file. Any browser;
-say which.
+tasks/typed-flanking-marks.md, tasks/digit-after-equation.md,
+tasks/code-span-typed-over.md, tasks/dragged-block-start.md). Last, since it
+is your own file. Any browser; say which.
 
 **Open a document you use daily that holds a reference link (`[text][label]`)
 and some bold text. Before editing anything, File → Save As… a scratch copy
@@ -167,6 +168,16 @@ is written after its closing `**`.*
 the middle of its address, Save, and `diff`.** *The address in the file is
 exactly what you typed, with no backslash added, and any `%`-escapes it had
 are unchanged.*
+
+**In the scratch copy, make a paragraph of two lines — type `p`, press
+Shift+Enter, type `[b]: v` — and a paragraph `q r` below. Select `[b]: v` with the
+mouse, drag it by the selection and drop it just after the `q`. Then type
+`a # x b` as a new paragraph, select `# x`, and drag it after the `q` the
+same way. Save, and `diff`.** *Each dragged piece shows just after the
+`q`, as the same text, so the paragraph reads `q# x[b]: v r`. Nothing
+vanishes and nothing becomes a heading. The file holds that line with no
+backslash in front of the `#` or the `:`, and the `p` line as `p` alone, with
+no backslash or spaces after it.*
 
 ## What to send back
 

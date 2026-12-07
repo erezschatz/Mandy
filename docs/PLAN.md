@@ -63,6 +63,7 @@ up yet rather than tasks.
 - [claude-md-split](../tasks/claude-md-split.md) — CLAUDE.md split into a core and docs/architecture/ · done
 - [code-span-typed-over](../tasks/code-span-typed-over.md) — Text typed over a code span stays code · done
 - [digit-after-equation](../tasks/digit-after-equation.md) — A digit typed straight after an equation keeps the equation · done
+- [dragged-block-start](../tasks/dragged-block-start.md) — A dragged piece of a line lands as the text it was · recorded, 1 box open
 - [entities-open](../tasks/entities-open.md) — A file holding an HTML entity opens · done
 - [export-equations](../tasks/export-equations.md) — Equations in the PDF and Word exports · done
 - [format-bar-click-away](../tasks/format-bar-click-away.md) — Pressing a format button counts as clicking away · recorded, 1 box open

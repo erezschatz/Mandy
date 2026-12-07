@@ -28,7 +28,7 @@ export default async function run(check) {
     domText = "abX", blockText = "ab", spans = [], reveal = null, collapsed = false,
     quote = null, quoteToggle = { block: {} }, settle = true,
     image = null, dialog = null, imageSet = { from: 0, to: 1 },
-    below = null, tableResult = { at: { block: {}, offset: 0 } }, inserted = { table: {}, at: { block: {}, offset: 0 } },
+    below = null, cut = "from the model", tableResult = { at: { block: {}, offset: 0 } }, inserted = { table: {}, at: { block: {}, offset: 0 } },
   } = {}) => {
     const calls = {
       splice: [], rerender: [], render: [], announced: [], sourceSplice: [],
@@ -112,7 +112,16 @@ export default async function run(check) {
         // What an internal drag carries: the model's own content for the range.
         modelInlineSourceRange: (b, from, to) => {
           calls.cut.push({ block: b, from, to });
-          return "from the model";
+          return cut;
+        },
+        // And how the drop reads it back, which is the model's: the stub
+        // parses it the way the pipeline's stub does, so `parsed` records it.
+        // A fragment of nothing but a break lands nothing, which the model
+        // decides; the stub says so for the one spelling a check hands it.
+        modelDropBlocks: (markdown) => {
+          calls.parsed.push(markdown);
+          if (markdown === "\\\n") return [];
+          return [{ kind: "paragraph", inlines: [{ kind: "text", content: markdown }], source: markdown }];
         },
         modelTextBlocks: (d, parser, text) => {
           calls.textBlocks.push(text);
@@ -946,6 +955,20 @@ export default async function run(check) {
         r.calls.parsed.length === 1 && r.calls.parsed[0] === "from the model");
     check("and the drag's own clipboard data is never read",
       r.calls.sanitised.length === 0 && r.calls.textBlocks.length === 0);
+  }
+  {
+    // A fragment that lands nothing — a break and nothing else — is not taken
+    // out of where it was either: deleting it with nothing landing and no
+    // render would leave the screen showing what the model no longer holds.
+    const block = { id: 48, inlines: [] };
+    const r = rig({
+      doc: { blocks: [block] }, point: {}, selection: true, cut: "\\\n",
+      range: [here(block, 2), here(block, 3), here(block, 20)],
+    });
+    r.api.modelInputDragStart();
+    r.api.modelInputDrop({ clientX: 1, clientY: 1, preventDefault() {}, dataTransfer: { getData: () => "" } });
+    check("a dragged lone break is neither taken out nor landed",
+      r.calls.parsed.length === 1 && r.calls.splice.length === 0 && r.calls.inserted.length === 0);
   }
 
   {

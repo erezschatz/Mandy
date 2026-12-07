@@ -116,7 +116,9 @@ Open, found by this work and not fixed by it:
 - a code span loses its mark when its whole word is typed over, where bold
   keeps it — moved to tasks/code-span-typed-over.md and closed there;
 - a dragged continuation line that reads as a definition, `[b]: v`, lands as
-  one and shows nothing.
+  one and shows nothing — moved to tasks/dragged-block-start.md and closed
+  there, with every other piece of a line that opens a block when it starts
+  one.
 
 Reviewed by: a read-only subagent that had not seen the work, against the staged diff, briefed with docs/reviewer.md. It reran the suites, three specs and the fuzz over three seeds, probed about sixty hand-made cases against `2830d25`, timed the pass on long paragraphs, and found the three items in the Review below.
 
@@ -264,3 +266,12 @@ open list says so. Its last item, the dragged line that reads as a
 definition, stands.
 
 Reviewed by: the read-only subagent that reviews tasks/code-span-typed-over.md, against the same staged diff.
+
+## What was done
+
+2026-12-07, a pointer. The last item of the open list, the dragged line that
+reads as a definition, moved to tasks/dragged-block-start.md, which fixes it
+along with the rest of its kind; the list says so, and nothing on it stays
+open.
+
+Reviewed by: the read-only subagent that reviews tasks/dragged-block-start.md, against the same staged diff.

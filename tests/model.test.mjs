@@ -79,7 +79,7 @@ export default function run(check) {
     modelEmitLeaf, modelReferenceLabels, sniffMarkdownStyle,
     modelRenderBlock, modelRenderDocument, modelNeedsFiller,
     modelDomText, modelDomOffset, modelDomLocate, modelBlockText, modelDomBlockAt,
-    modelIsAtomNode, configureMarkdownParser, modelPlaceStops, modelInlineSourceRange,
+    modelIsAtomNode, configureMarkdownParser, modelPlaceStops, modelInlineSourceRange, modelDropBlocks,
     modelInlineSplice, modelNormaliseTyped, modelInlineTokens,
     modelInsertParagraph, modelMergeBlocks, modelInsertBreak, modelSplitLeaf,
     modelIndentItem, modelOutdentItem, modelEmptyItemKey, modelSourceSplice,
@@ -114,7 +114,7 @@ export default function run(check) {
       " modelEmitLeaf, modelReferenceLabels, sniffMarkdownStyle," +
       " modelRenderBlock, modelRenderDocument, modelNeedsFiller," +
       " modelDomText, modelDomOffset, modelDomLocate, modelBlockText, modelDomBlockAt," +
-      " modelIsAtomNode, configureMarkdownParser, modelPlaceStops, modelInlineSourceRange," +
+      " modelIsAtomNode, configureMarkdownParser, modelPlaceStops, modelInlineSourceRange, modelDropBlocks," +
       " modelInlineSplice, modelNormaliseTyped, modelInlineTokens," +
       " modelInsertParagraph, modelMergeBlocks, modelInsertBreak, modelSplitLeaf," +
       " modelIndentItem, modelOutdentItem, modelEmptyItemKey, modelSourceSplice," +
@@ -1800,6 +1800,119 @@ export default function run(check) {
       const landedLink = modelParse(movedLink, md, modelReferenceEnv(linked, md)).blocks[0];
       check(`a dragged reference link lands as a link (${JSON.stringify(movedLink)})`,
         leaves(landedLink.inlines)[0] === "<link");
+    }
+
+    // A dragged piece of a line lands as the text it was, never as a block its
+    // first characters open when they start a line, and the backslash that
+    // kept them text for the parse is not left in the file mid-line. Each
+    // case drags [from, to) of the first block into "q r" at `at`, the way
+    // modelInputDrop does, and reads the paragraph it landed in back.
+    const dragged = (src, from, to, at, defs = "", into = "q r\n") => {
+      const doc = parse(src + "\n" + into + defs);
+      const env = modelReferenceEnv(doc, md);
+      const block = doc.blocks[0];
+      const moved = modelInlineSourceRange(block, from, to, md, env);
+      const target = modelFlatten(doc).find((b) => b !== block && b.inlines && /q r/.test(modelInlineText(b.inlines)));
+      const there = modelInlineText(target.inlines);
+      const edges = { lead: at > 0 && there[at - 1] !== "\n", trail: at < there.length && there[at] !== "\n" };
+      const blocks = modelDropBlocks(moved, md, env, edges);
+      modelInsertBlocks(doc, target, at, blocks);
+      const out = modelEmitLeaf(target, md, doc);
+      const whole = modelSerialise(doc, (b) => modelEmitLeaf(b, md, doc));
+      const again = modelFlatten(parse(whole)).find((b) => b.inlines && /q/.test(modelInlineText(b.inlines)) && b.kind === target.kind);
+      return { moved, blocks, out, same: !!again && JSON.stringify(leaves(again.inlines)) === JSON.stringify(leaves(target.inlines)),
+        first: leaves(target.inlines)[1] };
+    };
+    for (const [label, src, from, to, at, want] of [
+      ["a continuation line reading as a definition", "p\n[b]: v\n", 2, 8, 1, "q[b]: v r"],
+      ["a heading marker from a line's middle", "a # x b\n", 2, 5, 1, "q# x r"],
+      ["a bullet from a line's middle", "a - x\n", 2, 5, 1, "q- x r"],
+      ["a quote marker from a line's middle", "a > x\n", 2, 5, 1, "q> x r"],
+      ["a rule's stars from a line's middle", "a *** b\n", 2, 5, 1, "q*** r"],
+      ["an ordered marker from a continuation line", "a\n2. x\n", 2, 6, 1, "q2. x r"],
+      ["two lines, the first opening with a bullet", "a - x\n2. y\n", 2, 10, 1, "q- x\n2. y r"],
+      ["a heading marker dropped at a paragraph's start", "a # x b\n", 2, 5, 0, "\\# xq r"],
+      ["a heading marker with the space before it", "a # x b\n", 1, 5, 1, "q # x r"],
+      ["a bullet with the space before it", "a - x\n", 1, 5, 1, "q - x r"],
+      ["a heading marker with two spaces before it", "a  # x b\n", 1, 6, 1, "q  # x r"],
+      ["a word with the space before it", "a x b\n", 1, 3, 1, "q x r"],
+      ["a word with the space after it", "a x b\n", 2, 4, 1, "qx  r"],
+      ["a bold word with a space either side", "a **x** b\n", 1, 4, 1, "q **x**  r"],
+      ["a code word with the space before it", "a `x` b\n", 1, 3, 1, "q `x` r"],
+      ["a definition whose label holds its own escaped colon", "p\n[a\\:b]: v\n", 2, 11, 1, "q[a\\:b]: v r"],
+      ["a space dropped at a paragraph's start", "a x b\n", 1, 3, 0, "xq r"],
+      ["a space dropped at a paragraph's end", "a x b\n", 2, 4, 3, "q rx"],
+      ["a heading marker and its space dropped at a paragraph's start", "a # x b\n", 1, 5, 0, "\\# xq r"],
+      ["a word and the break after it", "a x  \ny b\n", 1, 4, 1, "q x r"],
+      ["a word and the backslash break after it", "a x\\\ny b\n", 1, 4, 1, "q x r"],
+      ["a break and the word after it", "a x  \ny b\n", 3, 5, 1, "qy r"],
+      ["two lines across a two-space break", "a x  \ny b\n", 2, 5, 1, "qx  \ny r"],
+      ["an escaped backslash and a softbreak", "a \\\\\ny b\n", 2, 5, 1, "q\\\\\ny r"],
+      ["a word and the two backslash breaks after it", "a x\\\n\\\ny b\n", 2, 5, 1, "qx r"],
+      ["a word and the one backslash break after it", "a x\\\ny b\n", 2, 4, 1, "qx r"],
+      ["a word, an escaped backslash and a softbreak", "a x\\\\\ny b\n", 2, 5, 1, "qx\\\\ r"],
+      ["a space, a backslash break and a word", "a \\\nx b\n", 1, 4, 1, "qx r"],
+      ["a tab, a backslash break and a word", "a\t\\\nx b\n", 1, 4, 1, "qx r"],
+      ["a space, a backslash break and a word dropped at a paragraph's start", "a \\\nx b\n", 1, 4, 0, "xq r"],
+    ]) {
+      const { moved, blocks, out, same } = dragged(src, from, to, at);
+      check(`${label} lands as text (${JSON.stringify(moved)} → ${JSON.stringify(out)})`,
+        blocks.length === 1 && blocks[0].kind === "paragraph" && same && out === want);
+    }
+    {
+      const { moved, out, same, first } = dragged("p\n[b]: v\n", 2, 6, 1, "\n[b]: u\n");
+      check(`a defined [b] dragged off a line reading as a definition lands as a link (${JSON.stringify(moved)} → ${JSON.stringify(out)})`,
+        same && out === "q[b]: v r" && first === "<link");
+    }
+    for (const [label, fragment] of [
+      ["a lone backslash break", "\\\n"],
+      ["two backslash breaks", "\\\n\\\n"],
+    ]) {
+      const blocks = modelDropBlocks(fragment, md, {});
+      check(`${label} dragged lands nothing, so the drop takes nothing out`,
+        blocks.length === 0 || (blocks.length === 1 && modelInlineText(blocks[0].inlines || []) === ""));
+    }
+    // A space dropped at the edge of a block inside a container lands nowhere
+    // the file cannot hold it: the screen and the file agree.
+    for (const [label, into, at, want] of [
+      ["at a quote's paragraph's start", "> q r\n", 0, "xq r"],
+      ["at an item's start", "- q r\n", 0, "xq r"],
+      ["at a heading's start", "# q r\n", 0, "xq r"],
+      ["at a heading's end", "# q r\n", 3, "q rx"],
+    ]) {
+      const { out, same } = dragged("a x b\n", at ? 2 : 1, at ? 4 : 3, at, "", into);
+      check(`a word and its space dropped ${label} reads back as shown (${JSON.stringify(out)})`, same && out.endsWith(want));
+    }
+    // What is left behind: a line dragged off a paragraph's end leaves the
+    // break before it, which markdown cannot end a paragraph with, and it is
+    // not written — in the backslash spelling it read back as a literal `\`.
+    for (const [label, src] of [
+      ["a backslash break", "p\\\n[b]: v\n"],
+      ["a two-space break", "p  \n[b]: v\n"],
+      ["a softbreak", "p\n[b]: v\n"],
+    ]) {
+      const doc = parse(src + "\nq r\n");
+      const env = modelReferenceEnv(doc, md);
+      const block = doc.blocks[0];
+      const moved = modelInlineSourceRange(block, 2, 8, md, env);
+      modelInlineSplice(block, 2, 8, "");
+      modelInsertBlocks(doc, doc.blocks.find((b) => b !== block && b.inlines), 1, modelDropBlocks(moved, md, env));
+      const out = modelSerialise(doc, (b) => modelEmitLeaf(b, md, doc));
+      check(`a line dragged off after ${label} leaves the paragraph written as itself (${JSON.stringify(out)})`,
+        out === "p\n\nq[b]: v r\n");
+    }
+    for (const [label, src, want] of [
+      ["inside an emphasis, a backslash break", "*p\\\nx*\n", "*p*"],
+      ["inside a bold, a softbreak", "**p\nx**\n", "**p**"],
+      ["inside a link, a softbreak", "[p\nx](u)\n", "[p](u)"],
+    ]) {
+      const doc = parse(src);
+      const block = doc.blocks[0];
+      modelInlineSplice(block, 2, 3, "");
+      const out = modelEmitLeaf(block, md, doc);
+      const again = parse(out + "\n").blocks[0];
+      check(`a line deleted after a break ${label} leaves it unwritten (${JSON.stringify(out)})`,
+        out === want && modelInlineText(again.inlines) === "p");
     }
 
     // What the whole-block pass costs, counted in parses rather than timed: typed prose
@@ -6256,8 +6369,8 @@ export default function run(check) {
       typed("foo\nbar\n", [4, 7, "2. x"]) === "foo\n2. x\n");
     check("a table's delimiter row is escaped, since that is the line that makes it a table",
       typed("a\nb\nc\n", [2, 3, "x | y"], [4, 5, "--|--"]) === "a\nx | y\n\\--|--\n");
-    check("a reference definition is escaped at its bracket",
-      typed("x\n", [0, 1, "[a]: /u"]) === "\\[a]: /u\n");
+    check("a reference definition is escaped at its colon, leaving its label whole",
+      typed("x\n", [0, 1, "[a]: /u"]) === "[a]\\: /u\n");
     check("an HTML block start is left alone, because the parser is configured without HTML",
       typed("x\n", [0, 1, "<div>"]) === "<div>\n");
     check("a marker inside a quote is escaped after the chain",
@@ -6780,6 +6893,65 @@ export default function run(check) {
       const landed = modelInsertBlocks(doc, cell, 1, modelCellBlocks(doc, md, parse("**x**\n\ny\n").blocks));
       check("a flattened paste lands inside the cell, and the table stays one line a row",
         !!landed && modelSerialise(doc, (b) => modelEmitLeaf(b, md, doc)) === "|a|b|\n|-|-|\n|1**x** y|2|\n");
+    }
+    // A cell is written with the document's definitions, so what shows as
+    // text in it is text in the file, and a link a link
+    // (tasks/dragged-block-start.md's review).
+    {
+      const kinds = (nodes, out = []) => {
+        for (const n of nodes || []) {
+          if (n.children) { out.push("<" + n.kind); kinds(n.children, out); out.push(">"); }
+          else if (n.kind === "text") {
+            if (typeof out.at(-1) === "string" && out.at(-1).startsWith("T:")) out[out.length - 1] += n.content;
+            else out.push("T:" + n.content);
+          } else out.push(n.kind);
+        }
+        return out;
+      };
+      const intoCell = (defs, blocksOf) => {
+        const doc = parse("|a|b|\n|-|-|\n|1|2|\n" + defs);
+        const cell = modelFlatten(doc).filter((b) => b.kind === "cell")[2];
+        modelInsertBlocks(doc, cell, 1, modelCellBlocks(doc, md, blocksOf(doc)));
+        const out = modelSerialise(doc, (b) => modelEmitLeaf(b, md, doc));
+        const again = modelFlatten(parse(out)).filter((b) => b.kind === "cell")[2];
+        return { out, shown: kinds(cell.inlines), read: kinds(again.inlines) };
+      };
+      for (const [label, defs, text] of [
+        ["[b]: v pasted as text where b is defined", "\n[b]: u\n", "[b]: v"],
+        ["[b]: v pasted as text where nothing defines b", "", "[b]: v"],
+        ["x [b] y pasted as text where b is defined", "\n[b]: u\n", "x [b] y"],
+      ]) {
+        const { out, shown, read } = intoCell(defs, (doc) => modelTextBlocks(doc, md, text));
+        check(`${label} shows as text in the cell, and reads back as text (${JSON.stringify(out.split("\n")[2])})`,
+          JSON.stringify(shown) === JSON.stringify(["T:1" + text]) && JSON.stringify(read) === JSON.stringify(shown));
+      }
+      {
+        const { out, shown, read } = intoCell("\n[b]: u\n", (doc) => {
+          const env = modelReferenceEnv(doc, md);
+          return modelDropBlocks("[b]: v", md, env);
+        });
+        check(`a [b] link dragged as [b]: v into a cell shows and reads back as a link (${JSON.stringify(out.split("\n")[2])})`,
+          shown.includes("<link") && JSON.stringify(read) === JSON.stringify(shown));
+      }
+      // A pasted reference link brings its definition as a block, which a cell
+      // has nowhere for: it is written inline, to the address it pasted with.
+      for (const [label, defs, pasted, kind, attr, want, kept] of [
+        ["no definition of its label", "", "[t][zz]", "link", "href", "/u", false],
+        ["another definition of its label", "\n[zz]: /other\n", "[t][zz]", "link", "href", "/u", false],
+        ["the same definition of its label", "\n[zz]: /u\n", "[t][zz]", "link", "href", "/u", true],
+        ["no definition of an image's label", "", "![alt][zz]", "image", "src", "/u", false],
+        ["another definition of an image's label", "\n[zz]: /other\n", "![alt][zz]", "image", "src", "/u", false],
+        ["the same definition of an image's label", "\n[zz]: /u\n", "![alt][zz]", "image", "src", "/u", true],
+      ]) {
+        let target = null;
+        const { out, read } = intoCell(defs, () => parse(pasted + "\n\n[zz]: /u\n").blocks);
+        const again = parse(out);
+        (function walk(nodes) { for (const n of nodes || []) { if (n.kind === kind) target = n.token.attrGet(attr); walk(n.children); } })(
+          modelFlatten(again).filter((b) => b.kind === "cell")[2].inlines);
+        const row = out.split("\n")[2];
+        check(`a reference ${kind} pasted into a cell where the document has ${label} points at its own address (${JSON.stringify(row)})`,
+          (kind === "link" ? read.includes("<link") : read.includes("image")) && target === want && row.includes("[zz]") === kept);
+      }
     }
   }
 

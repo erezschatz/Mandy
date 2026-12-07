@@ -12269,7 +12269,7 @@ and the record.
 
 Also fills `b17cd69` into the previous entry's header.
 
-## 2026-12-07 — Text typed over a code span stays code
+## 2026-12-07 — `439455f` — Text typed over a code span stays code
 
 Double-clicking a code word and typing over it gave plain text: `run `npm`
 now`, with `npm` typed over as `pnpm`, became `run pnpm now`, where a bold
@@ -12308,3 +12308,74 @@ mark, the lone space, and two comments cut off from what they describe. `sw.js` 
 tasks/typed-delimiters-whole-block.md marks the item closed.
 
 Also fills `a4938a9` into the previous entry's header.
+
+## 2026-12-07 — A dragged piece of a line lands as the text it was
+
+A paragraph's continuation line that reads as a reference definition, `p` then
+`[b]: v`, dragged into another paragraph landed as a definition and vanished
+from the screen. It was one case of a wider fault: a drag inside the document
+carries the markdown for a range of one block's text, and the drop parsed it
+the way a paste is parsed, as blocks, so a piece of a line that opens a block
+when it starts one landed as that block. `# x` taken out of `a # x b` lost its
+`#`, `- x` and `> x` and `2. x` landed as a list and a quote, and `***` as a
+rule. The drop now guards the fragment's line starts with the same escape a
+paragraph's own emitter uses, `modelEscapeLineStarts`, so it reads back as one
+paragraph with the same text and marks (`modelDropBlocks`), and then takes
+those backslashes back out of what landed, since the paragraph it lands in
+guards its own line starts: the file holds `q# x r`, not `q\# x r`. When
+taking them out would change what the landed text writes, they stay, which
+reads the same. The spaces at a fragment's edges, which the parse used to
+strip, land with it where they land mid-line, so ` x` dragged after `q` gives
+`q x r` rather than `qx r`; at a line's start or end, where the file cannot
+hold a space, they are left out, and so is every break at either end of the
+fragment, which markdown has no spelling for there; a fragment that is
+nothing but a break is not moved at all. A line reading as a definition is now guarded at its colon rather
+than its bracket, `[b]\: v`, so a `[b]` the document defines stays a link;
+this is the emitter's rule too, and a definition typed into a new paragraph,
+`[a]: /u`, is now written `[a]\: /u` where it was `\[a]: /u`. A table cell,
+which runs the same guard, now writes and reads what is pasted or dropped
+into it with the document's definitions, so a `[b]` that shows as text in a
+cell is text in the file, which it was not for a mid-line `x [b] y` before,
+and a reference link or image pasted into a cell with its definition is
+written inline to the address it came with, where it used to lose its link or
+point at the document's own definition of the label.
+
+And a break an edited block ends with is no longer written, at any depth. Dragging the
+second line off a paragraph, or deleting it, leaves the break before it, and
+markdown has no spelling for a break at a paragraph's end: the backslash
+spelling wrote `p\`, which reads back with a literal backslash on screen, and
+the others wrote an empty line — inside a bold or an emphasis too, `*p*\`.
+
+The `model` suite gains fifty-three checks: thirty-one drags into another
+paragraph, each read back — the definition line, a heading marker, a bullet,
+a quote marker, a rule's stars, an ordered marker, two lines, a marker
+dropped at a paragraph's start, seven with spaces at the fragment's edges,
+three with spaces at the landing block's edges, ten beside a break, a label
+holding its own escaped colon, and a defined `[b]` that stays a link — two
+fragments that are only breaks; four spaces dropped at the edge of a quote's
+paragraph, an item and a heading; three paragraphs a line was dragged off,
+one per break spelling, and three with the break inside a mark or a link; and
+ten pastes and drags into a table cell, reference images among them. Most
+fail at `439455f`; the rest held there and are there so this change keeps
+them — the pastes of `[b]: v` as text, which the colon rule would have
+broken, breaks in a fragment's middle, the spaces dropped at a block's edge,
+which the screen now agrees with, and references the document defines the
+same way. The typed definition check moves to the colon, and the
+`model-input` suite gains a check that a dragged lone break is left where it
+is. The
+`model-input` suite's stubs gain the new function. A new Playwright spec,
+`drag-move.spec.mjs`, drags a definition line and a heading marker through
+the real `dragstart` and `drop` handlers in all three engines, both failing
+before; the drag's events are dispatched rather than made with the mouse,
+since Playwright's mouse starts no native drag of a text selection in any of
+the three, so a drag made by hand is a new step in
+tests/fixtures/hand-check.md's last section. The review's two readings found
+the cell and its reference links, the backslash left after an edge space or
+an escaped label, the edge spaces and where they may land, the breaks beside
+them and at a fragment's ends, a lone break taken out with nothing landing,
+reference images in cells, and the break left behind, at the top and inside
+a mark. `sw.js` goes to `v1.123`. tasks/dragged-block-start.md
+has the plan and the record, and tasks/typed-delimiters-whole-block.md marks
+the last item of its open list closed.
+
+Also fills `439455f` into the previous entry's header.

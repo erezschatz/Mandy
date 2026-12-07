@@ -743,6 +743,23 @@ engine's behaviour and not this editor's.
   `dragstart` in model coordinates, the deletion runs first, and the drop
   offset moves back by what was taken out when the two are in the same block.
   A drag spanning two blocks, or dropped inside itself, does nothing.
+- **What a drag moves lands as the text it was** (`modelDropBlocks`). The
+  fragment is one block's inline text, and a piece of a line can start with
+  what opens a block when it starts one — a continuation line's `[b]: v`, a
+  line's middle `# x` or `***` — so its line starts are guarded with
+  `modelEscapeLineStarts` before it is parsed, and it reads as one paragraph;
+  its edge spaces, which the parse would strip, go in as character references.
+  The backslashes and references are then taken back out of the raw spelling
+  of what landed, since the paragraph it lands in guards its own line starts;
+  when the landed tree no longer writes the fragment back exactly, they stay.
+  A line reading as a reference definition is guarded at its colon,
+  `[b]\: v`, which leaves the label whatever it was, a link or text — and so a
+  table cell, which runs the same guard, writes and parses with the
+  document's definitions.
+- **A break an edited block ends with is not written.** Markdown cannot end a
+  paragraph with one — a trailing `\` reads back as a literal backslash — and
+  one is left there whenever what followed it goes: a line dragged off, a
+  deletion, a Shift+Enter at the end.
 - **`dragover` has to be cancelled or there is no `drop` at all**, and that is
   the spec rather than a quirk: an element accepts a drop only if something
   cancels `dragover` over it. A `contenteditable` is a drop target the engine

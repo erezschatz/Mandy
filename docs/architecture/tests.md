@@ -301,6 +301,11 @@ API, types into it and saves it to a scratch file, `exports.spec.mjs` makes each
 export and checks none carries the renderer's view markup, `tabs-model.spec.mjs`
 parks and adopts models, and `storage-conversion.spec.mjs` seeds old HTML
 autosaves captured from both cores and checks what they convert to.
+`drag-move.spec.mjs` moves a selection by drag and drop, and is the one spec
+that dispatches its events rather than making them with the mouse:
+Playwright's mouse starts no native drag of a text selection in any of the
+three engines, so `dragstart`, `dragover` and `drop` are fired on the page,
+and the real handlers find the drop's place from the coordinates.
 `model-page.mjs` fails a test on any render divergence or console error.
 
 It is not part of `npm test` and will not be: it wants a browser engine and a

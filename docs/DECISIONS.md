@@ -1688,3 +1688,51 @@ Source: [tasks/digit-after-equation.md](../tasks/digit-after-equation.md)
 **Why** — A code span is one leaf whose content is the text, so editing that content is the edit the user made; and the splice is the one place every typing path goes through.
 
 Source: [tasks/code-span-typed-over.md](../tasks/code-span-typed-over.md)
+
+## D89 · 2026-12-07 · A dragged fragment is guarded at its line starts, and the guard taken back out
+
+**Decision** — the drop guards the fragment's line starts with `modelEscapeLineStarts` before parsing it, then takes each backslash it added back out of the raw spelling of the text it landed in, keeping them when the landed tree would then write something other than the fragment.
+**Rejected** — parsing the fragment as inline markdown with no block parse at all, which would need a paragraph built by hand around inline tokens, against the rule that a new block's tokens come from the parser; keeping the guard's backslashes, as a paste into a table cell does, which writes `q\# x r` into the file for a `#` that no longer starts a line.
+**Why** — the paragraph the fragment lands in guards its own line starts when it is written, so the backslash is needed only for the fragment's own parse, and the moved text should be in the file as it was written.
+
+Source: [tasks/dragged-block-start.md](../tasks/dragged-block-start.md)
+
+## D90 · 2026-12-07 · A line reading as a reference definition is guarded at its colon
+
+**Decision** — `modelEscapeLineStarts` escapes a definition-shaped line's colon, `[b]\: v`, leaving its label whole; a label it cannot find keeps the bracket escape.
+**Rejected** — the bracket escape, `\[b]: v`, which it did until now.
+**Why** — escaping the bracket turns a `[b]` the document defines from a link into text, and a dragged `[b]: v` whose `[b]` was a link landed as text; the colon escape stops the line being a definition and leaves `[b]` whatever it was. A typed `[a]: /u` in a new paragraph is now written `[a]\: /u`, which reads the same.
+
+Source: [tasks/dragged-block-start.md](../tasks/dragged-block-start.md)
+
+## D91 · 2026-12-07 · A dragged fragment keeps its edge spaces
+
+**Decision** — the spaces at a dragged fragment's edges land with it where they land mid-line, written into the parse as character references and put back as spaces in what landed: ` x` dragged after `q` in `q r` is `q x r`. At a line's start or end, which the input layer tells the drop, they are left out, and so are spaces beside a break at the fragment's edge.
+**Rejected** — letting the paragraph parse fold them everywhere, as the drop did, which loses a space a mouse selection often takes in and joins words; keeping them everywhere, which shows a space at a block's start or end that the file cannot hold.
+**Why** — the drop should land the text that was dragged, and the source loses those spaces with the move, so folding them deletes them; but a space the file cannot hold would make the screen and the file disagree.
+
+Source: [tasks/dragged-block-start.md](../tasks/dragged-block-start.md)
+
+## D92 · 2026-12-07 · A break at the very end of an edited block is not written
+
+**Decision** — `modelEmitLeaf` writes a block's inline content without the soft and hard breaks it ends with.
+**Rejected** — taking the break out of the model where it is left, in the drop, which leaves every other way of leaving one — a Shift+Enter at the end, a deletion after a break — writing it.
+**Why** — markdown cannot end a paragraph with a break: a backslash there is a literal backslash on reading back, and spaces or a newline are stripped, so writing it only ever put a visible `\` or an empty line into the file.
+
+Source: [tasks/dragged-block-start.md](../tasks/dragged-block-start.md)
+
+## D93 · 2026-12-07 · A break at either end of a dragged fragment is not carried
+
+**Decision** — `modelDropBlocks` drops a break the fragment starts or ends with, and the spaces beside it, before parsing.
+**Rejected** — carrying it, which has no spelling: a backslash break at the end of the landed paragraph's parse is a literal backslash, a two-space one is stripped, and the references for the edge spaces beside it were left in the file as `&#32;`.
+**Why** — a break with nothing on one side of it is no line break in what lands, and markdown cannot end a paragraph with one; the emitter already writes none at a block's end.
+
+Source: [tasks/dragged-block-start.md](../tasks/dragged-block-start.md)
+
+## D94 · 2026-12-07 · A reference link pasted into a table cell is written inline unless the document defines it the same way
+
+**Decision** — `modelCellBlocks` writes a pasted reference link inline, to the address it was pasted with, when the document does not define its label or defines it as another address or title.
+**Rejected** — writing it in its own `[t][zz]` form, as before, which read back as text where the document has no `zz` and as a link to the document's address where it has another; carrying its definition into the document.
+**Why** — the definition arrives as a block, and a cell holds one line of inline content with nowhere for one; writing the link inline keeps it a link to where it pointed.
+
+Source: [tasks/dragged-block-start.md](../tasks/dragged-block-start.md)

@@ -2619,7 +2619,9 @@ function modelBlockStartCulprit(md, content, count) {
  * content is judged again, so only the markers that were responsible are
  * touched. **Before the `.` or `)` of an ordered marker** (`0\. Spike`), since
  * the digits are not punctuation and a backslash before a letter or digit is
- * literal; **before the first character of anything else**, all of which is
+ * literal; **before the colon of a reference definition** (`[b]\: v`), which
+ * leaves the label whole, so a `[b]` the document defines stays a link; and
+ * **before the first character of anything else**, all of which is
  * punctuation. A line that does not start with punctuation cannot be escaped
  * that way, and is left as it is.
  *
@@ -2658,7 +2660,10 @@ function modelEscapeLineStarts(md, content) {
     const line = lines[at];
     const lead = line.match(/^[ \t]*/)[0].length;
     const ordered = /^\d{1,9}[.)]/.exec(line.slice(lead));
-    const where = ordered ? lead + ordered[0].length - 1 : lead;
+    // A definition's label is left whole and its colon escaped, so a `[b]`
+    // the document defines stays a link and an undefined one stays text.
+    const defined = /^\[(?:[^\\\[\]]|\\.)*\]:/.exec(line.slice(lead));
+    const where = ordered ? lead + ordered[0].length - 1 : defined ? lead + defined[0].length - 1 : lead;
     if (!/[!-/:-@[-`{-~]/.test(line[where] || "")) break;
     lines[at] = line.slice(0, where) + "\\" + line.slice(where);
   }
@@ -2706,6 +2711,26 @@ function modelItemAffix(block) {
     };
   }
   return null;
+}
+
+/**
+ * `nodes` without the breaks they end with, at any depth: the last node's own
+ * last children too, so `*p\` + newline inside an emphasis loses its break.
+ * Markdown has no spelling for a break at a block's end — a backslash there is
+ * a literal backslash, and spaces or a newline are stripped — and one is left
+ * there when what followed it goes, a line dragged off or deleted: `p\` in
+ * the file read back with a backslash on screen, and a softbreak wrote an
+ * empty line. Copies the nodes on the path it changes, never the model's own.
+ */
+function modelDropTrailingBreaks(nodes) {
+  let end = nodes.length;
+  while (end && (nodes[end - 1].kind === "softbreak" || nodes[end - 1].kind === "hardbreak")) end--;
+  const last = end ? nodes[end - 1] : null;
+  if (last && last.children && last.children.length && last.markup !== "autolink") {
+    const inner = modelDropTrailingBreaks(last.children);
+    if (inner !== last.children) return nodes.slice(0, end - 1).concat(Object.assign({}, last, { children: inner }));
+  }
+  return end < nodes.length ? nodes.slice(0, end) : nodes;
 }
 
 /**
@@ -2788,7 +2813,9 @@ function modelEmitLeaf(block, md, doc, width = 0) {
     return labels;
   };
 
-  let content = modelInlineSource(block.inlines, md, defines);
+  // **A break at the very end of a block is not written**: see
+  // modelDropTrailingBreaks.
+  let content = modelInlineSource(modelDropTrailingBreaks(block.inlines), md, defines);
   // An ATX heading is one line that starts after its own `#`, so nothing in it
   // is at a line's start. A setext heading's content lines are a paragraph's.
   if (block.kind !== "heading" || (block.headingShape && block.headingShape.underline !== null)) {
@@ -8450,6 +8477,18 @@ function modelInsertBlocks(doc, block, offset, blocks) {
   return at;
 }
 
+// The label a reference link or image resolved through, or null for an inline
+// one. A link carries the parser's `data-ref-label` stamp; an image has none,
+// and is read off the tail it was written with: `(…)` is inline, `[label]` names
+// its label, and `[]` or nothing at all is labelled by its own text.
+function modelReferenceLabelOf(node) {
+  if (!node.token) return null;
+  if (node.kind === "link") return node.token.attrGet("data-ref-label") ?? null;
+  if (node.kind !== "image" || node.tail == null || node.tail.startsWith("(")) return null;
+  const named = /^\[([^]*)\]$/.exec(node.tail);
+  return named && named[1] ? named[1] : node.raw ?? node.content ?? null;
+}
+
 /**
  * Blocks bound for a table cell, flattened to one paragraph of inline content.
  * Stage 3's slice 4, settled 2026-10-31.
@@ -8464,11 +8503,37 @@ function modelInsertBlocks(doc, block, offset, blocks) {
  * parser still reads anything but one paragraph the text goes in plain.
  */
 function modelCellBlocks(doc, md, blocks) {
+  // Written and read with the document's definitions, as the drag is, so a
+  // `[b]` that is text here stays text in the file where `b` is defined.
+  const env = modelReferenceEnv(doc, md);
+  const known = modelDefinesFor(env, md);
+  // A pasted reference link whose label the document does not define, or
+  // defines as another address, is written inline: the definition that came
+  // with it is a block, which a cell has nowhere for.
+  const foreign = new Set();
+  const visit = (nodes) => {
+    for (const node of nodes || []) {
+      const label = modelReferenceLabelOf(node);
+      if (label !== null) {
+        const key = md.utils.normalizeReference(label);
+        const there = env.references && env.references[key];
+        const dest = node.token.attrGet(node.kind === "image" ? "src" : "href");
+        if (!there || there.href !== dest || (there.title || null) !== (node.token.attrGet("title") || null)) {
+          foreign.add(key);
+          node.tail = null;
+        }
+      }
+      visit(node.children);
+    }
+  };
+  const writes = (label) => !foreign.has(md.utils.normalizeReference(label));
+  if (known) writes.labels = known.labels;
   const pieces = [];
   for (const leaf of modelFlatten({ blocks })) {
     if (leaf.children) continue;
     if (leaf.inlines) {
-      pieces.push(modelInlineSource(leaf.inlines, md, () => true));
+      visit(leaf.inlines);
+      pieces.push(modelInlineSource(leaf.inlines, md, writes));
     } else if (leaf.kind === "fence" || leaf.kind === "code") {
       const body = (leaf.tokens.length ? leaf.tokens[0].content : "").replace(/\s*\n\s*/g, " ").trim();
       if (body) pieces.push(modelEscapeText(md, body));
@@ -8480,7 +8545,7 @@ function modelCellBlocks(doc, md, blocks) {
     .replace(/\s*\n\s*/g, " ")
     .trim();
   if (!line) return [];
-  const parsed = modelParse(modelEscapeLineStarts(md, line) + "\n", md).blocks;
+  const parsed = modelParse(modelEscapeLineStarts(md, line) + "\n", md, env).blocks;
   if (parsed.length === 1 && parsed[0].kind === "paragraph") return parsed;
   return modelTextBlocks(doc, md, line);
 }
@@ -8924,6 +8989,125 @@ function modelInlineSourceRange(block, from, to, md, env) {
   const nodes = modelCloneInlinesInto(block.inlines, new Map());
   const before = modelInlineSplit(nodes, to).head;
   return modelInlineSource(modelInlineSplit(before, from).tail, md, modelDefinesFor(env, md));
+}
+
+/**
+ * The blocks a drag inside the document lands: `fragment`, which
+ * `modelInlineSourceRange` wrote, read back as the inline text it was.
+ *
+ * A range of one block's inline text can start a line with what opens a block
+ * there — `[b]: v` off a continuation line, `# x` or `***` out of a line's
+ * middle — and parsed on its own it is a definition that shows nothing, a
+ * heading, a rule. So its line starts are guarded the way a paragraph's own
+ * emitter guards them, `modelEscapeLineStarts`, and the parse is one paragraph.
+ *
+ * **Its edge spaces land with it where they land mid-line**, which `edges`
+ * says — the input layer knows where the drop is, and a space at a line's
+ * start or end is one the file cannot hold. They go into the parse as
+ * character references, ` # x` as `&#32;# x`, which also keeps a first line
+ * from opening anything. **A break at either end is not carried**: there is
+ * nothing after it in the fragment, and markdown cannot end a paragraph with
+ * one, so it would land as a literal backslash or not at all.
+ *
+ * **The guard is taken back out of what landed.** The paragraph lands in
+ * another one, whose emitter guards its own line starts, so a backslash or a
+ * reference left in a text's raw spelling would sit in the file mid-line,
+ * `q\# x r`, for no reason. The references are put back as the spaces they
+ * were, and each backslash is taken out of the text holding the one the guard
+ * put in, counted along its line; the landed tree must then write what was
+ * dragged back exactly. When it does not, the drop tries again without the
+ * edge spaces, and then keeps the guard, which reads the same. A fragment the
+ * guard cannot make one paragraph is parsed as it is, as before.
+ */
+function modelDropBlocks(fragment, md, env, edges = { lead: true, trail: true }) {
+  let text = fragment.replace(/^(?:[ \t]*\\?\n[ \t]*)+/, "");
+  for (let end = /\n[ \t]*$/.exec(text); end; end = /\n[ \t]*$/.exec(text)) {
+    const head = text.slice(0, end.index);
+    const slashes = /\\+$/.exec(head);
+    text = slashes && slashes[0].length % 2 ? head.slice(0, -1) : head.replace(/[ \t]+$/, "");
+  }
+  const lead = /^[ \t]*/.exec(text)[0];
+  const body = text.slice(lead.length).replace(/[ \t]+$/, "");
+  const trail = text.slice(lead.length + body.length);
+  if (!body) return modelParse(text, md, env).blocks;
+  return modelDropLanding(body, edges.lead ? lead : "", edges.trail ? trail : "", md, env, true)
+    || modelDropLanding(body, "", "", md, env, false)
+    || modelParse(text, md, env).blocks;
+}
+
+// One try at `modelDropBlocks`'s landing: `body` with `lead` and `trail` at its
+// edges, as one paragraph that writes exactly that back. Null when the parse is
+// not one paragraph, and, when `strict`, when it does not write it back; not
+// strict, the guard's backslashes stay rather than fail.
+function modelDropLanding(body, lead, trail, md, env, strict) {
+  const want = lead + body + trail;
+  const refer = (space) => space.replace(/[ \t]/g, (c) => (c === " " ? "&#32;" : "&#9;"));
+  const guarded = modelEscapeLineStarts(md, refer(lead) + body + refer(trail));
+  const blocks = modelParse(guarded, md, env).blocks;
+  if (blocks.length !== 1 || blocks[0].kind !== "paragraph" || !blocks[0].inlines) return null;
+  if (guarded === want) return blocks;
+
+  // Every text leaf with a raw spelling, by the line it is on.
+  const lines = guarded.split("\n").map(() => []);
+  let line = 0;
+  (function walk(nodes) {
+    for (const node of nodes) {
+      if (node.kind === "softbreak" || node.kind === "hardbreak") line++;
+      else if (node.kind === "text" && node.raw != null && lines[line]) lines[line].push(node);
+      if (node.children) walk(node.children);
+    }
+  })(blocks[0].inlines);
+  const undo = new Map();
+  const respell = (node, raw) => {
+    if (!undo.has(node)) undo.set(node, node.raw);
+    node.raw = raw;
+  };
+  const fail = () => {
+    for (const [node, raw] of undo) node.raw = raw;
+    return strict ? null : blocks;
+  };
+
+  // The edge spaces, back as themselves.
+  let have = guarded;
+  if (lead) {
+    const first = lines[0][0];
+    if (!first || !first.raw.startsWith(refer(lead))) return fail();
+    respell(first, lead + first.raw.slice(refer(lead).length));
+    have = lead + have.slice(refer(lead).length);
+  }
+  if (trail) {
+    const last = lines[lines.length - 1].at(-1);
+    if (!last || !last.raw.endsWith(refer(trail))) return fail();
+    respell(last, last.raw.slice(0, last.raw.length - refer(trail).length) + trail);
+    have = have.slice(0, have.length - refer(trail).length) + trail;
+  }
+
+  // The guard's backslashes, one per line at most, each taken out of the text
+  // holding it: the k-th of its kind along the line is the k-th in the line's
+  // texts, in order.
+  const wanted = want.split("\n");
+  const got = have.split("\n");
+  if (wanted.length !== got.length) return fail();
+  for (let i = 0; i < got.length; i++) {
+    if (got[i] === wanted[i]) continue;
+    let at = 0;
+    while (got[i][at] === wanted[i][at]) at++;
+    if (got[i][at] !== "\\" || got[i].slice(0, at) + got[i].slice(at + 1) !== wanted[i]) return fail();
+    const escaped = "\\" + got[i][at + 1];
+    let skip = got[i].slice(0, at).split(escaped).length - 1;
+    let done = false;
+    for (const node of lines[i]) {
+      for (let cut = node.raw.indexOf(escaped); cut >= 0 && !done; cut = node.raw.indexOf(escaped, cut + 1)) {
+        if (skip-- > 0) continue;
+        respell(node, node.raw.slice(0, cut) + node.raw.slice(cut + 1));
+        done = true;
+      }
+      if (done) break;
+    }
+    if (!done) return fail();
+  }
+  if (modelInlineSource(blocks[0].inlines, md, modelDefinesFor(env, md)) !== want) return fail();
+  return blocks;
 }
 
 function modelForkBlock(block, parent) {
