@@ -12309,7 +12309,7 @@ tasks/typed-delimiters-whole-block.md marks the item closed.
 
 Also fills `a4938a9` into the previous entry's header.
 
-## 2026-12-07 — A dragged piece of a line lands as the text it was
+## 2026-12-07 — `61e09b7` — A dragged piece of a line lands as the text it was
 
 A paragraph's continuation line that reads as a reference definition, `p` then
 `[b]: v`, dragged into another paragraph landed as a definition and vanished
@@ -12379,3 +12379,24 @@ has the plan and the record, and tasks/typed-delimiters-whole-block.md marks
 the last item of its open list closed.
 
 Also fills `439455f` into the previous entry's header.
+
+## 2026-12-07 — An image's alt text with `&amp;`, and a reference label with `\]`, open
+
+Two shapes still threw "cannot recover the raw spelling" as a file opened,
+so a file holding either did not open and a paste of either was refused.
+The reader of the drag fix found both, and both are older than it. An image's
+alt text holding `&amp;`, `![a &amp; b](u)`, threw because the parser hands
+the alt over as written, while the model matched it back to the source as if
+it were decoded text. Since the entity fix, that match decodes `&amp;` to the
+`&` the raw alt also starts with, so it took five bytes for one. The alt is
+now taken as written, and the cursor checks that the source holds it there.
+An escaped bracket in a full reference label, `[z][a\]b] x`, threw because
+the label was taken to its first `]`, escaped or not. It now ends where the
+parser's own `parseLinkLabel` ends it, the call markdown-it's link rule makes
+for the same label. A reference image's label goes through the same code.
+The `model` suite checks each shape, and edits beside the image, through the
+image command and inside the link's text, all failing before the fix.
+`sw.js` goes to `v1.124`. tasks/raw-spelling-alt-and-label.md has the plan
+and the record.
+
+Also fills `61e09b7` into the previous entry's header.

@@ -1736,3 +1736,11 @@ Source: [tasks/dragged-block-start.md](../tasks/dragged-block-start.md)
 **Why** — the definition arrives as a block, and a cell holds one line of inline content with nowhere for one; writing the link inline keeps it a link to where it pointed.
 
 Source: [tasks/dragged-block-start.md](../tasks/dragged-block-start.md)
+
+## D95 · 2026-12-07 · A reference label is measured by the parser's own label rule
+
+**Decision** — `modelLinkOrImageTail` ends a `[label]` tail where `md.helpers.parseLinkLabel`, run on an inline state over the block's inline source, ends it.
+**Rejected** — Keeping the hand-written search for the next `]` and teaching it to skip a backslash-escaped character, which would fix this shape but still disagree with the parser wherever its rule skips a nested token.
+**Why** — The tail's length moves the cursor for every node after the link, so any disagreement with the parser throws as the file opens; the rule the parser used is the only measure that cannot disagree with it.
+
+Source: [tasks/raw-spelling-alt-and-label.md](../tasks/raw-spelling-alt-and-label.md)

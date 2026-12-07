@@ -566,14 +566,18 @@ function modelCodeSpanClose(content, pos, markup) {
  * what makes the returned raw span include the destination's brackets and the
  * title's quotes verbatim rather than a value already stripped of them.
  *
- * The reference branch does not use `md.helpers.parseLinkLabel`, which needs a
- * live inline-parser state to skip nested tokens correctly — this repo's own
- * files nest nothing inside a reference label, so a plain search for the next
- * `]` is the measured-sufficient version rather than the fully general one.
+ * The reference branch ends the label where `md.helpers.parseLinkLabel` ends
+ * it, on an inline state over the same string — the call markdown-it's link
+ * rule and `referenceAwareLink` make for it — so an escaped bracket, and a
+ * nested token the rule skips, stay inside the label. A search for the next
+ * `]` ended `[a\]b]` at `\]` until 2026-12-07, and the file threw as it opened
+ * (tasks/raw-spelling-alt-and-label.md). Where the rule finds no label the
+ * tail is empty, as the parser's is: the link is a shortcut, the `[` text.
  */
 function modelLinkOrImageTail(content, pos, md) {
   if (content[pos] === "[") {
-    const end = content.indexOf("]", pos + 1);
+    const state = new md.inline.State(content, md, {}, []);
+    const end = md.helpers.parseLinkLabel(state, pos);
     if (end < 0) return { raw: "", length: 0 };
     return { raw: content.slice(pos, end + 1), length: end + 1 - pos };
   }
@@ -690,11 +694,14 @@ function modelLeafInline(node, content, pos, md) {
     case "math":
       return pos + node.markup.length + node.content.length + node.markup.length;
     case "image": {
+      // The image token's `content` is the alt as written, the parser's own
+      // slice of this same string, so it is the raw spelling already. Scanned
+      // as decoded text it misread `&amp;`, which decodes to the `&` it starts
+      // with (tasks/raw-spelling-alt-and-label.md).
       let cursor = pos + 2; // "!["
-      const scan = modelScanEscaped(content, cursor, node.content, md);
-      if (!scan) throw modelUnresolvedSpelling(node);
-      node.raw = scan.raw;
-      cursor += scan.length + 1; // the scanned alt text, then "]"
+      if (!content.startsWith(node.content, cursor)) throw modelUnresolvedSpelling(node);
+      node.raw = node.content;
+      cursor += node.content.length + 1; // the alt text, then "]"
       const tail = modelLinkOrImageTail(content, cursor, md);
       node.tail = tail.raw;
       return cursor + tail.length;

@@ -2214,6 +2214,61 @@ export default function run(check) {
     }
   }
 
+  // An image's alt text holding `&amp;`, and a reference label holding an
+  // escaped bracket, open (tasks/raw-spelling-alt-and-label.md). Both threw as
+  // the file opened: the alt was scanned as if decoded, and the label ended at
+  // its first `]`.
+  {
+    const opens = (src) => {
+      try {
+        const doc = parse(src);
+        return modelSerialise(doc) === src &&
+          doc.blocks.every((b) => !b.inlines || modelInlineSource(b.inlines, md) === b.inline.content);
+      } catch {
+        return false;
+      }
+    };
+    for (const [label, src] of [
+      ["an ampersand entity in an image's alt text", "![a &amp; b](u)\n"],
+      ["an ampersand entity after emphasis in an image's alt text", "![*e* &amp;](u) x\n"],
+      ["an escaped bracket in a full reference link's label", "[z][a\\]b] x\n\n[a\\]b]: /u\n"],
+      ["an escaped bracket in a full reference image's label", "![i][a\\]b] x\n\n[a\\]b]: /u\n"],
+    ]) check(`${label} opens and round-trips byte-identical`, opens(src));
+
+    // An edit beside the image keeps its alt as written; the description
+    // changed through the image command is written as asked.
+    let typed = "threw";
+    let described = "threw";
+    let readBack = null;
+    try {
+      const doc = parse("![a &amp; b](u)\n");
+      modelInlineSplice(doc.blocks[0], 1, 1, "x");
+      typed = modelDocumentMarkdown(doc, md);
+      const other = parse("![a &amp; b](u)\n");
+      modelSetImage(other.blocks[0], 0, 1, { src: "u", alt: "a & c", title: "" }, md, modelReferenceEnv(other, md));
+      described = modelDocumentMarkdown(other, md);
+      readBack = modelImageFields(parse(described).blocks[0].inlines[0]);
+    } catch { /* the checks below fail */ }
+    check(`a letter typed after an image whose alt holds &amp; leaves the alt as written (${JSON.stringify(typed)})`,
+      typed === "![a &amp; b](u)x\n");
+    check(`an image whose alt holds &amp; takes a new description and reads it back (${JSON.stringify(described)})`,
+      readBack && readBack.alt === "a & c" && readBack.src === "u");
+
+    // An edit inside the link's text writes the same reference link back.
+    let out = "threw";
+    let link = null;
+    try {
+      const doc = parse("[z][a\\]b] x\n\n[a\\]b]: /u\n");
+      modelInlineSplice(doc.blocks[0], 1, 1, "y");
+      out = modelDocumentMarkdown(doc, md);
+      const back = parse(out);
+      link = back.blocks[0].inlines.find((n) => n.kind === "link");
+    } catch { /* the check below fails */ }
+    check(`a letter typed into a link with an escaped bracket in its label writes it back (${JSON.stringify(out)})`,
+      out === "[zy][a\\]b] x\n\n[a\\]b]: /u\n" && link && link.token.attrGet("href") === "/u" &&
+        modelInlineText(link.children) === "zy");
+  }
+
   // A digit typed straight after an inline equation keeps the equation
   // (tasks/digit-after-equation.md). A closing `$` before a digit is the
   // parser's price rule, so the digit is written as its character reference.
