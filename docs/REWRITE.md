@@ -1298,7 +1298,12 @@ table's. Each line says where it stands — *done and tested*, *done, untested*,
             case after it**, in the parser rather than the emitter: `mathSpan`
             now skips a code span whole while it looks for a closing `$`, so
             `` $5 `x$` y `` reads as a price and a code span, typed or
-            written by hand.
+            written by hand. **Then generalised the same day**
+            (tasks/typed-delimiters-whole-block.md): the pass, renamed
+            `modelEscapeStrayDelimiters`, judges every typed character that
+            can be syntax against the block's whole inline meaning, which
+            also closes the backslash typed before an equation. The digit
+            typed after one stays open.
 
         5.  **Links — done and tested, 2026-09-15.** The one construct whose
             spelling is not in `markup` at all: re-emitting the tree naively

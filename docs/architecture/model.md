@@ -332,32 +332,39 @@ The decisions in its structure:
   markdown-it's `link` rule and nothing else, so an image carries no stamp; an
   untouched one round-trips on its recorded tail and a rebuilt one comes back
   inline.
-- **A typed `$` or backtick is judged against the whole block, not its own
-  leaf.**
-  `modelEscapeText` escapes fresh text one leaf at a time, and that is enough
-  for every construct that pairs inside the mark it sits in. Two do not:
-  `mathSpan` and markdown-it's `backticks` rule scan the raw source straight
-  through a mark's delimiters, so `$` typed inside `**b**` and another after it
-  each look literal alone and together save as `a **b$** c$`, an equation
-  swallowing the closer, and backticks in the same places make a code span. So
-  `modelInlineSource` records where fresh text lands, and
-  `modelEscapeStrayPairs` escapes, leftmost first and until none does, each
-  unescaped `$`, or whole run of backticks, in it whose escaping changes the
-  block's `math` and `code_inline` tokens, asking the real parser — and stops,
-  or never starts, once the block parses as it would with all of them escaped;
-  a candidate whose escape changes which pairings there are goes before one
-  that only changes what a wrong pairing holds.
-  A run is one candidate because the code-span rule reads it as one delimiter:
-  escaping part of it frees the rest to pair. Only fresh bytes are candidates, so an untouched leaf keeps
-  its `raw` (D1); a leaf that was edited is fresh as a whole, so an older `$` in
-  it can be the one escaped. No fresh `$` or backtick, no parse. Every caller of
-  `modelInlineSource` gets it — the save path, the drag fragment, table cells
-  and the format commands' readback. Two neighbours stay open, both listed
-  in docs/REWRITE.md's slice 2, step 4: a digit typed straight after an
-  untouched equation (`$x$5`) reopens it as text, and a backslash typed before
-  one escapes its opener. A `$` typed inside a code span no longer closes a
-  price to its left, because the parser no longer closes an equation inside a
-  code span (above).
+- **Every typed delimiter is judged against the whole block, not its own
+  leaf.** `modelEscapeText` escapes fresh text one leaf at a time, and
+  markdown pairs and cancels delimiters across the whole paragraph: `$` typed
+  inside `**b**` and another after it save as `a **b$** c$`, an equation
+  swallowing the closer; backticks in the same places make a code span; `**`
+  typed at the start of a bold word writes `****bold`; a backslash typed at
+  the end of `*em*` escapes its closer. So `modelInlineSource` records where
+  fresh text lands, and `modelEscapeStrayDelimiters` judges every unescaped
+  character there that can be syntax — `*`, `_`, `~`, backticks, `$`, `\`,
+  `[`, `]`, `!`, `<`, `&` — asking the real parser. The target is the block
+  parsed with every candidate escaped, which is what the tree holds, since
+  typed text is literal. A block that already parses to it is written as it
+  stands, for two parses; one that does not starts from every candidate
+  escaped, right by construction, and takes escapes back a group at a time,
+  right to left, halving a group that changes the meaning, then tries each
+  escape left with its escaped neighbour, so a typed `[x]` inside a link stays
+  bare. Prose holds hundreds of harmless candidates and a few that matter, and
+  asking about groups finds the few in a few dozen parses. The parse knows the
+  document's reference definitions (`defines.labels`), so a bracket that would
+  make or break a `[text][label]` link is judged too. A run of `*`, `_`,
+  `~` or backticks typed together is one candidate, since each is read as one
+  delimiter run and escaping part of one frees the rest; a backslash is
+  escaped by doubling it. Only fresh bytes are candidates, so an untouched
+  leaf keeps its `raw` (D1); a leaf that was edited is fresh as a whole, so an
+  older character in it can be the one escaped. Text inside an autolink is
+  never a candidate: a backslash is literal there, and escaping would write a
+  different address. Every caller of `modelInlineSource` gets the pass — the
+  save path, the drag fragment, table cells and the format commands'
+  readback. Open, in tasks/typed-delimiters-whole-block.md: a digit typed
+  straight after an equation (`$x$5`), which no backslash fixes; a mark whose
+  delimiter can no longer flank, from a space typed just inside it (`*e *`)
+  or a letter typed against an `_` mark (`a_e_`); and the leaf pass's own
+  backslashes inside an edited autolink.
 - **Re-wrapping is applied to one block.** `modelEmitLeaf` takes a width and
   hands each over-long composed line to `wrapMarkdownLine` — **with the
   prefixes it recorded at parse rather than letting the wrapper read them back

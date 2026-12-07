@@ -1700,6 +1700,156 @@ export default function run(check) {
     );
   }
 
+  // Every typed delimiter is judged against the whole block
+  // (tasks/typed-delimiters-whole-block.md). The oracle is the reviewers'
+  // fuzz's own: type into a parsed block, emit it, reparse what was written,
+  // and compare the two leaf by leaf — marks, code, maths, links and the text
+  // between them. Each case is a shape the fuzz found written wrong.
+  {
+    const leaves = (nodes, out = []) => {
+      for (const n of nodes || []) {
+        if (n.children) {
+          out.push("<" + n.kind);
+          leaves(n.children, out);
+          out.push(">");
+        } else if (n.kind === "text") {
+          if (typeof out.at(-1) === "string" && out.at(-1).startsWith("T:")) out[out.length - 1] += n.content;
+          else out.push("T:" + n.content);
+        } else out.push(n.kind + ":" + (n.content ?? ""));
+      }
+      return out;
+    };
+    const rereads = (src, edits) => {
+      const doc = parse(src);
+      const block = doc.blocks[0];
+      for (const [at, text] of edits) modelInlineSplice(block, at, at, text);
+      const out = modelEmitLeaf(block, md, doc);
+      const again = parse(out + "\n").blocks[0];
+      const same = JSON.stringify(leaves(again.inlines)) === JSON.stringify(leaves(block.inlines));
+      return { out, same };
+    };
+    for (const [label, src, edits] of [
+      ["** typed at the start of a bold word", "**bold `code` bold** tail\n", [[0, "**"]]],
+      ["** typed inside a bold word before a space", "**bold `code` bold** tail\n", [[4, "**"]]],
+      ["* typed at the end of an italic word", "a *em* b\n", [[4, "*"]]],
+      ["~~ typed against a strikethrough", "a ~~s~~ b\n", [[3, "~~"]]],
+      ["_ typed against an underscore emphasis", "a _e_ b\n", [[2, "_"]]],
+      ["a backslash typed at the end of an italic word", "a *em* `c` z\n", [[4, "\\"]]],
+      ["a backslash typed straight before an equation", "a $x$ b\n", [[2, "q\\"]]],
+      ["a backslash typed straight before a code span", "a `x` b\n", [[2, "q\\"]]],
+      ["a backslash typed straight before a bold word", "a **b** c\n", [[2, "\\"]]],
+      ["[ and ] typed around a link", "a [l](u) b\n", [[2, "["], [4, "]"]]],
+      ["a bracket pair typed before a destination-like text", "see (u) end\n", [[3, " [x]"]]],
+    ]) {
+      const { out, same } = rereads(src, edits);
+      check(`${label} reads back as typed (${JSON.stringify(out)})`, same);
+    }
+
+    // The pass parses with the document's reference definitions, so a typed
+    // bracket that would make or break a `[text][label]` link is judged too.
+    // The written block is read back inside the whole document, definitions
+    // and all.
+    const inDocument = (src, edits) => {
+      const doc = parse(src);
+      const block = doc.blocks[0];
+      for (const [at, text] of edits) modelInlineSplice(block, at, at, text);
+      const out = modelEmitLeaf(block, md, doc);
+      const rest = src.slice(src.indexOf("\n\n"));
+      const again = parse(out + rest).blocks[0];
+      return { out, same: JSON.stringify(leaves(again.inlines)) === JSON.stringify(leaves(block.inlines)) };
+    };
+    for (const [label, src, edits, want] of [
+      ["] typed inside a reference link's text", "see [a][b] here\n\n[b]: u\n", [[5, "]"]], null],
+      ["[b] typed as prose where b is defined", "see x\n\n[b]: u\n", [[5, " [b]"]], null],
+      ["[z] typed as prose where nothing defines it", "see x\n\n[b]: u\n", [[5, " [z]"]], "see x [z]"],
+      ["] typed inside an inline link's text", "see [a](u) here\n\nend\n", [[5, "]"]], "see [a\\]](u) here"],
+    ]) {
+      const { out, same } = inDocument(src, edits);
+      check(`${label} reads back as typed (${JSON.stringify(out)})`, same && (want === null || out === want));
+    }
+
+    // The format commands judge their result by reading it back with the
+    // document's definitions, and the drag writes and reads back with them:
+    // both must hand the pass the same labels the save path does, or a Bold
+    // the save path would write is refused, and a dragged `[b]` turns live.
+    const boldThenRead = (src, at, typed, from, to) => {
+      const doc = parse(src);
+      const block = doc.blocks[0];
+      modelInlineSplice(block, at, at, typed);
+      const applied = (modelToggleMark(doc, { block, offset: from, to: { block, offset: to } }, "strong", md) || []).length;
+      const out = modelEmitLeaf(block, md, doc);
+      const again = parse(out + src.slice(src.indexOf("\n\n"))).blocks[0];
+      return { applied, out, same: JSON.stringify(leaves(again.inlines)) === JSON.stringify(leaves(block.inlines)) };
+    };
+    for (const [label, src, at, typed, from, to, want] of [
+      ["Bold beside a typed [b] where b is defined", "a b c\n\n[b]: u\n", 0, "[b] ", 8, 9, "\\[b] a b **c**"],
+      ["Bold beside a ] typed into a reference link's text", "a [l][b] c\n\n[b]: u\n", 3, "]", 5, 6, "a [l\\]][b] **c**"],
+      ["Bold beside a typed [z] that nothing defines", "a b c\n\n[b]: u\n", 0, "[z] ", 8, 9, "[z] a b **c**"],
+      ["Bold with no typed brackets", "a b c\n\n[b]: u\n", 0, "", 4, 5, "a b **c**"],
+    ]) {
+      const { applied, out, same } = boldThenRead(src, at, typed, from, to);
+      check(`${label} is applied, and reads back (${JSON.stringify(out)})`, applied > 0 && same && out === want);
+    }
+    {
+      const doc = parse("x\n\n[b]: u\n");
+      const block = doc.blocks[0];
+      modelInlineSplice(block, 1, 1, " [b] y");
+      const env = modelReferenceEnv(doc, md);
+      const moved = modelInlineSourceRange(block, 2, 5, md, env);
+      const landed = modelParse(moved, md, modelReferenceEnv(doc, md)).blocks[0];
+      check(`a dragged typed [b] lands as text where b is defined (${JSON.stringify(moved)})`,
+        JSON.stringify(leaves(landed.inlines)) === JSON.stringify(["T:[b]"]));
+      const linked = parse("a [l][b] c\n\n[b]: u\n");
+      const movedLink = modelInlineSourceRange(linked.blocks[0], 2, 3, md, modelReferenceEnv(linked, md));
+      const landedLink = modelParse(movedLink, md, modelReferenceEnv(linked, md)).blocks[0];
+      check(`a dragged reference link lands as a link (${JSON.stringify(movedLink)})`,
+        leaves(landedLink.inlines)[0] === "<link");
+    }
+
+    // What the whole-block pass costs, counted in parses rather than timed: typed prose
+    // that needs a few backslashes among hundreds of harmless candidates
+    // costs a few dozen parses, not one per candidate per fix.
+    const counting = Object.create(md);
+    let parses = 0;
+    // Only the pass's own parses: the leaf pass and the rest parse without a
+    // `references` environment, and the whole-block pass always with one.
+    counting.parseInline = (src, env) => {
+      if (env && "references" in env && !("block" in env)) parses++;
+      return md.parseInline(src, env);
+    };
+    const cost = (src, edits) => {
+      const doc = parse(src);
+      const block = doc.blocks[0];
+      for (const [at, text] of edits) modelInlineSplice(block, at, at, text);
+      parses = 0;
+      const out = modelEmitLeaf(block, counting, doc);
+      return { parses, same: JSON.stringify(leaves(parse(out + "\n").blocks[0].inlines)) === JSON.stringify(leaves(block.inlines)) };
+    };
+    const prose = "AT&T said hi! snake_case and a*b & c! ".repeat(100);
+    const twoFixes = cost("a *em* `c` z\n", [[4, "\\"], [11, " " + prose + "q\\"]]);
+    check(`a long typed paragraph needing a few backslashes costs dozens of parses (${twoFixes.parses})`,
+      twoFixes.same && twoFixes.parses < 100);
+    const words = Array.from({ length: 40 }, (_, n) => `**w${n}** x`).join(" ") + "\n";
+    const edits = Array.from({ length: 40 }, (_, n) => [n * 6, "**"]).reverse();
+    const forty = cost(words, edits);
+    check(`forty bold words each with ** typed into them cost hundreds of parses, not thousands (${forty.parses})`,
+      forty.same && forty.parses < 400);
+    const right = cost("a b\n", [[3, " " + prose.trimEnd()]]);
+    check(`typed prose that already reads right costs two parses in the pass (${right.parses})`,
+      right.same && right.parses <= 3);
+
+    // Typed text that already reads right takes no backslash it does not need.
+    for (const [label, src, edits, want] of [
+      ["an intraword underscore", "a b\n", [[3, "c_d"]], "a bc_d"],
+      ["a lone star between spaces", "a b\n", [[2, "* "]], "a * b"],
+      ["an ampersand that names no entity", "a b\n", [[3, " & c"]], "a b & c"],
+      ["an exclamation with no bracket after it", "a b\n", [[3, "!"]], "a b!"],
+    ]) {
+      const { out, same } = rereads(src, edits);
+      check(`${label} is written bare (${JSON.stringify(out)})`, same && out === want);
+    }
+  }
+
   // The oracle: every text node's own content, run through `modelEscapeText`
   // and decoded back through the real parser, has to reproduce that content
   // exactly — the same fixpoint property step 3's offset space is checked

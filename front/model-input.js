@@ -1748,13 +1748,16 @@ function modelInputDrop(event) {
     // not what the engine put on the drag: measured 2026-10-01, Firefox and
     // Chrome both left an equation out of a dragged selection, so the move
     // deleted it. See modelInlineSourceRange.
-    const moved = modelInlineSourceRange(source.from.block, start, end, md);
+    // Written and read back with the document's definitions, so a reference
+    // link moves as a link and a typed `[label]` as text.
+    const env = modelReferenceEnv(doc, md);
+    const moved = modelInlineSourceRange(source.from.block, start, end, md, env);
     if (moved === null || !moved.trim()) return;
     if (modelInlineSplice(source.from.block, start, end, "") === null) return;
     // Only when the two are in the same block does taking the source out move
     // the target; anywhere else the offset still names the same place.
     if (at.block === source.from.block && at.offset > end) at = { block: at.block, offset: at.offset - (end - start) };
-    const landed = modelInputInsertBlocks(doc, at, modelParse(moved, md).blocks);
+    const landed = modelInputInsertBlocks(doc, at, modelParse(moved, md, env).blocks);
     if (landed) modelInputRestructure(doc, landed, "insertFromDrop");
     return;
   }

@@ -11996,7 +11996,7 @@ replaced by the Playwright case before it landed.
 
 Also fills `5bb2b1d` into the previous entry's header.
 
-## 2026-12-07 — An equation no longer closes inside a code span
+## 2026-12-07 — `2830d25` — An equation no longer closes inside a code span
 
 In `` costs $5 `x` y ``, a `$` typed after `x` inside the code span saved
 `` costs $5 `x$` y ``, which reopened as an equation running from the price into
@@ -12029,3 +12029,54 @@ repository's markdown files changes meaning. docs/architecture/model.md and
 docs/REWRITE.md say so, and `sw.js` goes to `v1.116`.
 
 Also fills `75639f1` into the previous entry's header.
+
+## 2026-12-07 — Every typed delimiter is judged against the whole block
+
+The last three entries closed one family a member at a time: a `$`, then a
+backtick, typed beside a neighbour changed what the neighbour meant, because
+the emitter makes typed text literal one leaf at a time and markdown pairs
+delimiters across the paragraph. The reviewers' fuzz kept finding more of it:
+`**` typed at the start of a bold word wrote `****bold`, a backslash typed at
+the end of `*em*` escaped its closer, one typed before an equation or a code
+span escaped its opener, `~~` beside a strikethrough ran into it.
+
+The whole-block pass, renamed `modelEscapeStrayDelimiters`, now takes every
+typed character that can be syntax — `*`, `_`, `~`, backticks, `$`, `\`,
+`[`, `]`, `!`, `<` and `&` — and judges it against the block's whole inline
+meaning rather than its equations and code spans alone. The target is the
+block parsed with every candidate escaped, which is what the tree holds, since
+typed text is literal; the rules the earlier entries settled carry over —
+stop, or never start, when the block already reads right, and a run typed
+together is one candidate. A typed backslash is escaped by doubling it. When
+the block does not read right, the pass starts from every candidate escaped,
+which reads right by construction, and takes escapes back in groups, right to
+left, halving a group that changes the meaning, then tries each escape left
+with its neighbour, so a typed `[x]` inside a link stays bare. Prose holds
+hundreds of harmless candidates, and the review measured the first version,
+which tried them one at a time for each fix, at 2.5 seconds for a paragraph of
+forty bold words each holding typed `**`; this one takes 67 ms, and typed text
+that already reads right costs two parses. The pass parses with the
+document's reference definitions, so a typed bracket that would make or break
+a `[text][label]` link is judged too; the format commands' readback and the
+drag get the same definitions through `modelDefinesFor`, so a Bold the save
+path can write is no longer refused beside a typed `[b]`, and a dragged
+reference link now lands as a link. Text inside an autolink is left out: a
+backslash is literal there, and escaping it wrote a different address.
+
+The `model` suite gains fifteen checks using the fuzz's own oracle, the written
+bytes reparsed and compared leaf by leaf with the tree, nine of which fail
+before; four reference-link checks read back inside the whole document; four
+Bold checks and two drag checks with definitions; and three that count the
+pass's own parses. A
+`format-marks.spec.mjs` case types `**` into a bold word with real keys. Over
+three seeds of 20,000 fuzzed edits it is never worse than before, gets 665 to
+826 more right per seed, and never writes a backslash more than before where
+both read right. What it still gets wrong, outside autolinks, is
+whitespace typed at a block's edge, trimmed on purpose, and marks whose
+delimiter can no longer flank — a space typed just inside `*e *`, a letter
+against `_e_` — which no backslash fixes. The task file lists those, the digit
+after an equation, the leaf pass inside autolinks, and a file holding
+`<http://a.com\\>` that throws when opened, as open. `sw.js` goes to
+`v1.117`.
+
+Also fills `2830d25` into the previous entry's header.

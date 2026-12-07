@@ -737,8 +737,8 @@ function modelEscapeSilentTriggers(text) {
  * paired into maths. That position depends on nothing to its right, which is
  * what makes it safe to escape and move on rather than re-deriving the whole
  * string's flanking rules from scratch. Nothing to its right *within this
- * candidate*, that is: a `$` or a backtick can still pair with one in another
- * leaf, which is `modelEscapeStrayPairs`'s question rather than this one's.
+ * candidate*, that is: a delimiter can still pair with one in another leaf,
+ * which is `modelEscapeStrayDelimiters`'s question rather than this one's.
  *
  * Assumes there is nothing left for `modelScanEscaped` to fail on — no
  * unescaped backslash-before-punctuation, no entity — which is exactly what
@@ -805,10 +805,10 @@ function modelFirstConstruct(md, candidate) {
  *
  * What this does not reach: a character that is only ambiguous alongside a
  * *sibling* node's content (two texts either side of an untouched mark, say)
- * is judged on this node's own text alone — except a `$` or a backtick,
- * which `modelInlineSource` judges again against the whole block through
- * `modelEscapeStrayPairs`, since an equation and a code span both pair
- * straight through a mark's delimiters — and a leading block marker (`#`,
+ * is judged on this node's own text alone, and `modelInlineSource` then judges
+ * every typed delimiter again against the whole block through
+ * `modelEscapeStrayDelimiters`, since markdown pairs delimiters across a
+ * paragraph — and a leading block marker (`#`,
  * `>`, a list marker) is not this function's question at all — only the
  * block emitter that places a leaf at a block's true start can answer that,
  * which is `modelEscapeLineStarts`, called from `modelEmitLeaf`.
@@ -912,8 +912,8 @@ function modelRebuildTail(token, destAttr, defines = () => true) {
  * changed, or one built fresh, has no `tail` either, and is rebuilt from its
  * token's `attrs` instead of the bytes nobody wrote yet.
  *
- * Then one pass over the whole result, because a `$` cannot be judged
- * inside its own leaf, and nor can a backtick — see `modelEscapeStrayPairs`. The pass reaches every
+ * Then one pass over the whole result, because a delimiter cannot be judged
+ * inside its own leaf — see `modelEscapeStrayDelimiters`. The pass reaches every
  * caller: the save path, the drag fragment, table cells and the format
  * commands' readback all judge the escaped result. Untouched
  * leaves are never part of it, so on a tree nothing has touched this is the
@@ -922,11 +922,11 @@ function modelRebuildTail(token, destAttr, defines = () => true) {
 function modelInlineSource(nodes, md, defines) {
   const emit = { out: "", fresh: [] };
   modelInlineSourceInto(emit, nodes, md, defines);
-  return modelEscapeStrayPairs(md, emit.out, emit.fresh);
+  return modelEscapeStrayDelimiters(md, emit.out, emit.fresh, defines);
 }
 
 // Escaped plain text, with where it landed recorded: these are the only bytes
-// `modelEscapeStrayPairs` may add a backslash to.
+// `modelEscapeStrayDelimiters` may add a backslash to.
 function modelEmitFresh(emit, md, content) {
   const start = emit.out.length;
   emit.out += modelEscapeText(md, content);
@@ -966,8 +966,13 @@ function modelInlineSourceInto(emit, nodes, md, defines) {
         break;
       case "link":
         if (node.markup === "autolink") {
+          // Inside an autolink a backslash is literal and escapes nothing, so
+          // its text is never the whole-block pass's to escape: what it would
+          // write is a different address. Its fresh ranges are dropped.
           emit.out += "<";
+          const fresh = emit.fresh.length;
           modelInlineSourceInto(emit, node.children, md, defines);
+          emit.fresh.length = fresh;
           emit.out += ">";
         } else {
           emit.out += "[";
@@ -987,97 +992,135 @@ function modelInlineSourceInto(emit, nodes, md, defines) {
 }
 
 /**
- * The second half of `modelEscapeText`, for the characters it cannot settle
- * inside a single leaf. Most constructs pair inside the mark they sit in, but
- * two scan the raw source straight through a mark's delimiters: `mathSpan`,
- * and markdown-it's `backticks` rule, which runs before emphasis is matched.
- * A fresh `$` inside `**b$**` and another after it each reparse flat alone,
- * and together `a **b$** c$` is an equation that swallows the closing `**`;
- * backticks in the same places make `` a **b`** c` `` a code span holding
- * `** c`. The same reach lets a fresh one pair with an untouched equation's
- * or code span's opener, or close an untouched price's `$` further left.
+ * The second half of `modelEscapeText`, for what it cannot settle inside a
+ * single leaf. Markdown pairs and cancels delimiters across a whole
+ * paragraph, so a character typed beside a neighbour can change what the
+ * neighbour means: `$` inside `**b$**` and another after it make an equation
+ * that swallows the `**`; backticks in the same places make a code span; `**`
+ * typed at the start of a bold word makes `****bold`; a backslash typed at
+ * the end of `*em*` escapes its closer. Each leaf alone reads right.
  *
- * So each unescaped `$` and each run of backticks in fresh text is judged
- * against the whole emitted block, by the same means `modelFirstConstruct` judges a leaf —
- * asking the real parser: if escaping it changes the block's sequence of
- * `math` and `code_inline` tokens, it was taking part in one, and it takes the
- * backslash. Leftmost first — preferring one whose escape changes which
- * pairings there are over one that changes only what a pairing holds — then
- * again from the top, until the block parses
- * as it would with every candidate escaped — and not before it is checked,
- * so a block that already parses that way gets no backslash at all. A fresh one can never belong to an equation or code span the
- * tree holds, since those are emitted from `math` and `code-span` nodes, so
- * any that matters is one that should not. An image's alt is walked too,
- * since its children can hold either. Only fresh bytes are candidates, which
- * is what keeps an untouched leaf's `raw` — and D1 — intact: where a `$` in an
- * untouched leaf and a fresh one pair, it is the fresh one that is escaped. A
- * leaf that was edited is fresh as a whole, though, so an older `$` in it is a
- * candidate too, and leftmost-first may escape that one instead.
+ * So every unescaped character in fresh text that can be syntax — the
+ * emphasis and strikethrough runs, backticks, `$`, a backslash, brackets, `!`,
+ * `<` and `&` — is judged against the whole emitted block, by asking the real
+ * parser. The target is the block parsed with every candidate escaped, which
+ * is what the tree holds: typed text is literal. A block that already parses
+ * to the target is written as it stands, for two parses. One that does not
+ * starts from every candidate escaped, which is right by construction, and
+ * takes back each escape the block does not need: a group of candidates at a
+ * time, right to left, kept unescaped when the block still parses to the
+ * target and halved when it does not, then each escape left once more with
+ * its escaped neighbour, for a pair such as `[x]` that only reads right bare
+ * together. Prose that needs a few backslashes
+ * among hundreds of harmless candidates costs a few dozen parses, not one per
+ * candidate per fix; and it is the leftmost of a pair that keeps its
+ * backslash, since the right is tried first.
  *
- * Not reached: a `$` typed inside a code span can close a price to its left,
- * which no backslash inside the span can prevent. It is open in
- * docs/REWRITE.md, slice 2, step 4.
+ * The parse knows the document's reference definitions, through
+ * `defines.labels`, so a typed bracket that would make or break a
+ * `[text][label]` link is judged too. With no document it parses without
+ * them.
  *
- * Costs nothing on the common path: no fresh `$` or backtick, no parse.
+ * A candidate is a unit: one character, or a whole run of `*`, `_`, `~` or
+ * backticks typed side by side, since each is read as one delimiter run and
+ * escaping part of a run frees the rest to pair. A backslash is escaped by
+ * doubling it, the same insertion; one already escaping the typed punctuation
+ * after it is an escape the leaf's own pass wrote, and is skipped with it.
+ *
+ * Only fresh bytes are candidates, which is what keeps an untouched leaf's
+ * `raw` — and D1 — intact. A leaf that was edited is fresh as a whole, so an
+ * older character in it is a candidate too, and may be the one escaped.
+ *
+ * Not reached: a digit typed straight after an equation, `$x$5`, which no
+ * backslash can fix; and text inside an autolink, where a backslash is literal
+ * and which is never fresh here. Both are open in
+ * tasks/typed-delimiters-whole-block.md.
+ *
+ * Costs nothing when nothing typed can be syntax, and two parses when what
+ * was typed already reads right.
  */
-function modelEscapeStrayPairs(md, source, fresh) {
-  // A candidate is a unit: one `$`, or a whole run of backticks typed side by
-  // side, since the code-span rule reads a run as one delimiter. Escaping one
-  // backtick of a run leaves the rest a shorter run free to pair with
-  // something else, so a run is escaped whole or not at all.
+const MODEL_STRAY_DELIMITERS = "*_~`$\\[]!<&";
+const MODEL_DELIMITER_RUNS = "*_~`";
+
+function modelEscapeStrayDelimiters(md, source, fresh, defines) {
+  const isEscaped = (at) => {
+    let slashes = 0;
+    while (at - slashes - 1 >= 0 && source[at - slashes - 1] === "\\") slashes++;
+    return slashes % 2 === 1;
+  };
   let candidates = [];
   for (const [start, end] of fresh) {
     for (let i = start; i < end; i++) {
-      if (source[i] !== "$" && source[i] !== "`") continue;
-      let slashes = 0;
-      while (i - slashes - 1 >= 0 && source[i - slashes - 1] === "\\") slashes++;
-      if (slashes % 2) continue;
+      const ch = source[i];
+      if (!MODEL_STRAY_DELIMITERS.includes(ch) || isEscaped(i)) continue;
+      if (ch === "\\" && i + 1 < end && /[!-/:-@[-`{-~]/.test(source[i + 1])) {
+        i++; // an escape the leaf's own pass wrote: the pair is settled
+        continue;
+      }
       const unit = [i];
-      if (source[i] === "`") while (i + 1 < end && source[i + 1] === "`") unit.push(++i);
+      if (MODEL_DELIMITER_RUNS.includes(ch)) while (i + 1 < end && source[i + 1] === ch) unit.push(++i);
       candidates.push(unit);
     }
   }
   if (!candidates.length) return source;
 
-  const collect = (tokens, into, withContent) => {
+  const labels = defines && defines.labels ? defines.labels() : null;
+  const references = {};
+  for (const label of labels || []) references[label] = { href: "", title: "" };
+
+  // A description of what the block means: every token but text, with its
+  // markup, its content where that is code or maths, and its destination;
+  // text between them joined, so an escaped literal reads as the bare one.
+  const describe = (tokens, into) => {
     for (const token of tokens || []) {
-      if (token.type === "math" || token.type === "code_inline") {
-        into.push(token.type, token.markup);
-        if (withContent) into.push(token.content);
+      if (token.type === "text" || token.type === "text_special") {
+        if (typeof into.at(-1) === "string") into[into.length - 1] += token.content;
+        else into.push(token.content);
+        continue;
       }
-      if (token.children) collect(token.children, into, withContent);
+      const entry = [token.type, token.markup];
+      if (token.type === "code_inline" || token.type === "math" || token.type === "html_inline") entry.push(token.content);
+      if (token.attrs) entry.push(token.attrs.map((a) => a.join("=")).join(" "));
+      into.push(entry);
+      if (token.children) describe(token.children, into);
     }
     return into;
   };
-  const signature = (text, withContent) =>
-    JSON.stringify(collect(md.parseInline(text, {})[0]?.children, [], withContent));
-  const pairs = (text) => signature(text, true);
-  const shape = (text) => signature(text, false);
-  const escapeAt = (text, at) => text.slice(0, at) + "\\" + text.slice(at);
-  const escapeUnit = (text, unit) => unit.reduceRight(escapeAt, text);
+  const meaning = (text) => JSON.stringify(describe(md.parseInline(text, { references })[0]?.children, []));
 
-  // The target is the block as it parses with every candidate escaped: what
-  // the tree holds, as near as backslashes can get. Escaping stops the moment
-  // the block parses that way, and is not started on a block that already
-  // does, so a candidate is escaped only where it pairs into something.
-  const target = pairs(candidates.reduceRight(escapeUnit, source));
-  let current = pairs(source);
-  for (;;) {
-    if (current === target) return source;
-    // A unit inside a wrong pairing changes only what it holds when escaped,
-    // so one whose escape changes which pairings there are goes first, and
-    // the leftmost that changes anything only when none does.
-    const before = shape(source);
-    let index = candidates.findIndex((unit) => shape(escapeUnit(source, unit)) !== before);
-    if (index < 0) index = candidates.findIndex((unit) => pairs(escapeUnit(source, unit)) !== current);
-    if (index < 0) return source;
-    const [unit] = candidates.splice(index, 1);
-    source = escapeUnit(source, unit);
-    current = pairs(source);
-    candidates = candidates.map((other) =>
-      other.map((pos) => pos + unit.filter((at) => at < pos).length)
-    );
+  // The source with the escaped units' backslashes put in, in one walk.
+  const escaped = candidates.map(() => true);
+  const write = () => {
+    const at = new Set();
+    candidates.forEach((unit, n) => { if (escaped[n]) unit.forEach((pos) => at.add(pos)); });
+    let out = "";
+    for (let i = 0; i < source.length; i++) out += (at.has(i) ? "\\" : "") + source[i];
+    return out;
+  };
+
+  const target = meaning(write());
+  if (meaning(source) === target) return source;
+  const relax = (from, to) => {
+    for (let n = from; n < to; n++) escaped[n] = false;
+    if (meaning(write()) === target) return;
+    for (let n = from; n < to; n++) escaped[n] = true;
+    if (to - from === 1) return;
+    const mid = (from + to) >> 1;
+    relax(mid, to);
+    relax(from, mid);
+  };
+  relax(0, candidates.length);
+  // Halving can split a pair that only reads right bare together — `[x]`
+  // typed inside a link's text, where either bracket alone breaks the link —
+  // so each escape left is tried once more with the next one left after it.
+  const left = escaped.flatMap((on, n) => (on ? [n] : []));
+  for (let k = left.length - 1; k > 0; k--) {
+    const [a, b] = [left[k - 1], left[k]];
+    if (!escaped[a] || !escaped[b]) continue;
+    escaped[a] = escaped[b] = false;
+    if (meaning(write()) !== target) escaped[a] = escaped[b] = true;
   }
+  return write();
 }
 
 // The one character an atom occupies in the offset space below: U+FFFC OBJECT
@@ -2064,6 +2107,23 @@ function modelReferenceLabels(doc, md) {
 }
 
 /**
+ * A `defines` for `modelInlineSource` from a reference `env` such as
+ * `modelReferenceEnv` builds, for a caller that holds the env and not the
+ * document: the format commands' readback and the drag. It answers what the
+ * save path's own `defines` answers, and hands the labels to the whole-block
+ * pass the same way, so the two judge a tree alike. Undefined with no env,
+ * which leaves every label taken as defined and the pass parsing without
+ * definitions, as before.
+ */
+function modelDefinesFor(env, md) {
+  if (!env || !env.references) return undefined;
+  const labels = new Set(Object.keys(env.references));
+  const defines = (label) => labels.has(md.utils.normalizeReference(label));
+  defines.labels = () => labels;
+  return defines;
+}
+
+/**
  * The document's reference definitions as markdown-it's own `env`, for parsing
  * one block's inline source on its own and still resolving `[text][label]`.
  * The same search as `modelReferenceLabels`, keeping what each definition says
@@ -2285,6 +2345,13 @@ function modelEmitLeaf(block, md, doc, width = 0) {
     if (labels === null) labels = modelReferenceLabels(doc, md);
     return labels.has(md.utils.normalizeReference(label));
   };
+  // The labels themselves, for the whole-block pass to parse with: null when
+  // there is no document to ask, where `defines` can only say yes.
+  defines.labels = () => {
+    if (!doc) return null;
+    if (labels === null) labels = modelReferenceLabels(doc, md);
+    return labels;
+  };
 
   let content = modelInlineSource(block.inlines, md, defines);
   // An ATX heading is one line that starts after its own `#`, so nothing in it
@@ -2493,6 +2560,13 @@ function modelTableLines(table, md, doc) {
     if (!doc) return true;
     if (labels === null) labels = modelReferenceLabels(doc, md);
     return labels.has(md.utils.normalizeReference(label));
+  };
+  // The labels themselves, for the whole-block pass to parse with: null when
+  // there is no document to ask, where `defines` can only say yes.
+  defines.labels = () => {
+    if (!doc) return null;
+    if (labels === null) labels = modelReferenceLabels(doc, md);
+    return labels;
   };
   const rows = modelTableRows(table);
   const cellText = (cell) =>
@@ -4522,7 +4596,7 @@ function modelSetMark(block, from, to, kind, on, md, spell, env) {
   }
 
   const readable = (tree) => {
-    const parsed = md.parseInline(modelInlineSource(tree, md), { references: (env && env.references) || {} });
+    const parsed = md.parseInline(modelInlineSource(tree, md, modelDefinesFor(env, md)), { references: (env && env.references) || {} });
     const again = parsed[0] ? modelInlines({ inline: parsed[0] }, md) : [];
     return modelMarkSignature(again) === modelMarkSignature(tree);
   };
@@ -4727,7 +4801,7 @@ function modelInlineSignature(nodes) {
 // Whether the parser reads `tree`'s source back as the same text, marks and
 // links. The judge every command here answers to.
 function modelInlineReadable(tree, md, env) {
-  const parsed = md.parseInline(modelInlineSource(tree, md), { references: (env && env.references) || {} });
+  const parsed = md.parseInline(modelInlineSource(tree, md, modelDefinesFor(env, md)), { references: (env && env.references) || {} });
   const again = parsed[0] ? modelInlines({ inline: parsed[0] }, md) : [];
   return modelInlineSignature(again) === modelInlineSignature(tree);
 }
@@ -8343,13 +8417,15 @@ function modelCloneInlinesInto(nodes, seen) {
  * then goes through the same parse every paste does — the tokens come from the
  * parser, slice 4's rule — and an inline tree's source re-parses to itself,
  * which the oracle sweep already proves. Works on a clone, since splitting
- * mutates the nodes it splits. Null for a block with no inline tree.
+ * mutates the nodes it splits. Null for a block with no inline tree. Given the
+ * document's reference `env`, it writes what the drop will read back with
+ * the same definitions.
  */
-function modelInlineSourceRange(block, from, to, md) {
+function modelInlineSourceRange(block, from, to, md, env) {
   if (!block.inlines) return null;
   const nodes = modelCloneInlinesInto(block.inlines, new Map());
   const before = modelInlineSplit(nodes, to).head;
-  return modelInlineSource(modelInlineSplit(before, from).tail, md);
+  return modelInlineSource(modelInlineSplit(before, from).tail, md, modelDefinesFor(env, md));
 }
 
 function modelForkBlock(block, parent) {

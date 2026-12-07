@@ -1592,3 +1592,35 @@ Source: [tasks/typed-dollar-whole-block.md](../tasks/typed-dollar-whole-block.md
 **Why** — it only stops the line wrapper wrapping a line, so where it now says "maths" and the parser does not, a line is left unwrapped, which is the safe way to disagree; repeating a scanner to save a wrap is weight with nothing behind it.
 
 Source: [tasks/typed-dollar-whole-block.md](../tasks/typed-dollar-whole-block.md)
+
+## D77 · 2026-12-07 · Typed delimiters are judged on the block's whole inline meaning
+
+**Decision** — the whole-block pass takes every typed character that can be syntax as a candidate, and judges against a description of every inline token — type, markup, code and maths content, attributes, and the text between them — with the target the block parsed with every candidate escaped.
+**Rejected** — one signature per construct, extended as each was found (equations, then code spans), which is how the class kept reopening; the rendered HTML as the signature, which in the app would render every equation through the maths library on each try.
+**Why** — typed text is literal, so the right reading is always the all-escaped one, and comparing against it whole catches any construct a typed character disturbs, including ones nobody has listed yet.
+
+Source: [tasks/typed-delimiters-whole-block.md](../tasks/typed-delimiters-whole-block.md)
+
+## D78 · 2026-12-07 · Text inside an autolink is never the whole-block pass's
+
+**Decision** — an autolink's text is emitted without recording it as fresh, so no candidate lies inside one.
+**Rejected** — letting the pass judge it, which doubled a typed backslash and wrote a different address, since a backslash is literal inside `<…>`.
+**Why** — escaping exists to make a character literal, and inside an autolink everything already is; the leaf pass's own backslashes there are the separate open item below.
+
+Source: [tasks/typed-delimiters-whole-block.md](../tasks/typed-delimiters-whole-block.md)
+
+## D79 · 2026-12-07 · The pass starts from everything escaped and takes back what it can
+
+**Decision** — when typed text does not already read right, the pass starts from every candidate escaped, which reads right by construction, and takes escapes back right to left a group at a time, halving a group that changes the meaning, then tries each escape left together with the next one left; it parses with the document's reference definitions.
+**Rejected** — the leftmost-first search that preceded it, which tried every remaining candidate for each fix and took 2.5 s on a paragraph of forty bold words each holding typed `**`, now that every typed `_`, `&`, `!` and `*` is a candidate; parsing with no definitions, which cannot see a typed bracket making or breaking a `[text][label]` link.
+**Why** — prose holds hundreds of harmless candidates and a few that matter, so asking about groups finds the few in a few dozen parses, and the final pair pass keeps a typed `[x]` bare where either bracket alone would break the link around it.
+
+Source: [tasks/typed-delimiters-whole-block.md](../tasks/typed-delimiters-whole-block.md)
+
+## D80 · 2026-12-07 · A drop is parsed with the document's reference definitions
+
+**Decision** — a drag inside the editor writes its fragment and parses the drop with `modelReferenceEnv(doc, md)`, so a dragged `[text][label]` link lands as a link.
+**Rejected** — keeping the drop's parse without definitions, where a dragged reference link landed as the flat text `[l][b]` and the whole-block pass, judging with definitions, would disagree with the parse that reads its output.
+**Why** — the fragment is written and read back by the same rules only if both know the same labels, and a link moving as a link is what a person dragging it expects; a paste from outside keeps its own path.
+
+Source: [tasks/typed-delimiters-whole-block.md](../tasks/typed-delimiters-whole-block.md)

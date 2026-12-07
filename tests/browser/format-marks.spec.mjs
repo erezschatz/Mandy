@@ -133,6 +133,16 @@ test("two typed backticks either side of a bold word save as text, not a code sp
   expect(await markdown(page)).toBe("a **b\\`** c`\n");
 });
 
+// Every typed delimiter is judged against the whole paragraph: stars typed
+// into a bold word would otherwise run into the word's own `**`.
+test("stars typed into a bold word stay text, and the word stays bold", async ({ page }) => {
+  await open(page, "Alpha **beta** gamma.\n");
+  await doubleClickWord(page, 0, "beta");
+  await page.keyboard.type("**beta");
+  await expect(paragraph(page).locator("strong")).toHaveText("**beta");
+  expect(await markdown(page)).toBe("Alpha **\\*\\*beta** gamma.\n");
+});
+
 // The Format menu says which marks are on where the caret is, stamped as it
 // opens. Found missing by the Firefox hand run on 2026-10-24: with the caret
 // in bold text, or a Bold pending at a bare caret, nothing said so.
