@@ -11807,7 +11807,7 @@ properties. CLAUDE.md is 828 lines. `docs/architecture/model.md`'s pointer to
 editable export's `ASSETS` now name the new file. Also fills `d8f057a` into the
 previous entry's header.
 
-## 2026-12-07 — CLAUDE.md split, stage 4: the menus, the format bar, the outline and notifications move out
+## 2026-12-07 — `915f335` — CLAUDE.md split, stage 4: the menus, the format bar, the outline and notifications move out
 
 The fourth stage of tasks/claude-md-split.md moves "The menu bar", "The format
 bar", "The outline" and "Notifications", 442 lines, to
@@ -11827,3 +11827,19 @@ outline outside the editor, and `notify` in place of `alert()`. CLAUDE.md is
 418 lines. The outline pointers in `docs/architecture/documents.md` and
 docs/ROADMAP.md, and docs/MARKDOWN.md's to the menu inventory, now name the
 new file. Also fills `9dea77b` into the previous entry's header.
+
+## 2026-12-07 — CLAUDE.md split, stage 5: the core condensed
+
+The last stage of tasks/claude-md-split.md condenses what stayed in CLAUDE.md.
+The editing-core preamble says what the core is, where its design and status
+are, D7, and what `legacy-storage.js` and the spike are; the dates and hashes
+of the two merges to `main` are in docs/REWRITE.md, which already held them.
+The load order is a list of what depends on what, now including the two
+orderings that had been only in the moved sections — `tabs.js` before
+`file-api.js`, and `static-export.js` after `app.js` — and the `model` prefix
+and the export modules' `const`s as collision cases. The
+registries lose their two paragraphs of history about `model.js` and
+`model-input.js` joining them, which the load order now carries, and name
+every module deliberately left out of `ASSETS`. docs/SPEC.md no longer
+mentions subsystems still in CLAUDE.md. CLAUDE.md is 394 lines, from 2,702.
+Also fills `915f335` into the previous entry's header.

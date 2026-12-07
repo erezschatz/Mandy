@@ -53,8 +53,8 @@ Rewriting `docs/architecture/model.md` as a description of what runs now,
 rather than of how each stage arrived, is a later task: done in the same
 commit as the move, nobody could check the move.
 
-- [ ] CLAUDE.md is under 500 lines, `wc -l CLAUDE.md`
-- [ ] Every line removed from CLAUDE.md is in a `docs/architecture/` file or is
+- [x] CLAUDE.md is under 500 lines, `wc -l CLAUDE.md`
+- [x] Every line removed from CLAUDE.md is in a `docs/architecture/` file or is
   replaced by a summary that points to one, checked by the reader of each stage
 
 ## Decisions
@@ -327,3 +327,43 @@ model.md.
 - [x] The eleven bullets the summary already carries → unchanged
 
 **Not asked** — Summarising the rest of interface.md.
+
+## What was done
+
+2026-12-07, stage 5: **done.** The preamble, the load order and the
+registries condensed in place, with nothing moved out. The preamble keeps what
+the core is, REWRITE.md as design and status, D6, D7, `legacy-storage.js` and
+the spike; the merge dates and hashes it dropped are in docs/REWRITE.md. The
+load order became a list, and gained two orderings that were only in the
+moved sections (`tabs.js` before `file-api.js`, and `static-export.js` after
+`app.js`; after `outline.js` it already said) and two collision cases (the `model` prefix, the
+export modules' `CLOSE` and `DOC_CLOSE`). The registries dropped the history
+of `model.js` and `model-input.js` joining them, which the load order carries,
+and name every module deliberately left out of `ASSETS`. docs/SPEC.md points to
+`docs/architecture/` and to CLAUDE.md for the rules and the load order.
+CLAUDE.md is 394 lines, from 2,702; both acceptance boxes hold. Rewriting
+`docs/architecture/model.md` as a description of what runs now is the later
+task the plan names, not started. No code changed, so no suite was run.
+
+The review below found the record counting `static-export.js` after
+`outline.js` as a new ordering, which the old text already stated; the record
+and the CHANGELOG now name two.
+
+Reviewed by: a read-only subagent that had not seen the work, against the staged diff, briefed with docs/reviewer.md. It checked every stated ordering against front/index.html and html-export.js's ASSETS, the absent modules against ASSETS, the collision cases, that what was dropped is in REWRITE.md or docs/architecture/, every link, and both acceptance boxes; its one finding is the last Review section below.
+
+Status: done
+
+## Review · 2026-12-07, stage 5
+
+### The record counts an ordering as new that the old text already stated
+
+**Found** — stage 5's record and the CHANGELOG entry said three orderings
+were new to CLAUDE.md; `static-export.js` after `outline.js` was already there.
+
+**Done when**
+
+- [x] The stage 5 record names as new to CLAUDE.md only the orderings HEAD's CLAUDE.md did not state → `tabs.js` before `file-api.js`, and `static-export.js` after `app.js`
+- [x] The CHANGELOG entry's description of the same orderings → agrees with the record
+- [x] The record's other claims → unchanged
+
+**Not asked** — Any change to CLAUDE.md's text itself.

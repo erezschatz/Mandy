@@ -4,8 +4,7 @@ The *what*, kept short on purpose. **When this file and the code disagree, fix
 one of them in the same commit.** How the code works — the load order, the model,
 the save path, every decision about a mechanism — is in
 [architecture/](architecture/), one file per subsystem, with the rules every
-change needs in [CLAUDE.md](../CLAUDE.md); a subsystem not yet moved there is
-still in CLAUDE.md's Architecture section. And the editing-core rewrite is designed in
+change needs and the load order in [CLAUDE.md](../CLAUDE.md). And the editing-core rewrite is designed in
 [REWRITE.md](REWRITE.md). This file points at them rather than repeating them.
 
 ## Why this project exists

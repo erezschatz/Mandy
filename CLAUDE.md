@@ -4,36 +4,25 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## The editing core
 
-`main` carries TODO 3.1, the editing-core rewrite, built on the `rewrite`
-branch and merged back at the end of stage 4. **The rewrite has replaced the
-core.** The document is a markdown model ([front/model.js](front/model.js)),
-the DOM is rendered from it, and the input layer ([front/model-input.js](front/model-input.js))
-cancels every `beforeinput` and makes the edit itself. There is no
-`execCommand` editing, no flag and no second core: the old one was deleted in
-stage 4's slice 5. The model writes the file, and the autosave holds the
-markdown a save would write. The sections below describe that.
+The document is a markdown model ([front/model.js](front/model.js)), the DOM
+is drawn from it, and the input layer ([front/model-input.js](front/model-input.js))
+cancels every `beforeinput` and makes the edit itself. That is TODO 3.1, the
+editing-core rewrite, which replaced the old `execCommand` core on `main` on
+2026-11-19 (D8); stage 5, the fallout, happens on `main`.
+[docs/REWRITE.md](docs/REWRITE.md) is the design, the plan, the history and —
+in "Where each stage stands" — the running status, updated as part of each
+landing. Read it before starting anything on the core. D6 is why this is 1.0
+work.
 
-[docs/REWRITE.md](docs/REWRITE.md) is the design, the plan, and — in its "Where
-each stage stands" section — the running status, one line per stage, updated
-as part of each landing. Read it before starting anything on the core. D6 in
-[docs/DECISIONS.md](docs/DECISIONS.md) is why this is 1.0 work.
+**D7 governs how `main`'s code is treated**: a change that fixes something or
+makes a workaround unnecessary is the work; carrying the old core's compromises
+into the new one is not.
 
-**It went back to `main` twice** — at the end of stage 1 and at the end of
-stage 4, per **D8**: the first at `5322693`, 2026-09-18, and the second on
-2026-11-19. The second is the irreversible one, because the first load after it
-converts a browser's old HTML autosave to markdown
-([front/legacy-storage.js](front/legacy-storage.js)). Stage 5, the fallout,
-happens on `main`.
-
-**D7 still governs how `main`'s code is treated from here.** A change that
-fixes something or makes a workaround unnecessary is the work; what must not
-happen is carrying the old core's compromises into the new one.
-
-Two things the rewrite brought are not the editor: [spike/block-model.html](spike/block-model.html),
-stage 0's throwaway gate — passed by hand in Blink, Gecko and WebKit on
-2026-09-10 and not the first draft of anything in `front/` — and
-`front/legacy-storage.js`, which converts the old autosave once and holds the
-old core's save path for that alone. It is deleted when stage 5 closes.
+[front/legacy-storage.js](front/legacy-storage.js) converts a browser's old
+HTML autosave to markdown once, and holds the old core's save path for that
+alone; it is deleted when stage 5 closes. [spike/block-model.html](spike/block-model.html)
+is stage 0's gate, kept as its record, and not the first draft of anything in
+`front/`.
 
 ## Commands
 
@@ -224,41 +213,39 @@ Every file in `front/` is a plain `<script>` tag in [index.html](front/index.htm
 so all top-level `const`s and functions are globals shared across files. There
 are no imports. Consequences that bite:
 
-- **Load order in `index.html` is load-bearing.** `toolbar.js` must come
-  **first**: it defines `onToolbarAction`, which every other module calls at
-  top level. Toolbar *buttons* no longer need to exist by then — clicks are
-  delegated (see below) — but non-toolbar elements are still grabbed at load,
-  so `#editor`, `#formatBar` and the file dialog must be in the markup.
-  `notify.js` comes next and is depended on the same way: every module below
-  reports its failures through `notify` / `ask`, so it must be defined before
-  any of their handlers run.
-  After that: `markdown-parser.js` defines `configureMarkdownParser`, which
-  `app.js` calls at top level on the markdown-it instance it builds — so it must
-  be *before* `app.js` in both bundles, and a bundle that gets that backwards
-  throws on load and takes the whole editor with it, which is why the `latex`
-  suite checks the order in both;
-  `markdown-style.js` defines `sniffMarkdownStyle`, `wrapMarkdownLine` and the
-  table formatter, which `app.js` and `model.js` call;
-  `model.js` calls `wrapMarkdownLine` and `hasMathSpan` rather than carrying a
-  second copy of either, so it sits after `markdown-style.js` — at emit time
-  rather than at load, so it only has to be *present*, but the dependency is
-  real and the model suite loads the two in that order for the same reason;
-  `app.js` defines `editor`, `md`, the Turndown service, `documentMarkdown`
-  and the two doors a document arrives through, all of which call into
-  `model.js` at run time, so it follows it;
-  `model-input.js` reads `editor` and `md` at load, so it follows `app.js`;
-  `undo.js` binds to `editor` and so must follow `app.js`;
-  `legacy-storage.js` converts the old autosave at its own load, with app.js's
-  Turndown service, before `tabs.js` and `file-api.js` read storage at theirs,
-  so it sits between them;
-  `outline.js` defines `outlineIsOpen`, `outlineEntries` and `buildNestedList`,
-  which `static-export.js` calls at export time;
-  `renderers.js` defines `renderAfterModel`, which the model's render calls, and
-  `stampLatexSource`;
-  `lazy-load.js` defines the `ensure*` loaders. Later files call these freely.
+- **Load order is load-bearing**, in `index.html` and in `html-export.js`'s
+  `ASSETS` alike. What depends on what:
+  - **`toolbar.js` first**: it defines `onToolbarAction`, which every module
+    calls at top level. Non-toolbar elements are grabbed at load, so
+    `#editor`, `#formatBar` and the file dialog must be in the markup.
+  - **`notify.js` next**: every module reports its failures through `notify` /
+    `ask`.
+  - **`markdown-parser.js` before `app.js`**, which calls
+    `configureMarkdownParser` at top level; a bundle that gets it backwards
+    throws on load and takes the editor with it (the `latex` suite checks both
+    bundles).
+  - **`markdown-style.js` before `model.js`**, which calls `wrapMarkdownLine`
+    and `hasMathSpan` at emit time; the `model` suite loads them in that order
+    too. **`model.js` before `app.js`**, whose doors and `documentMarkdown`
+    call into it.
+  - **`app.js` before `model-input.js`**, which reads `editor` and `md` at
+    load, **and before `undo.js`**, which binds to `editor`. `model-input.js`
+    calls `undo` / `redo` only at event time, feature-tested, so it may sit
+    before `undo.js`.
+  - **`legacy-storage.js` after `app.js`**, whose Turndown service it uses at
+    load, **and before `tabs.js` and `file-api.js`**, which read storage at
+    theirs. **`tabs.js` before `file-api.js`**, which reads the open file's
+    path at load and must be handed the active tab's key by then.
+  - **`static-export.js` after `app.js` and `outline.js`**, whose
+    `headingAnchors`, `outlineIsOpen`, `outlineEntries` and `buildNestedList`
+    it calls. `renderers.js` defines `renderAfterModel`, which the model's
+    render calls, and `lazy-load.js` the `ensure*` loaders; later files call
+    these freely.
 - **Global-name collisions are real bugs, not hypotheticals.** `file-api.js`
   names its function `saveFileAs` rather than `saveAs` because FileSaver.js
-  claims that global. Check for collisions before naming anything at top level.
+  claims that global, and every model function is prefixed `model`. Check for
+  collisions before naming anything at top level, including a `const` in an
+  export module (`CLOSE` against `DOC_CLOSE`).
 - `theme-manager.js` and `docx-export.js` are indented as if still inside
   `<script>` blocks — they were extracted from `index.html`. Leave the
   indentation alone unless reformatting the whole file.
@@ -279,24 +266,13 @@ in a way that only shows up later:
 Bump `VERSION` in [sw.js](front/sw.js) when the shell changes; `activate` deletes
 caches whose names don't match.
 
-**`model.js` joined all three on 2026-09-20**, in stage 2's slice 1: for the
-editor to draw from the model the app has to load the model, and an editable
-export needs it in `ASSETS` too or it ships a dead editor. Its place in the
-load order is load-bearing in one direction: **after `markdown-style.js`**,
-whose `wrapMarkdownLine` and `hasMathSpan` it calls rather than carrying a
-second copy of either.
-
-[model-input.js](front/model-input.js) joined all three with slice 3, and sits
-**after `app.js`**, whose `editor` and `md` it reads at its own load time. It
-sits *before* `undo.js` and calls `undo` / `redo` anyway: the call is at event
-time, so the function only has to be **present** in the bundle rather than
-defined by then — and it is feature-tested besides, because one bundle
-(`front/input-check.html`) deliberately lacks it.
-
 Skipping a registry is otherwise a bug, and where it is deliberate the reason is
 written down — `tabs.js` is absent from `ASSETS` because an exported document
-holds one document and has no file API, and `legacy-storage.js` because an
-exported document never reads the autosave.
+holds one document and has no file API, `legacy-storage.js` because an
+exported document never reads the autosave, and `file-api.js`,
+`theme-manager.js`, `pdf-export.js` and `docx-export.js` for the reasons in
+[docs/architecture/documents.md](docs/architecture/documents.md)'s exports
+section.
 
 ### The document model
 
