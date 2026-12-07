@@ -360,9 +360,24 @@ The decisions in its structure:
   `modelInlineSource` gets the pass — the save path, the drag fragment, table
   cells and the format commands' readback. Open, in
   tasks/typed-delimiters-whole-block.md: a digit typed straight after an
-  equation (`$x$5`), which no backslash fixes; and a mark whose delimiter can
-  no longer flank, from a space typed just inside it (`*e *`) or a letter
-  typed against an `_` mark (`a_e_`).
+  equation (`$x$5`), which no backslash fixes.
+- **A mark's delimiters are written where they can flank.** No backslash
+  makes a delimiter open or close, so the emitter itself keeps them readable
+  when text is typed at a mark's edge: whitespace and line breaks at a mark's
+  inner edges are written outside its delimiters, through nested marks
+  (`modelPeelMarkEdge`), so a space typed at the end of `**b**` saves as
+  `**b** `; and an `_` mark that a letter or digit reaches on both sides of an
+  edge is written with `*` once the whole block is written
+  (`modelRespellMarks`, `modelMarkSpelling`'s rule), and two marks of one
+  kind whose delimiters then touch in the same character are written as one,
+  since `*a**b*` closes neither: `modelJoinMarks` joins them in a copy of the
+  tree and the block is written again until nothing touches, so marks inside
+  them brought together are joined too. The tree is not changed,
+  so the caret stays inside the mark and the next word typed is in it too;
+  the space reads back outside the mark, which no one can see (D3). Open, in
+  tasks/typed-flanking-marks.md: a delimiter with a letter outside it and
+  punctuation inside — typed (`w*e.*w`) or another mark's delimiter
+  (`z~~*b*~~`) — which no delimiter can spell.
 - **Text inside an autolink is literal, both ways.** Inside `<…>` a
   backslash escapes nothing, and the parser hands back the address with its
   percent-escapes and a punycode host decoded, so neither the escape scan nor

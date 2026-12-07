@@ -932,9 +932,135 @@ function modelRebuildTail(token, destAttr, defines = () => true) {
  * concatenation and nothing more.
  */
 function modelInlineSource(nodes, md, defines) {
-  const emit = { out: "", fresh: [] };
-  modelInlineSourceInto(emit, nodes, md, defines);
-  return modelEscapeStrayDelimiters(md, emit.out, emit.fresh, defines);
+  // A block whose written marks come to touch is written again from a copy of
+  // the tree with each touching pair joined into one mark (`modelJoinMarks`),
+  // until none touch; joining two can bring the marks inside them together.
+  // Each pass joins at least one pair, so it ends; a pass that can join none
+  // writes what it has.
+  let tree = nodes;
+  for (;;) {
+    const emit = { out: "", fresh: [], marks: [] };
+    modelInlineSourceInto(emit, tree, md, defines);
+    const joints = modelRespellMarks(emit);
+    const joined = joints.length ? modelJoinMarks(tree, joints) : tree;
+    if (joined === tree) return modelEscapeStrayDelimiters(md, emit.out, emit.fresh, defines);
+    tree = joined;
+  }
+}
+
+// The whitespace and line breaks at one edge of a mark's contents — the front
+// when `side` is negative, the back when positive — split off without
+// touching the tree: `core` is the contents without them, with copies where a
+// leaf or a nested mark was cut, and `peeled` is what came off, in document
+// order. A nested mark is peeled through, so `***e ***` gives up its space to
+// both marks. What counts is the spelling that will be written: a leaf with
+// recorded bytes is cut by its `raw`, since only whitespace actually written
+// beside a delimiter stops it.
+function modelPeelMarkEdge(nodes, side) {
+  const core = nodes.slice();
+  let peeled = [];
+  const edge = side < 0 ? /^[\p{Zs}\t]+/u : /[\p{Zs}\t]+$/u;
+  const add = (more) => { peeled = side < 0 ? peeled.concat(more) : more.concat(peeled); };
+  while (core.length) {
+    const index = side < 0 ? 0 : core.length - 1;
+    const node = core[index];
+    if (node.kind === "softbreak" || node.kind === "hardbreak") {
+      core.splice(index, 1);
+      add([node]);
+      continue;
+    }
+    if (node.children && MODEL_MARK_KINDS.has(node.kind)) {
+      const inner = modelPeelMarkEdge(node.children, side);
+      add(inner.peeled);
+      if (!inner.core.length) { core.splice(index, 1); continue; }
+      if (inner.peeled.length) core[index] = Object.assign({}, node, { children: inner.core, origin: node.origin || node });
+      break;
+    }
+    if (node.kind !== "text") break;
+    const spelling = node.raw ?? node.content;
+    const space = spelling.match(edge);
+    const typed = node.content.match(edge);
+    if (!space || !typed) break;
+    if (space[0] === spelling) {
+      core.splice(index, 1);
+      add([node]);
+      continue;
+    }
+    const cut = (text, length) => side < 0 ? text.slice(length) : text.slice(0, text.length - length);
+    core[index] = Object.assign({}, node, {
+      content: cut(node.content, typed[0].length),
+      raw: node.raw == null ? null : cut(node.raw, space[0].length),
+    });
+    add([{ kind: "text", content: typed[0], raw: node.raw == null ? null : space[0] }]);
+    break;
+  }
+  return { core, peeled };
+}
+
+// An `_` mark that a letter or digit reaches on both sides of one of its
+// edges cannot open or close there, so it is written with `*`, which can —
+// `modelMarkSpelling`'s rule, which `modelSetMark` applies when a mark is
+// made, applied here to the whole written block because a letter typed
+// outside the mark is only next to it once both are written.
+//
+// Then it hands back the pairs of marks of one kind whose delimiters now
+// touch — the closer of one straight before the opener of the next, in the
+// same character — since the runs would join into one that closes neither:
+// `*a**b*` reads back as one italic `a**b`. `modelInlineSource` writes each
+// pair as one mark, `*ab*`, which reads as the two did. That happens when a
+// respelt `_` meets a `*` mark, and when the space between two marks is
+// deleted.
+function modelRespellMarks(emit) {
+  const out = emit.out;
+  const marks = emit.marks.map((mark) => {
+    const width = mark.markup.length;
+    const spelling = modelMarkSpelling(mark.markup, out[mark.open - 1] || "", out[mark.open + width] || "", out[mark.close - 1] || "", out[mark.close + width] || "");
+    return Object.assign({ spelling, width }, mark);
+  });
+  let respelt = out;
+  for (const { open, close, spelling, markup, width } of marks) {
+    if (spelling === markup) continue;
+    respelt = respelt.slice(0, open) + spelling + respelt.slice(open + width, close) + spelling + respelt.slice(close + width);
+  }
+  emit.out = respelt;
+  const joints = [];
+  for (const a of marks) {
+    const b = marks.find((m) => m.open === a.close + a.width && m.kind === a.kind && m.spelling[0] === a.spelling[0]);
+    if (b) joints.push([a.node, b.node]);
+  }
+  return joints;
+}
+
+// A copy of an inline tree with each pair in `joints` — two sibling marks of
+// one kind, the first written straight before the second — made one mark,
+// spelt as the first, holding both marks' contents and anything between them
+// that writes nothing. Nodes off the joined paths are shared, not copied.
+function modelJoinMarks(nodes, joints) {
+  const next = new Map(joints);
+  const join = (list) => {
+    const out = [];
+    for (let i = 0; i < list.length; i++) {
+      let node = list[i];
+      if (next.has(node)) {
+        let j = i + 1;
+        while (j < list.length && list[j] !== next.get(node) && list[j].kind === "text" && (list[j].raw ?? list[j].content) === "") j++;
+        if (list[j] === next.get(node)) {
+          const merged = Object.assign({}, node, { children: node.children.concat(list.slice(i + 1, j), list[j].children), origin: null });
+          if (next.has(list[j])) next.set(merged, next.get(list[j]));
+          list = list.slice(0, i).concat([merged], list.slice(j + 1));
+          i--;
+          continue;
+        }
+      }
+      if (node.children) {
+        const children = join(node.children);
+        if (children !== node.children) node = Object.assign({}, node, { children });
+      }
+      out.push(node);
+    }
+    return out.length === list.length && out.every((node, k) => node === list[k]) ? list : out;
+  };
+  return join(nodes);
 }
 
 // Escaped plain text, with where it landed recorded: these are the only bytes
@@ -1106,7 +1232,24 @@ function modelInlineSourceInto(emit, nodes, md, defines) {
         }
         break;
       default:
-        if (node.children) {
+        if (node.children && MODEL_MARK_KINDS.has(node.kind)) {
+          // A delimiter beside whitespace cannot open or close, so the
+          // whitespace at the mark's inner edges is written outside it
+          // (tasks/typed-flanking-marks.md); the tree keeps it inside, where
+          // the caret is. An `_` mark is respelt, if a word reaches it, in
+          // `modelRespellMarks`, once its outside neighbours are written.
+          const front = modelPeelMarkEdge(node.children, -1);
+          const back = modelPeelMarkEdge(front.core, 1);
+          modelInlineSourceInto(emit, front.peeled, md, defines);
+          if (back.core.length) {
+            const open = emit.out.length;
+            emit.out += node.markup;
+            modelInlineSourceInto(emit, back.core, md, defines);
+            emit.marks.push({ open, close: emit.out.length, markup: node.markup, kind: node.kind, node: node.origin || node });
+            emit.out += node.markup;
+          }
+          modelInlineSourceInto(emit, back.peeled, md, defines);
+        } else if (node.children) {
           emit.out += node.markup;
           modelInlineSourceInto(emit, node.children, md, defines);
           emit.out += node.markup;

@@ -1648,3 +1648,19 @@ Source: [tasks/autolink-literal-text.md](../tasks/autolink-literal-text.md)
 **Why** — the parser decodes what an autolink holds, so its text alone cannot say how the file spelled it, and the file's spelling is the author's (D1).
 
 Source: [tasks/autolink-literal-text.md](../tasks/autolink-literal-text.md)
+
+## D84 · 2026-12-07 · Edge whitespace moves outside a mark when it is written, not when it is typed
+
+**Decision** — The emitter writes whitespace at a mark's inner edge outside its delimiters, and leaves the tree as it is, so the space stays inside the mark until the file is next opened.
+**Rejected** — Moving the space out of the mark in the tree as it is typed, the way `modelSetMark` does when a mark is made; and escaping or entity-encoding the space so it can stay inside.
+**Why** — Moved as it is typed, the caret would land outside the mark and the next word typed after the space would not be bold, which is the common case: a word typed at the end of a bold phrase. A space spelt `&#32;` keeps the mark exact, but writes bytes nobody typed for a difference nobody can see (D3), and a file holding one does not open today.
+
+Source: [tasks/typed-flanking-marks.md](../tasks/typed-flanking-marks.md)
+
+## D85 · 2026-12-07 · Punctuation at a mark's edge against a word is left open
+
+**Decision** — A delimiter with a letter or digit on its outer side and punctuation on its inner side still loses its mark, and is recorded as open: punctuation typed at a mark's inner edge (`w*e.*w`), or a letter typed against a mark whose contents start or end with another mark's delimiter (`z~~*b*~~`).
+**Rejected** — Writing the punctuation outside the mark, as whitespace is; swapping the nesting of the two marks; writing the mark as HTML.
+**Why** — No delimiter can open or close there, whichever mark is outside, so the only fixes change what the reader sees (a full stop that is no longer italic) or put HTML in the file, and either is a choice for Erez rather than a fix.
+
+Source: [tasks/typed-flanking-marks.md](../tasks/typed-flanking-marks.md)

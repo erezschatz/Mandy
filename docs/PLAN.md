@@ -68,4 +68,5 @@ up yet rather than tasks.
 - [model-md-current-state](../tasks/model-md-current-state.md) — docs/architecture/model.md as a description of the running code · done
 - [typed-delimiters-whole-block](../tasks/typed-delimiters-whole-block.md) — Every typed delimiter is judged against the whole block · done
 - [typed-dollar-whole-block](../tasks/typed-dollar-whole-block.md) — A typed `$` is judged against the whole block · done
+- [typed-flanking-marks](../tasks/typed-flanking-marks.md) — A mark keeps its delimiters readable when text is typed at its edge · done
 - [unities-plugin-asks](../tasks/unities-plugin-asks.md) — Unities plugin: three asks from Mandy's 0.6.8 upgrade · done

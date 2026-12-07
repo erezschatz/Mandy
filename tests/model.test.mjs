@@ -1850,6 +1850,140 @@ export default function run(check) {
     }
   }
 
+  // A mark keeps its delimiters readable when text is typed at its edge
+  // (tasks/typed-flanking-marks.md). The oracle reparses what was written and
+  // compares it with the tree character by character: the same text, and
+  // every character that is not whitespace under the same marks. Whitespace
+  // at a mark's edge is written outside it on purpose, so where it lands is
+  // not compared, and a run of it counts as one space, since a line's
+  // leading spaces are not read back either (D3).
+  {
+    const marked = (nodes) => {
+      const chars = [];
+      (function walk(list, path) {
+        for (const n of list || []) {
+          if (n.children) { walk(n.children, n.kind === "link" ? path : path.concat(n.kind)); continue; }
+          const text = n.kind === "softbreak" || n.kind === "hardbreak" ? "\n" : modelInlineText([n]);
+          for (const c of text) {
+            if (!/\s/u.test(c)) chars.push([c, path.slice().sort().join("+")]);
+            else if (chars.length && chars.at(-1)[0] !== " ") chars.push([" ", ""]);
+          }
+        }
+      })(nodes, []);
+      if (chars.length && chars.at(-1)[0] === " ") chars.pop();
+      return JSON.stringify(chars);
+    };
+    const typed = (src, edits, block = (doc) => doc.blocks[0]) => {
+      const doc = parse(src);
+      const leaf = block(doc);
+      for (const [at, text] of edits) modelInlineSplice(leaf, at, at, text);
+      return { doc, leaf };
+    };
+    const oneBlock = (src, edits) => {
+      const { doc, leaf } = typed(src, edits);
+      const out = modelEmitLeaf(leaf, md, doc);
+      return { out, same: marked(parse(out + "\n").blocks[0].inlines) === marked(leaf.inlines) };
+    };
+    for (const [label, src, edits, want] of [
+      ["a space typed at the end of an italic word", "a *e* b\n", [[3, " "]], "a *e*  b"],
+      ["a space typed at the end of a bold word", "a **b** c\n", [[3, " "]], "a **b**  c"],
+      ["a space typed at the end of a strikethrough", "a ~~s~~ b\n", [[3, " "]], "a ~~s~~  b"],
+      ["a space typed at the end of an underscore emphasis", "a _e_ b\n", [[3, " "]], "a _e_  b"],
+      ["a space typed at the end of a mark against a word", "w*e*w\n", [[2, " "]], "w*e* w"],
+      ["a space typed at the end of a mark, then a word", "a **b** c\n", [[3, " x"]], "a **b x** c"],
+      ["a space typed at the end of bold italics", "a ***e*** b\n", [[3, " "]], "a ***e***  b"],
+      ["a space typed at the end of italics nested at a bold's end", "a **b *e*** c\n", [[5, " "]], "a **b *e***  c"],
+      ["two spaces typed at the end of an italic word", "a *e* b\n", [[3, "  "]], "a *e*   b"],
+      ["a letter typed straight before an underscore emphasis", "a _e_ b\n", [[2, "x"]], "a x*e* b"],
+      ["a letter typed straight before an underscore bold", "a __s__ b\n", [[2, "x"]], "a x**s** b"],
+    ]) {
+      const { out, same } = oneBlock(src, edits);
+      check(`${label} reads back with its mark (${JSON.stringify(out)})`, same && (want === null || out === want));
+    }
+    // Edits no keystroke makes at a mark's edge, made on the tree directly:
+    // the splice puts a letter typed at a mark's end inside it, and a space
+    // typed at its start outside it.
+    const rewritten = (src, path, content) => {
+      const doc = parse(src);
+      const block = doc.blocks[0];
+      const leaf = path.reduce((node, i) => (node.children || node.inlines)[i], block);
+      leaf.content = content;
+      leaf.raw = null;
+      modelTouch(block);
+      const out = modelEmitLeaf(block, md, doc);
+      return { out, same: marked(parse(out + "\n").blocks[0].inlines) === marked(block.inlines) };
+    };
+    for (const [label, src, path, content, want] of [
+      ["a letter written straight after an underscore emphasis respells it", "a _e_ b\n", [2], "x b", "a *e*x b"],
+      ["a space at the start of a mark's contents is written before it", "a **bc** d\n", [1, 0], " bc", "a  **bc** d"],
+      ["a mark holding only a space writes the space bare", "a *e* b\n", [1, 0], " ", "a   b"],
+    ]) {
+      const { out, same } = rewritten(src, path, content);
+      check(`${label} (${JSON.stringify(out)})`, same && out === want);
+    }
+    // Two marks of one kind whose delimiters come to touch are written as one,
+    // or the runs join and close neither (found by the review).
+    const spliced = (src, edits) => {
+      const doc = parse(src);
+      const block = doc.blocks[0];
+      for (const [from, to, text] of edits) modelInlineSplice(block, from, to, text);
+      const out = modelEmitLeaf(block, md, doc);
+      return { out, same: marked(parse(out + "\n").blocks[0].inlines) === marked(block.inlines) };
+    };
+    for (const [label, src, edits, want] of [
+      ["a letter typed before an underscore bold beside a star bold", "a __s__**t** b\n", [[2, 2, "a"]], "a a**st** b"],
+      ["a letter typed before an underscore italic beside a star italic", "x _e_*c* y\n", [[2, 2, "a"]], "x a*ec* y"],
+      ["both spaces deleted around two italics", "*a* _b_ c\n", [[3, 4, ""], [1, 2, ""]], "*ab*c"],
+      ["the space deleted between two star italics", "*a* *b* c\n", [[1, 2, ""]], "*ab* c"],
+      ["the spaces deleted between three star italics", "*a* *b* *c* d\n", [[3, 4, ""], [1, 2, ""]], "*abc* d"],
+      ["the spaces deleted between an underscore italic and a bold", "x _e_ **c**\n", [[3, 4, ""], [1, 2, ""]], "x*e***c**"],
+      ["the space deleted between two strikethroughs", "~~a~~ ~~b~~ c\n", [[1, 2, ""]], "~~ab~~ c"],
+      // Joining two marks can bring the marks inside them together, which are
+      // joined in turn (found by the second reading).
+      ["the space deleted between two bold italics", "***a*** ***b*** c\n", [[1, 2, ""]], "***ab*** c"],
+      ["the space deleted between two struck italics", "~~*a*~~ ~~*b*~~ c\n", [[1, 2, ""]], "~~*ab*~~ c"],
+      ["the space deleted between italics ending one bold and starting another", "**x *a*** ***b* y** c\n", [[3, 4, ""]], "**x *ab* y** c"],
+      ["the space deleted between bolds ending one italic and starting another", "*a **b*** ***c** d* e\n", [[3, 4, ""]], "*a **bc** d* e"],
+      ["the space deleted between a bold italic and a bold", "***a*** **b** c\n", [[1, 2, ""]], "***a*****b** c"],
+      ["the space deleted between a bold and a bold italic", "**a** ***b*** c\n", [[1, 2, ""]], "**a*****b*** c"],
+    ]) {
+      const { out, same } = spliced(src, edits);
+      check(`${label} reads back with both marks (${JSON.stringify(out)})`, same && out === want);
+    }
+    {
+      const { out, same } = rewritten("*a*_b_ c\n", [2], "x c");
+      check(`a letter written after an underscore italic beside a star italic joins them (${JSON.stringify(out)})`,
+        same && out === "*ab*x c");
+    }
+    {
+      // A break at a mark's edge goes outside it too.
+      const doc = parse("a *e\nf* b\n");
+      const block = doc.blocks[0];
+      modelInlineSplice(block, 4, 5, "");
+      const out = modelEmitLeaf(block, md, doc);
+      check(`a mark whose last letter is deleted after a line break reads back (${JSON.stringify(out)})`,
+        marked(parse(out + "\n").blocks[0].inlines) === marked(block.inlines));
+    }
+    {
+      // A table cell is written by the same emitter.
+      const doc = parse("| h |\n| - |\n| a *e* b |\n");
+      const cell = modelTableRows(doc.blocks[0])[1].children[0];
+      modelInlineSplice(cell, 3, 3, " ");
+      const out = modelDocumentMarkdown(doc, md);
+      check(`a space typed at the end of a mark in a table cell reads back (${JSON.stringify(out)})`,
+        out.includes("*e*  b") && !out.includes("*e *"));
+    }
+    // Nothing that already reads right is respelt.
+    for (const [label, src, edits, want] of [
+      ["a letter typed inside an italic word", "a *e* b\n", [[3, "x"]], "a *ex* b"],
+      ["a letter typed inside an underscore emphasis", "a _e_ b\n", [[3, "x"]], null],
+      ["a word typed after an underscore emphasis and a space", "a _e_ b\n", [[4, "x"]], "a _e_ xb"],
+    ]) {
+      const { out, same } = oneBlock(src, edits);
+      check(`${label} is written as it was (${JSON.stringify(out)})`, same && (want === null || out === want));
+    }
+  }
+
   // Text inside an autolink is read and written literally
   // (tasks/autolink-literal-text.md). Inside `<…>` a backslash escapes
   // nothing and the parser's text is the address with its percent-escapes

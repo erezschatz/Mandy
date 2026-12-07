@@ -12081,7 +12081,7 @@ after an equation, the leaf pass inside autolinks, and a file holding
 
 Also fills `2830d25` into the previous entry's header.
 
-## 2026-12-07 — Text inside an autolink is read and written literally
+## 2026-12-07 — `573585b` — Text inside an autolink is read and written literally
 
 A file holding an autolink whose address has two backslashes in it,
 `<http://a.com\\>`, or a percent-escape, `<http://a.com/%20x>`, no longer
@@ -12121,3 +12121,54 @@ tasks/autolink-literal-text.md lists that, undecided between writing an
 inline link and writing text, as open. `sw.js` goes to `v1.118`.
 
 Also fills `1f43771` into the previous entry's header.
+
+## 2026-12-07 — A mark keeps its delimiters readable when text is typed at its edge
+
+Typing at the edge of a bold, italic or strikethrough word could leave its
+delimiter unable to close, and the mark was gone the next time the file was
+opened: a space typed at the end of a bold word saved as `**b **`, and a
+closer after a space is not a closer; deleting the space between a word and
+an underscore emphasis saved `Alpha_beta_`, and `_` cannot open inside a
+word. The screen was right both times; only the file was wrong. No backslash
+makes a delimiter flank, so the emitter now writes the delimiters where they
+can: whitespace and line breaks at a mark's inner edges are written outside
+it, through nested marks, so the bold word saves as `**b** ` and bold italics
+as `***e*** `, and a mark holding only whitespace writes it bare; and an `_`
+mark that a letter or digit reaches on both sides of an edge is written with
+`*`, the rule a new mark already followed, judged once the whole block is
+written so that a letter outside the mark counts. Two marks of one kind
+whose delimiters come to touch are written as one: `*a**b*` would read back
+as one italic `a**b`, and `*ab*` reads as the two did — which a respelt `_`
+beside a `*` mark needs, and which deleting the space between two italic
+words needed already. The join is made in a copy of the tree and the block
+written again, until nothing touches, so the marks inside two joined marks,
+brought together, are joined in turn: `***a*** ***b***` with the space
+deleted writes `***ab***`. The tree is not changed,
+so the caret stays inside the mark and the next word typed is bold too; the
+space reads back outside the mark, where no one can see the difference (D3).
+Every path that writes a block gets it, table cells included.
+
+The `model` suite gains thirty-three checks, twenty-two of which read back
+wrong before: the space at the end of each kind of mark, nested and against
+a word, at the start of one, a mark left holding only a space, a line break
+at a mark's edge, a table cell, a letter reaching an `_` mark from either
+side, and two marks brought together by a letter or a deleted space; and
+eleven that read right before too, and must not change, among them two
+marks holding nested marks with the space between deleted. Two Playwright
+cases type the space into a bold word and delete the space before an
+underscore emphasis, in all three engines. A fuzz typing and deleting
+letters, spaces and punctuation at marks' edges in twenty-six kinds of
+paragraph — single, nested and neighbouring marks, in a link, a quote and a
+list item — is never worse than before over three seeds, and fixes about
+seven hundred cases in each twenty thousand; every case it still finds wrong
+is a delimiter with a letter on its outer side and punctuation on its inner
+side — punctuation typed at a mark's edge, `w*e.*w`, or another mark's
+delimiter, `z~~*b*~~` — which no delimiter can spell, and which
+tasks/typed-flanking-marks.md lists as open. It reaches no table cell; the
+suite's check covers that. Two readings by the reviewer found the joined
+runs, the fuzz claimed for more than it ran, and a first join made on the
+text that put the inner marks' delimiters together unjoined. Found on the way and not fixed
+here: a file holding an entity for a space, `&nbsp;` or `&#32;`, throws as
+it opens. `sw.js` goes to `v1.119`.
+
+Also fills `573585b` into the previous entry's header.

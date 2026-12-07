@@ -143,6 +143,30 @@ test("stars typed into a bold word stay text, and the word stays bold", async ({
   expect(await markdown(page)).toBe("Alpha **\\*\\*beta** gamma.\n");
 });
 
+// A closing `**` after a space is not a closer, so a space typed at the end of
+// a bold word is written outside it; the caret stays inside, and the next
+// word typed is bold too.
+test("a space typed at the end of a bold word saves outside it, and the next word is bold", async ({ page }) => {
+  await open(page, "Alpha **beta** gamma.\n");
+  await doubleClickWord(page, 0, "beta");
+  await page.keyboard.type("beta ");
+  expect(await markdown(page)).toBe("Alpha **beta**  gamma.\n");
+  await page.keyboard.type("delta");
+  await expect(paragraph(page).locator("strong")).toHaveText("beta delta");
+  expect(await markdown(page)).toBe("Alpha **beta delta** gamma.\n");
+});
+
+// `_` cannot open against a letter, so deleting the space between a word and
+// an underscore emphasis respells it with `*`.
+test("deleting the space before an underscore emphasis keeps it italic", async ({ page }) => {
+  await open(page, "Alpha _beta_ gamma.\n");
+  await doubleClickWord(page, 0, "Alpha");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Delete");
+  await expect(paragraph(page).locator("em")).toHaveText("beta");
+  expect(await markdown(page)).toBe("Alpha*beta* gamma.\n");
+});
+
 // The Format menu says which marks are on where the caret is, stamped as it
 // opens. Found missing by the Firefox hand run on 2026-10-24: with the caret
 // in bold text, or a Bold pending at a bare caret, nothing said so.
