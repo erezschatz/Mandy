@@ -11764,7 +11764,7 @@ reaches is reported with a recipe and not as verified. `tests/browser/package.js
 the header of `open-edit-save.spec.mjs`, CLAUDE.md's pointer to the break-test
 recipe and docs/SPEC.md point at the new file. Also fills `2f0e6ee` into the previous entry's header.
 
-## 2026-12-07 — CLAUDE.md split, stage 2: the model moves out
+## 2026-12-07 — `d8f057a` — CLAUDE.md split, stage 2: the model moves out
 
 The second stage of tasks/claude-md-split.md moves "Document state", "The
 model", "Save fidelity", "execCommand" and "Undo", 1,182 lines, to
@@ -11784,3 +11784,25 @@ outline's pointers to the moved sections, docs/MARKDOWN.md's two, and two
 comments in `front/model.js` and one in `front/model-input.js` now name the
 new file. Also fills `0f5eae1` into
 the previous entry's header.
+
+## 2026-12-07 — CLAUDE.md split, stage 3: documents, tabs, files and exports move out
+
+The third stage of tasks/claude-md-split.md moves "Links and heading anchors"
+(which also held the autosave, `documentKey` and the tabs), "The document
+versus the file", "The unsaved-work guard", "Lazy loading", "The two HTML
+exports", "Server" and "Degrading without the server", 385 lines, to
+`docs/architecture/documents.md`. The text is as it was, except that the
+headings went up a level, the relative links were made to work from the new
+folder, the file gained a title and a paragraph saying what it holds and when
+to read it, and three references to sections that stayed behind — the
+registries, the outline and the load order — now point at CLAUDE.md. CLAUDE.md
+keeps a short "Documents, tabs, files and exports" section: `documentKey` and
+`storedDocument()`, the order inside `switchToTab`, the two traps that write
+into the user's file, `confirmDiscard` as the single gate and the saves it
+depends on, `closeTab`, `confirmOverwrite`, the tab-storage migration,
+`beforeunload`'s background tabs, the lazy loaders,
+`modelExportClone` and the export's two ids, and the server's security
+properties. CLAUDE.md is 828 lines. `docs/architecture/model.md`'s pointer to
+`documentKey`, the menu bar's to the exports, and docs/ROADMAP.md's to the
+editable export's `ASSETS` now name the new file. Also fills `d8f057a` into the
+previous entry's header.

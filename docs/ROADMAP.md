@@ -428,7 +428,8 @@ A product reading, hedged, because nobody knows where this goes. The thing
 driving HTML-as-canvas is models producing one-off deliverables — reports,
 pages, dashboards. Those are terminal outputs the way PDF and DOCX are, and
 this project already decided terminal outputs do not extend the collaboration
-chain (the editable export's `ASSETS` argument in CLAUDE.md). The thing driving
+chain (the editable export's `ASSETS` argument in
+[architecture/documents.md](architecture/documents.md)). The thing driving
 markdown is the same models in the other direction: every spec, README,
 CLAUDE.md, skill file and PR description is markdown, and there is more of it
 than a year ago. D0 says Mandy exists for that second loop. If a styled page

@@ -101,7 +101,7 @@ that were not in CLAUDE.md, which the record and the CHANGELOG did not name.
 **Done when**
 
 - [x] The stage 1 record and the CHANGELOG entry name every difference between the removed text and tests.md → headings, links, the added title and paragraph
-- [ ] Stages 2 to 4 → every moved file's additions are named in that stage's record (stage 2's are)
+- [ ] Stages 2 to 4 → every moved file's additions are named in that stage's record (stage 2's and stage 3's are)
 
 **Not asked** — Removing the paragraph.
 
@@ -193,3 +193,72 @@ render during a composition, and `mathSpan` with `hasMathSpan`.
 - [x] The repointed comments at model.js:866 and 4896 → unchanged
 
 **Not asked** — Rewriting the comment's "flag" wording.
+
+## What was done
+
+2026-12-07, stage 3: **done.** "Links and heading anchors", "The document
+versus the file", "The unsaved-work guard", "Lazy loading", "The two HTML
+exports", "Server" and "Degrading without the server", 385 lines, moved
+verbatim to `docs/architecture/documents.md`. The differences from the removed
+text, all of them: headings one level up; relative links made to work from
+`docs/architecture/`; a title and an opening paragraph added, saying what the
+file holds and when to read it; and three references that pointed above or
+below to sections staying in CLAUDE.md — "registries below", "the outline
+section below", "the load-order section above" — now point at CLAUDE.md.
+CLAUDE.md has a 28-line "Documents, tabs, files and exports" section in their
+place and is 817 lines. Pointers moved with it: `docs/architecture/model.md`'s
+to `documentKey`, the menu bar's to the two exports, and docs/ROADMAP.md's to
+the `ASSETS` argument. docs/ROADMAP.md's pointer to CLAUDE.md's outline section
+moves in stage 4, and so does `docs/architecture/documents.md`'s new pointer
+to the outline section; its pointer to the server's write gate still holds,
+since the summary keeps it. No code changed, so no suite was run.
+
+The review below found five rules that fail silently left out of the summary,
+the documents.md outline pointer missing from the list above, and the line
+count wrong at 386. All three are answered: the summary now carries the saves
+returning whether they saved, `closeTab`, `confirmOverwrite` with the `dirty`
+and `mtime` keys, the tab-storage migration and `beforeunload`'s background
+tabs, and is 39 lines; CLAUDE.md is 828 lines.
+
+Reviewed by: a read-only subagent that had not seen the work, against the staged diff, briefed with docs/reviewer.md. It rebuilt the two removed ranges from HEAD and diffed them against the new file, finding only the opening, 7 rewritten links (all resolving) and the three repointed references; its three findings are the third Review section below.
+
+## Review · 2026-12-07, stage 3
+
+### CLAUDE.md's summary leaves out four rules where a wrong change silently loses the user's work
+
+**Found** — CLAUDE.md, "Documents, tabs, files and exports": the saves'
+booleans, `closeTab`, `confirmOverwrite`, the tab-storage migration and
+`beforeunload`'s background tabs were only in documents.md.
+
+**Done when**
+
+- [x] A session that reads only CLAUDE.md before changing a save path in `file-api.js` → learns that a save returns whether it saved, and that the guard depends on it
+- [x] … before changing `closeTab` in `tabs.js` → learns that a close neither parks nor flushes
+- [x] … before changing the disk-changed baseline or the overwrite check → learns that `confirmOverwrite` re-stats, and that `dirty` and `mtime` are restored only together with the content
+- [x] … before changing the tab-storage migration → learns the copy, read back, then delete order
+- [x] … before changing `beforeunload` → learns that it also asks about background tabs
+- [x] The seven bullets the summary already carries → unchanged and still agree with documents.md
+
+**Not asked** — More than a line per rule.
+
+### documents.md's new pointer to "the outline section in CLAUDE.md" goes stale in stage 4, and the record does not say so
+
+**Found** — docs/architecture/documents.md:284.
+
+**Done when**
+
+- [x] The stage 3 record → names documents.md's outline pointer beside ROADMAP.md's as moving in stage 4
+- [x] documents.md's pointers to the registries and the load-order section → unchanged
+
+**Not asked** — Pointing it at interface.md before that file exists.
+
+### The record and the CHANGELOG say 386 lines moved; the staged diff moves 385
+
+**Found** — the stage 3 record and the CHANGELOG entry.
+
+**Done when**
+
+- [x] The stage 3 record's line count → 385
+- [x] The CHANGELOG entry's line count → agrees with the record
+
+**Not asked** — Recounting stages 1 and 2.

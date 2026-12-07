@@ -32,7 +32,7 @@ arrives as HTML from outside — a paste, a drop — and the table of contents
 `outline.js` builds.
 
 **Autosave holds that same markdown**, under the open document's `markdown`
-key (see `documentKey` in [CLAUDE.md](../../CLAUDE.md)), written by `flushAutosave` on a one-second
+key (see `documentKey` in [documents.md](documents.md)), written by `flushAutosave` on a one-second
 debounce, a tab switch and `beforeunload`. A model the emitter refuses to write
 leaves the last good autosave where it was and says so on the console. A
 browser whose autosave predates stage 4 holds HTML under `content` instead;
