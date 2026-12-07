@@ -11828,7 +11828,7 @@ outline outside the editor, and `notify` in place of `alert()`. CLAUDE.md is
 docs/ROADMAP.md, and docs/MARKDOWN.md's to the menu inventory, now name the
 new file. Also fills `9dea77b` into the previous entry's header.
 
-## 2026-12-07 — CLAUDE.md split, stage 5: the core condensed
+## 2026-12-07 — `37daae7` — CLAUDE.md split, stage 5: the core condensed
 
 The last stage of tasks/claude-md-split.md condenses what stayed in CLAUDE.md.
 The editing-core preamble says what the core is, where its design and status
@@ -11843,3 +11843,31 @@ registries lose their two paragraphs of history about `model.js` and
 every module deliberately left out of `ASSETS`. docs/SPEC.md no longer
 mentions subsystems still in CLAUDE.md. CLAUDE.md is 394 lines, from 2,702.
 Also fills `915f335` into the previous entry's header.
+
+## 2026-12-07 — docs/architecture/model.md describes the running code
+
+`docs/architecture/model.md`, moved verbatim out of CLAUDE.md that morning, is
+rewritten as a description of the model, the input layer, the save path and
+undo as they run, rather than of how TODO 3.1's stages, slices and steps
+arrived at them (tasks/model-md-current-state.md). It is organised by
+subsystem — document state, maths, the model's structure, the emitter, the
+renderer and the selection mapping, the input layer (text, structure, paste and
+drop, formats and block commands, tables), save fidelity, execCommand and undo
+— and keeps every decision with its reason and every measurement that still
+justifies a rule; the history is left to docs/REWRITE.md and this file. Each
+claim was checked against `front/` as it is, and the ones the code no longer
+bore out were corrected: an undo state is a model fork only, with no HTML
+state or flag to read; the copy-before-write barrier is carried by every
+function that writes a block's contents before `modelTouch` (sixteen of them
+now besides `modelTouch`, not the six it named), and the reasons for keeping
+`modelTouch`'s own are kept; a tab switch parks the model itself beside its
+history and restores the same object rather than re-parsing; forward delete
+coalesces like the other two typing types; a file operation binds its tab
+only, not its model; `undoLocateOffset` and `markdownToHtml` are named as the
+old core's, since neither exists now; the count of places that read `parent`
+is dropped as stale; and the Code, Link and table of contents commands are
+described as built rather than as doors shut until built. 1,193 lines become
+about 1,060. The file says a parked tab coming back through
+`modelRestoreDocument` is not an arrival, so CLAUDE.md's "The document model"
+section, whose two doors are the arrivals, agrees with it and is unchanged.
+Also fills `37daae7` into the previous entry's header.
