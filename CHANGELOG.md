@@ -12446,7 +12446,7 @@ tasks/adopt-unities.md.
 
 Also fills `537eb36` into the previous entry's header.
 
-## 2026-12-07 — The write check, stage one: what is written reads back as the tree
+## 2026-12-07 — `22f9204` — The write check, stage one: what is written reads back as the tree
 
 `modelVerifyWrite` in `front/model.js` writes the document the way a save
 does, parses it back, and compares the two trees leaf by leaf. Each leaf a
@@ -12479,3 +12479,14 @@ pins what the check finds, and which wrap width the check writes at unless it
 is handed the bytes.
 
 Also fills `569532a` into the previous entry's header.
+
+## 2026-12-07 — Two answered lines of the write check's reviews struck
+
+Two lines in tasks/write-read-back-check.md's reviews asked for something
+that stage one chose not to build and recorded a decision for instead. One
+asked that each case the check must reject be produced by the real emitter.
+The other asked that the check, called with no bytes, write at the document's
+own wrap width. Erez struck both. Each stays in the file, struck through,
+naming who struck it and the decision that answers it.
+
+Also fills `22f9204` into the previous entry's header.

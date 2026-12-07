@@ -245,7 +245,7 @@ is not started until Erez has chosen.
 **Done when**
 
 - [x] Every oracle file with every leaf touched → accepted by `modelVerifyWrite`
-- [ ] Each must-reject fixture → rejected, naming the first differing leaf; each is built so that the real emitter writes the divergent bytes (no fixture relies on a guard being absent)
+- [x] Each must-reject fixture → rejected, naming the first differing leaf; ~~each is built so that the real emitter writes the divergent bytes (no fixture relies on a guard being absent)~~ — struck by Erez on 2026-12-07, answered by the decision on the `written` parameter
 - [x] A paragraph whose text starts with `# ` → accepted, because the emitter escapes it
 
 **Not asked** — new escaping in the emitter.
@@ -411,7 +411,7 @@ Reviewed by: a read-only reader subagent that had not seen the work, carrying ou
 
 **Done when**
 
-- [ ] `modelVerifyWrite(doc, md)` on a document whose sniffed wrap width is 80 → compares the bytes `documentMarkdown()` returns for that document, re-wrapped at 80
+- [x] ~~`modelVerifyWrite(doc, md)` on a document whose sniffed wrap width is 80 → compares the bytes `documentMarkdown()` returns for that document, re-wrapped at 80~~ — struck by Erez on 2026-12-07, answered by the decision that the check writes at the width it is given
 - [x] `modelVerifyWrite(doc, md)` on a document with wrap width 0 → compares the unwrapped bytes, as now
 - [x] `modelVerifyWrite(doc, md, written)` with `written` given → compares `written`, whatever the width
 - [x] The docstring, `docs/architecture/model.md` and the record → say which width the default writes at, and that matches the code
@@ -489,3 +489,16 @@ Answered by the decision "Unless handed the bytes, the check writes at the width
 **Not asked** — any change to the comparison for them.
 
 The design reader's finding on the default width is the reviewer's first item above.
+
+## What was done
+
+2026-12-07, the two Done-when lines that stage 1's decisions answered rather
+than built are struck, at Erez's word: the first reading's "built so that the
+real emitter writes the divergent bytes", answered by the decision on the
+`written` parameter, and the stage 1 review's "on a document whose sniffed
+wrap width is 80", answered by the decision that the check writes at the width
+it is given. Each line is kept, struck through, with who struck it and which
+decision answers it. No code changes; stages 2 and 3 not started, stage 4
+waiting on Erez.
+
+Reviewed by: a read-only reader subagent that had not seen the work, carrying out docs/reviewer.md against the staged diff and this file; it found that all five questions hold.
