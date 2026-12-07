@@ -75,4 +75,6 @@ up yet rather than tasks.
 - [typed-dollar-whole-block](../tasks/typed-dollar-whole-block.md) — A typed `$` is judged against the whole block · done
 - [typed-flanking-marks](../tasks/typed-flanking-marks.md) — A mark keeps its delimiters readable when text is typed at its edge · done
 - [unities-plugin-asks](../tasks/unities-plugin-asks.md) — Unities plugin: three asks from Mandy's 0.6.8 upgrade · done
-- [write-read-back-check](../tasks/write-read-back-check.md) — What is written reads back as what is on screen · recorded, 36 boxes open
+- [wrap-at-a-run-of-spaces](../tasks/wrap-at-a-run-of-spaces.md) — A re-wrapped paragraph loses a run of spaces it breaks at
+- [wrap-inside-link-destination](../tasks/wrap-inside-link-destination.md) — A re-wrapped paragraph breaks inside a link's angle-bracket destination
+- [write-read-back-check](../tasks/write-read-back-check.md) — What is written reads back as what is on screen · recorded, 21 boxes open

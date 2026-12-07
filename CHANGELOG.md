@@ -12428,7 +12428,7 @@ divergent markdown directly, and the fuzz drives the input layer.
 
 Also fills `f91db21` into the previous entry's header.
 
-## 2026-12-07 — The Unities brought up to 0.8.0, with a design reader
+## 2026-12-07 — `569532a` — The Unities brought up to 0.8.0, with a design reader
 
 docs/UNITIES.md is the procedure's master of 2026-12-07 (0.8.0), replacing
 0.7.5. The planted scripts were already the same as the plugin's, so only the
@@ -12445,3 +12445,37 @@ keeps the answer as `designReader`, and the decision is in
 tasks/adopt-unities.md.
 
 Also fills `537eb36` into the previous entry's header.
+
+## 2026-12-07 — The write check, stage one: what is written reads back as the tree
+
+`modelVerifyWrite` in `front/model.js` writes the document the way a save
+does, parses it back, and compares the two trees leaf by leaf. Each leaf a
+reader sees becomes a record: the containers it sits in, numbered so that two
+items are not mistaken for one item holding two paragraphs; its kind, with a
+heading's level, a list's order and start, a cell's header and alignment, and
+whether a paragraph is drawn tight; and its content, character by character,
+with the marks over each, the address it links to, and whether it is text,
+code or an equation. It hands back the first leaf that differs, with both
+sides, or nothing. Whitespace nobody can see is no difference, and neither is
+an empty paragraph the file cannot hold. Nothing in the app calls it yet;
+stage two turns it on in the Playwright harness.
+
+The `model` suite shows it accepting every test document with every editable
+leaf rewritten, and rejecting markdown that reads back as another tree, each
+by the leaf where they part and, where the characters agree, by what the
+character there has become. Run at two wrap widths, it
+found two faults in the re-wrap of an edited paragraph, which this stage
+records and does not fix. A break can fall inside a link address written in
+angle brackets, and then the link comes back as text. And a break at a run of
+spaces turns the whole run into one, in plain text and inside code. Each has
+a task file, tasks/wrap-inside-link-destination.md and
+tasks/wrap-at-a-run-of-spaces.md, and the suite lists where each shows until
+its fix lands. A new Playwright spec, `write-check-cost.spec.mjs`, times the
+check on the longest test document in the three engines, and the task file
+records the figures stage four will be decided with. Five decisions are
+entered: a list's tightness is compared, the check reads what kind of node
+each character is in, what counts as whitespace nobody can see, how the suite
+pins what the check finds, and which wrap width the check writes at unless it
+is handed the bytes.
+
+Also fills `569532a` into the previous entry's header.

@@ -1800,3 +1800,43 @@ a reader that has just agreed with why the code is right is the wrong one to
 ask whether it is, which is what the design reader is kept from seeing.
 
 Source: [tasks/adopt-unities.md](../tasks/adopt-unities.md)
+
+## D101 · 2026-12-07 · A list's tightness is compared
+
+**Decision** — a paragraph's record says whether it is drawn bare, which is the tightness of the list it sits in, so a tight list written back loose, or loose written tight, is a divergence.
+**Rejected** — leaving tightness out as not text, marks or links, which the plan left open for stage 1 to settle.
+**Why** — a reader sees it, as the space between items, and stage 1 found nothing flipping it: in the suite, every oracle file with every inline-bearing leaf touched reads back whole with the same tightness at width 0; and in a survey run once on 2026-12-07 and not kept in the suite, each inline-bearing leaf of each oracle file touched alone and written at 30 and at 80 columns, the only divergences were the two wrap faults this stage records, none of them a tightness. What was measured is a leaf rewritten from its tree, not a person's edit; stage 2's harness and stage 3's fuzz measure edits, and a flip they find is a finding like any other.
+
+Source: [tasks/write-read-back-check.md](../tasks/write-read-back-check.md)
+
+## D102 · 2026-12-07 · The comparison reads each character's node kind, and an atom's content
+
+**Decision** — a leaf's content is read character by character as `modelInlineSignature` reads it — the character, its marks as a set, its link target — and also the kind of node it sits in, with an equation's TeX and an image's alt and address added for an atom. A link's or image's title, a tooltip, is not compared; a fence's info string is compared whole, and an indented code block is not a fence, since the emitter keeps both as written.
+**Rejected** — `modelInlineSignature` alone, as the plan named it, which cannot tell a code span from the same characters in plain text, nor one equation or image from another, since it counts an atom as one character and a code span's content as text.
+**Why** — the typing series included text that stopped being code, which the signature does not see; the signature was made for format commands, which never change a node's kind.
+
+Source: [tasks/write-read-back-check.md](../tasks/write-read-back-check.md)
+
+## D103 · 2026-12-07 · What counts as whitespace nobody can see, in the write check
+
+**Decision** — a soft break is a space and the spaces beside it go with it, whitespace at a leaf's two edges is dropped, and inside an equation or an image's alt text a run of whitespace is one space; a run of spaces in text, a hard break and every space in a code span are compared.
+**Rejected** — collapsing every run of whitespace in text, as a browser renders it, which would hide a run of spaces a re-wrap writes as one: the editor draws each of them as a held space (`modelHoldSpaces`), so the user sees four and reopens to one; and comparing a leaf's edge spaces, which the editor also draws held, which would report every word typed at a paragraph's end, since each ends in a space until the next word comes.
+**Why** — D3 exempts what nobody can see, and in this editor a run of spaces is seen; a re-wrapped paragraph and the TeX inside an equation are not. A space at a block's edge is one the file cannot hold (D91), a passing state while typing, and the design reader's case of a leading space typed and lost is that state left standing, which the check does not judge.
+
+Source: [tasks/write-read-back-check.md](../tasks/write-read-back-check.md)
+
+## D104 · 2026-12-07 · The `model` suite pins what the check finds by file and width, first divergence only
+
+**Decision** — the suite writes every oracle file with every inline-bearing leaf touched at 30 and 80 columns, and a known list names, per file and width, the first leaf that diverges and the task file that owns it; a pair not listed must be accepted, and a listed one that stops diverging there fails, so the entry comes off with its fix.
+**Rejected** — touching each leaf alone and checking every divergence, which found the same two faults and took about thirty seconds; leaving the widths out of the suite, which would have let both faults go unrecorded until stage 2.
+**Why** — the stage's job is the check, and what it finds is to be recorded and owned without being fixed here; the first divergence per file and width is enough to keep each fault visible, and the per-leaf survey that found them is in each task file.
+
+Source: [tasks/write-read-back-check.md](../tasks/write-read-back-check.md)
+
+## D105 · 2026-12-07 · Unless handed the bytes, the check writes at the width it is given, 0 by default
+
+**Decision** — `modelVerifyWrite(doc, md, written, width)` writes at `width`, 0 unless given, and a caller in the app passes the save's width (`markdownStyle.wrapWidth`) or hands in what `currentModelMarkdown()` wrote; the doc comment says so, and stage 2's hook is that caller.
+**Rejected** — reading `markdownStyle` inside `model.js`, which would make the model's pure half reach for a global of `app.js` and leave the `model` suite, which has none, unable to call it; putting the width in the document, which nothing else needs.
+**Why** — the model is a pure function over a string and a parser (the head of `model.js`), and where a wrap width comes from is the app's business; a width-0 default is what every suite caller wants, and the one caller that wants the save's has it to hand.
+
+Source: [tasks/write-read-back-check.md](../tasks/write-read-back-check.md)

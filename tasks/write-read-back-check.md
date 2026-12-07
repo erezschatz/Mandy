@@ -149,7 +149,7 @@ the app; the fourth is a decision for Erez before anything is built.
 Stages 1 to 3 are one commit each, each with its own record and review. Stage 4
 is not started until Erez has chosen.
 
-- [ ] `modelVerifyWrite` accepts every oracle file with every leaf touched and rejects each divergent `written` in the `model` suite
+- [x] `modelVerifyWrite` accepts every oracle file with every leaf touched and rejects each divergent `written` in the `model` suite
 - [ ] A character typed, an in-block delete and a composition's end, each with the check on → the check has run after each
 - [ ] A Playwright run in three engines with the check on fails on no divergence missing from `model-page.mjs`'s known list, and every entry on that list names a task file
 - [ ] The fuzz runs through `model-input.js`'s handlers, seeded, and reports a failing case as a seed, a document and a shortest edit sequence
@@ -180,6 +180,36 @@ is not started until Erez has chosen.
 **Decision** — stage 3's fuzz raises the events a person's edit raises and lets `model-input.js` handle them against the real model, with `tests/dom.mjs` as the page.
 **Rejected** — calling `modelInlineSplice` and the other model functions directly from the `model` suite, which skips mark inheritance, retargeting, the maths settling and the whole drop path, where several of the series' fixes sit; driving it through Playwright, which is the real path but costs seconds a case and could not run the thousands of edits a fuzz needs.
 **Why** — a fuzz is worth what it reaches, and the bugs were in the path a keystroke takes, not only in the model underneath it.
+
+### 2026-12-07 · A list's tightness is compared
+
+**Decision** — a paragraph's record says whether it is drawn bare, which is the tightness of the list it sits in, so a tight list written back loose, or loose written tight, is a divergence.
+**Rejected** — leaving tightness out as not text, marks or links, which the plan left open for stage 1 to settle.
+**Why** — a reader sees it, as the space between items, and stage 1 found nothing flipping it: in the suite, every oracle file with every inline-bearing leaf touched reads back whole with the same tightness at width 0; and in a survey run once on 2026-12-07 and not kept in the suite, each inline-bearing leaf of each oracle file touched alone and written at 30 and at 80 columns, the only divergences were the two wrap faults this stage records, none of them a tightness. What was measured is a leaf rewritten from its tree, not a person's edit; stage 2's harness and stage 3's fuzz measure edits, and a flip they find is a finding like any other.
+
+### 2026-12-07 · The comparison reads each character's node kind, and an atom's content
+
+**Decision** — a leaf's content is read character by character as `modelInlineSignature` reads it — the character, its marks as a set, its link target — and also the kind of node it sits in, with an equation's TeX and an image's alt and address added for an atom. A link's or image's title, a tooltip, is not compared; a fence's info string is compared whole, and an indented code block is not a fence, since the emitter keeps both as written.
+**Rejected** — `modelInlineSignature` alone, as the plan named it, which cannot tell a code span from the same characters in plain text, nor one equation or image from another, since it counts an atom as one character and a code span's content as text.
+**Why** — the typing series included text that stopped being code, which the signature does not see; the signature was made for format commands, which never change a node's kind.
+
+### 2026-12-07 · What counts as whitespace nobody can see, in the write check
+
+**Decision** — a soft break is a space and the spaces beside it go with it, whitespace at a leaf's two edges is dropped, and inside an equation or an image's alt text a run of whitespace is one space; a run of spaces in text, a hard break and every space in a code span are compared.
+**Rejected** — collapsing every run of whitespace in text, as a browser renders it, which would hide a run of spaces a re-wrap writes as one: the editor draws each of them as a held space (`modelHoldSpaces`), so the user sees four and reopens to one; and comparing a leaf's edge spaces, which the editor also draws held, which would report every word typed at a paragraph's end, since each ends in a space until the next word comes.
+**Why** — D3 exempts what nobody can see, and in this editor a run of spaces is seen; a re-wrapped paragraph and the TeX inside an equation are not. A space at a block's edge is one the file cannot hold (D91), a passing state while typing, and the design reader's case of a leading space typed and lost is that state left standing, which the check does not judge.
+
+### 2026-12-07 · Unless handed the bytes, the check writes at the width it is given, 0 by default
+
+**Decision** — `modelVerifyWrite(doc, md, written, width)` writes at `width`, 0 unless given, and a caller in the app passes the save's width (`markdownStyle.wrapWidth`) or hands in what `currentModelMarkdown()` wrote; the doc comment says so, and stage 2's hook is that caller.
+**Rejected** — reading `markdownStyle` inside `model.js`, which would make the model's pure half reach for a global of `app.js` and leave the `model` suite, which has none, unable to call it; putting the width in the document, which nothing else needs.
+**Why** — the model is a pure function over a string and a parser (the head of `model.js`), and where a wrap width comes from is the app's business; a width-0 default is what every suite caller wants, and the one caller that wants the save's has it to hand.
+
+### 2026-12-07 · The `model` suite pins what the check finds by file and width, first divergence only
+
+**Decision** — the suite writes every oracle file with every inline-bearing leaf touched at 30 and 80 columns, and a known list names, per file and width, the first leaf that diverges and the task file that owns it; a pair not listed must be accepted, and a listed one that stops diverging there fails, so the entry comes off with its fix.
+**Rejected** — touching each leaf alone and checking every divergence, which found the same two faults and took about thirty seconds; leaving the widths out of the suite, which would have let both faults go unrecorded until stage 2.
+**Why** — the stage's job is the check, and what it finds is to be recorded and owned without being fixed here; the first divergence per file and width is enough to keep each fault visible, and the per-leaf survey that found them is in each task file.
 
 ## Review · 2026-12-07
 
@@ -214,9 +244,9 @@ is not started until Erez has chosen.
 
 **Done when**
 
-- [ ] Every oracle file with every leaf touched → accepted by `modelVerifyWrite`
+- [x] Every oracle file with every leaf touched → accepted by `modelVerifyWrite`
 - [ ] Each must-reject fixture → rejected, naming the first differing leaf; each is built so that the real emitter writes the divergent bytes (no fixture relies on a guard being absent)
-- [ ] A paragraph whose text starts with `# ` → accepted, because the emitter escapes it
+- [x] A paragraph whose text starts with `# ` → accepted, because the emitter escapes it
 
 **Not asked** — new escaping in the emitter.
 
@@ -227,8 +257,8 @@ is not started until Erez has chosen.
 **Done when**
 
 - [ ] A document ending on a table, loaded with the check on → no divergence reported
-- [ ] Enter at the end of a document → no divergence reported
-- [ ] An empty paragraph between two top-level paragraphs (D20 gap) → written as a blank line, read back, no divergence reported
+- [x] Enter at the end of a document → no divergence reported
+- [x] An empty paragraph between two top-level paragraphs (D20 gap) → written as a blank line, read back, no divergence reported
 - [ ] A typed line that becomes a lazy continuation of the block before it → reported
 
 **Not asked** — changing what `modelJoinBlocks` writes.
@@ -265,11 +295,11 @@ is not started until Erez has chosen.
 
 **Done when**
 
-- [ ] An empty paragraph between two paragraphs inside a quote → compared, and a save that drops it is reported
-- [ ] An empty paragraph at the start of the document, or first in a quote → not reported
-- [ ] Two Enters at the end of a document → not reported
-- [ ] An empty paragraph after a trailing table, and one in a list item → not reported, as the decision says
-- [ ] An empty paragraph between two top-level paragraphs → compared, as now
+- [x] An empty paragraph between two paragraphs inside a quote → compared, and a save that drops it is reported
+- [x] An empty paragraph at the start of the document, or first in a quote → not reported
+- [x] Two Enters at the end of a document → not reported
+- [x] An empty paragraph after a trailing table, and one in a list item → not reported, as the decision says
+- [x] An empty paragraph between two top-level paragraphs → compared, as now
 
 **Not asked** — deriving the exemption from `modelGapIds`, which would let the joiner judge itself.
 
@@ -280,8 +310,8 @@ is not started until Erez has chosen.
 **Done when**
 
 - [x] This file's `## Decisions` read for the `written` parameter → a dated entry with Decision, Rejected (producing divergent bytes through the real emitter) and Why, answering the first reading's item 3 second line
-- [ ] Each must-reject `written` case in the `model` suite → rejected, naming the first differing leaf
-- [ ] `modelVerifyWrite` called without `written` → checks what `modelSerialise` with `modelEmitLeaf` writes
+- [x] Each must-reject `written` case in the `model` suite → rejected, naming the first differing leaf
+- [x] `modelVerifyWrite` called without `written` → checks what `modelSerialise` with `modelEmitLeaf` writes
 
 **Not asked** — finding real emitter paths that produce each divergence.
 
@@ -293,10 +323,10 @@ is not started until Erez has chosen.
 
 **Done when**
 
-- [ ] An empty paragraph between two paragraphs of a quote that sits inside a list item → compared, and a save that drops it is reported
-- [ ] An empty paragraph inside a list item that sits inside a quote → not reported
-- [ ] An empty paragraph between two top-level paragraphs, or between two paragraphs of a top-level quote → compared, as D97 says
-- [ ] An empty paragraph first or last in a quote, at the document's start or end, or after a trailing table → not reported, as D97 says
+- [x] An empty paragraph between two paragraphs of a quote that sits inside a list item → compared, and a save that drops it is reported
+- [x] An empty paragraph inside a list item that sits inside a quote → not reported
+- [x] An empty paragraph between two top-level paragraphs, or between two paragraphs of a top-level quote → compared, as D97 says
+- [x] An empty paragraph first or last in a quote, at the document's start or end, or after a trailing table → not reported, as D97 says
 
 **Not asked** — changing what `modelJoinBlocks` or `modelGapIds` writes.
 
@@ -315,3 +345,147 @@ Their boxes are about the built check and stay open with the stages. The
 CHANGELOG entry has the prose.
 
 Reviewed by: a read-only reader subagent that had not seen the work, carrying out docs/reviewer.md against this file, the CHANGELOG hunk and the code it names (`modelVerifyRender`, `modelInlineReadable`, `modelJoinBlocks`, `modelGapIds`, `modelInputAnnounce`, `undo.js`, `outline.js`, the Playwright specs), in four readings; it found the six items of the first Review, the two of the second and the one of the third, answered above, and nothing in the fourth.
+
+## What was done
+
+2026-12-07, stage 1: the check, `modelVerifyWrite` in `front/model.js`.
+**Done and tested.** It writes the document (or takes `written`), parses it
+back, and compares the two trees as the sequence of leaves a reader sees: a
+numbered container chain, a kind (a heading's level, a list's order and start,
+a cell's header and alignment, a paragraph's tightness), and the content
+character by character, or a source block's token content. It hands back the
+first leaf that differs, both sides, or null. Nothing in the app calls it yet.
+
+- **The `model` suite** accepts every oracle file with every inline-bearing
+  leaf touched — a fence, a rule or a gap has no tree for the emitter to
+  compose from and throws if touched, so "every leaf" is every leaf the
+  emitter writes — accepts a paragraph typed to start `# `, accepts italic
+  then bold over one word, and rejects divergent `written` cases, each naming
+  the leaf and, where the characters agree, the character and what it is: the
+  three the plan names and a code span written as text, a changed link
+  address, a lost strikethrough, a tight list written loose, an ordered list
+  written as bullets, two items written as one, a dropped gap at the top
+  level, in a quote and in a quote inside an item, a dropped paragraph and one
+  the model does not have.
+  The exempt empty paragraphs — after a trailing table or rule, one and two
+  Enters at a document's end, at its start, first and last in a quote, in an
+  item, in an item inside a quote, between two in an item — are accepted, and
+  the compared gaps are accepted as a save writes them.
+- **Two faults found and not fixed**, by the plan: re-wrapping breaks inside
+  an angle-bracket link destination
+  ([wrap-inside-link-destination.md](wrap-inside-link-destination.md)), and
+  at a run of spaces, which comes back as one, in text and in code spans
+  ([wrap-at-a-run-of-spaces.md](wrap-at-a-run-of-spaces.md)). Both are on the
+  suite's known list by file and width. At width 0 nothing diverges.
+- **The cost**, by `tests/browser/write-check-cost.spec.mjs` on
+  `tests/fixtures/corpus/claude.md` (108,490 bytes, wrap width 80), write,
+  parse and compare timed together with `performance.now()`, 15 runs after 3
+  untimed: one paragraph typed into, median 14.9 ms in Chromium, 18.0 ms in
+  Firefox, 16.0 ms in WebKit (slowest 22.2, 26.0, 18.0); every one of 266
+  inline-bearing leaves touched, median 18.5, 21.0 and 19.0 ms. Measured
+  2026-12-07 on Erez's Mac under Playwright's engines, not Safari as shipped.
+  This is the number stage 4 is chosen with; its box stays open until then.
+- **What the check reports**: the first leaf that differs, both sides,
+  where the two leaves part and what the character there is on each side,
+  and the bytes that were read. A leaf the file has and the model does not is
+  anchored on the model's last leaf.
+- **The plan's two open questions.** Tightness is compared (the decision
+  above). Whether `modelVerifyRender` also runs after `modelRerenderBlock` is
+  not decided here: no change was made, and it is left for stage 2, where the
+  write check's own hook on `input` is built.
+- **Boxes.** The ones that hold for the function are ticked. The first
+  reading's "built so that the real emitter writes the divergent bytes" stays
+  open: the decision on the `written` parameter rejected it, and only Erez can
+  strike it. The ones about the check running in the app, a typed lazy
+  continuation, the harness and the fuzz are stages 2 and 3.
+
+Stage 2, stage 3: not started. Stage 4: waiting on Erez.
+
+Reviewed by: a read-only reader subagent that had not seen the work, carrying out docs/reviewer.md against the staged diff and this file; and a design reader subagent that saw the staged source and tests and this file's Context only. Their findings are in the Review below, with what answers each.
+
+## Review · 2026-12-07 · stage 1
+
+### The default write is at width 0, not at the save's width
+
+**Found** — `modelVerifyWrite` called without `written` writes at width 0, while a save writes at `markdownStyle.wrapWidth`; the wrap faults show only at a width.
+
+**Done when**
+
+- [ ] `modelVerifyWrite(doc, md)` on a document whose sniffed wrap width is 80 → compares the bytes `documentMarkdown()` returns for that document, re-wrapped at 80
+- [x] `modelVerifyWrite(doc, md)` on a document with wrap width 0 → compares the unwrapped bytes, as now
+- [x] `modelVerifyWrite(doc, md, written)` with `written` given → compares `written`, whatever the width
+- [x] The docstring, `docs/architecture/model.md` and the record → say which width the default writes at, and that matches the code
+
+**Not asked** — fixing the two wrap faults.
+
+Answered by the decision "Unless handed the bytes, the check writes at the width it is given": the first line is not built, and is Erez's to strike or keep; stage 2's hook passes the save's width.
+
+### The CHANGELOG quotes the measured cost and a count of cases
+
+**Found** — the entry gave the milliseconds, which the plan keeps to this record, and the record and entry counted the must-reject cases.
+
+**Done when**
+
+- [x] The CHANGELOG entry → names the cost measurement and where it is recorded, without the figures
+- [x] The must-reject cases in the record and the CHANGELOG → described without a count
+- [x] The figures in the task file's stage 1 record → unchanged
+
+**Not asked** — removing the figures from the task file.
+
+### The tightness decision claimed more than the suite shows
+
+**Found** — its Why said every file reads back with the same tightness at 30 and 80, where the suite sees only each file's first divergence.
+
+**Done when**
+
+- [x] The decision's Why → states only what the suite or a recorded survey shows
+- [x] A tight list written loose, handed in as `written` → still rejected, as now
+
+**Not asked** — reporting every divergence rather than the first.
+
+### Design reading: the order marks nest in counted as a difference
+
+**Found** — `modelWriteContent` built a character's marks in nesting order, so italic then bold, written `***abc***` and read back nested the other way, was reported though it draws the same.
+
+**Done when**
+
+- [x] Italic made, then bold over the same word, written by the emitter → accepted
+- [x] An italic inside an italic, written as one → accepted
+- [x] A strikethrough written away → still rejected
+
+**Not asked** — any change to how the emitter spells nested marks.
+
+### Design reading: the report did not show what differs when the characters agree
+
+**Found** — `modelVerifyWrite` handed back only each side's chain, kind and text, so code become text, a lost mark or a changed address printed two identical sides, and a leaf the model lacks had no anchor.
+
+**Done when**
+
+- [x] A code span written as text → the report names the character where they part and each side's tag, code on one and text on the other
+- [x] A link's address changed → the report shows both addresses in the tags
+- [x] A leaf the file has and the model does not → the report is anchored on the model's last leaf
+- [x] Any divergence → the report carries the bytes that were read
+
+**Not asked** — a formatted log line; that is stage 2's.
+
+### Design reading: a typed edge space is drawn and lost, and not judged
+
+**Found** — `modelWriteContent` drops whitespace at a leaf's edges, so a leading space typed, drawn held and lost on save is not reported.
+
+**Done when**
+
+- [x] This file's decisions → say whether edge spaces are compared, with the rejected alternative and why
+
+**Not asked** — changing what the emitter writes at a leaf's edge.
+
+### Design reading: indented code, a fence's info string, titles
+
+**Found** — an indented code block written as a fence would be reported, a fence's info compared whole, and a link's title not compared at all; none of it fires today, since the emitter keeps each as written.
+
+**Done when**
+
+- [x] This file's decisions → record each of the three as it stands
+
+**Not asked** — any change to the comparison for them.
+
+The design reader's finding on the default width is the reviewer's first item above.

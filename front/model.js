@@ -4025,6 +4025,213 @@ function modelVerifyLog(report) {
   if (report.problems.length) console.warn("[model] render diverged from the model", report.problems);
 }
 
+// ── Writing: the verify ──────────────────────────────────────────────────────
+//
+// The render verify's other half (tasks/write-read-back-check.md, stage 1).
+// The screen is drawn from the tree, so it always looks right; what a save
+// writes is read back only when the document is next opened. This writes the
+// document, reads it back, and compares the two trees, which is the property
+// every escaping guard in the emitter exists to keep, asked once for all of
+// them rather than one shape at a time.
+
+/**
+ * The first leaf of `doc` that `written` does not read back as, or null.
+ *
+ * `written` is what a save writes unless given: a suite hands it markdown that
+ * diverges, so the comparison can be shown to reject one whatever the emitter
+ * does today. **Unless given, it is written at `width`, and a caller in the
+ * app passes the save's own** — `markdownStyle.wrapWidth`, or hands in what
+ * `currentModelMarkdown()` wrote — since a re-wrap is where a save and a write
+ * at no width part. Both trees are walked to a sequence of records, one per
+ * leaf a reader sees, and the first pair that differs is handed back with both
+ * sides and the bytes that were read; where one side runs out its record is
+ * null. Where the two leaves have the same chain and kind, `at` is the first
+ * character they part at, and each side carries that character and its tag:
+ * its marks, link target and node kind.
+ *
+ * **The whole document**, because an edit can change how a neighbour reads: a
+ * line that becomes a lazy continuation, a definition that makes a `[b]`
+ * elsewhere a link. What a record holds is `modelWriteRecords`'s, and what is
+ * left out is `modelWriteExempt`'s and `modelWriteContent`'s.
+ *
+ * It throws where the save throws, on a block the emitter refuses.
+ */
+function modelVerifyWrite(doc, md, written = undefined, width = 0) {
+  const bytes = written === undefined ? modelDocumentMarkdown(doc, md, width) : written;
+  const want = modelWriteRecords(doc);
+  const got = modelWriteRecords(modelParse(bytes, md));
+  const length = Math.max(want.length, got.length);
+  for (let i = 0; i < length; i++) {
+    const a = want[i] || null;
+    const b = got[i] || null;
+    if (a && b && a.key === b.key) continue;
+    // Where the two leaves' content parts, and what each character there is
+    // — marks, link, node — so a difference the characters alone do not show
+    // (code become text, a lost mark, a changed address) can be read.
+    let at = null;
+    if (a && b && a.chain === b.chain && a.kind === b.kind) {
+      at = 0;
+      while (at < a.tags.length && a.text[at] === b.text[at] && a.tags[at] === b.tags[at]) at += 1;
+    }
+    const show = (record) => record && {
+      chain: record.chain, kind: record.kind, text: record.text, id: record.id,
+      ...(at === null ? {} : { char: record.text[at] === undefined ? null : record.text[at], tag: record.tags[at] || null }),
+    };
+    // A leaf the file has and the model does not is anchored on the model's
+    // last leaf, which is where it was written from.
+    const anchor = a ? a.id : want.length ? want[want.length - 1].id : null;
+    return { index: i, at, id: anchor, want: show(a), got: show(b), written: bytes };
+  }
+  return null;
+}
+
+// The kinds that hold other blocks. An item is one even as a leaf, which is
+// how the parser records an empty item, so that an item whose only paragraph
+// is an exempt empty one and an empty item read back are the same record.
+const MODEL_WRITE_CONTAINERS = new Set(["list", "item", "quote", "table", "table-head", "table-body", "row"]);
+
+/**
+ * A tree as the sequence a reader sees: one record per leaf, each with its
+ * container chain, its kind and its content, and `key` the three joined.
+ *
+ * **Each container in the chain is numbered** in the order it is entered, so
+ * two items holding a paragraph each and one item holding two paragraphs give
+ * different chains, and a block that slips into its neighbour shifts every
+ * number after it. A container with no record under it gives one of its own,
+ * so an empty item or quote is still seen.
+ *
+ * A list says whether it is ordered and where it starts, a heading its level,
+ * a cell whether it is a header and how it is aligned, and a paragraph whether
+ * it is drawn bare — the tightness of the list it sits in, which a reader sees
+ * as the space between items.
+ */
+function modelWriteRecords(doc) {
+  const records = [];
+  let count = 0;
+  const attrs = (block) => {
+    const open = block.tokens && block.tokens[0];
+    if (block.kind === "list") {
+      return open && open.type === "ordered_list_open" ? `:ordered@${open.attrGet("start") || 1}` : ":bullet";
+    }
+    if (block.kind === "cell") return (block.header ? ":th" : ":td") + (block.align ? `@${block.align}` : "");
+    if (block.kind === "heading") return `:${open ? open.tag : "?"}`;
+    if (block.kind === "paragraph") return modelRendersBare(block) ? ":bare" : "";
+    return "";
+  };
+  // The container is passed down rather than read off `parent`, which a
+  // top-level block does not have.
+  (function walk(blocks, chain, container) {
+    for (const block of blocks || []) {
+      if (block.kind === "gap" || modelWriteExempt(block, blocks, container)) continue;
+      if (MODEL_WRITE_CONTAINERS.has(block.kind)) {
+        const link = `${block.kind}#${++count}${attrs(block)}`;
+        const before = records.length;
+        walk(block.children, chain.concat(link), block);
+        if (records.length === before) records.push(modelWriteRecord(block, chain.concat(link), "empty", ""));
+        continue;
+      }
+      const { content, text, tags } = modelWriteContent(block);
+      records.push(modelWriteRecord(block, chain, block.kind + attrs(block), content, text, tags));
+    }
+  })(doc.blocks, [], null);
+  return records;
+}
+
+function modelWriteRecord(block, chain, kind, content, text = content, tags = []) {
+  const joined = chain.join(" > ");
+  return { id: block.id, chain: joined, kind, text, tags, key: joined + "\u0003" + kind + "\u0003" + content };
+}
+
+/**
+ * Whether an empty paragraph is one the file cannot hold, and so not compared
+ * (the task's second decision). Judged by position, never by asking the
+ * joiner, and the position is read off the nearest enclosing container: in a
+ * list item, anywhere; at the top level or in a quote, first or last among
+ * what that container shows — gaps and other empty paragraphs not counting.
+ * One between two blocks there is a gap a save writes as a blank line (D20),
+ * and is compared.
+ */
+function modelWriteExempt(block, siblings, container) {
+  if (block.kind !== "paragraph" || !modelIsEmptyBlock(block)) return false;
+  if (container && container.kind === "item") return true;
+  const shown = (other) => other.kind !== "gap" && !(other.kind === "paragraph" && modelIsEmptyBlock(other));
+  const at = siblings.indexOf(block);
+  return !siblings.slice(0, at).some(shown) || !siblings.slice(at + 1).some(shown);
+}
+
+/**
+ * What a leaf shows, as one string to compare and one to read.
+ *
+ * **An inline tree** is read character by character: the character, the marks
+ * over it, the address it links to, and the kind of node it is in — so text
+ * that stops being code, or an equation that becomes its own `$x$`, differs
+ * even where the characters agree. An atom adds what it draws: an equation's
+ * TeX, an image's alt and address. That is `modelInlineSignature` with the
+ * node's kind added, which the signature leaves out because the format
+ * commands it judges never change one.
+ *
+ * **Whitespace nobody can see is no difference (D3).** A soft break is a
+ * space, the spaces beside one go with it — a re-wrapped paragraph is the same
+ * paragraph — and whitespace at a leaf's two edges, which the parser trims, is
+ * dropped, as the parser drops it: a space at a block's edge is one the file
+ * cannot hold (D91), and every word typed ends in one until the next. A hard
+ * break, and whitespace inside a code span, are seen, and kept. A link's or an
+ * image's title, drawn only as a tooltip, is not compared.
+ *
+ * **A leaf whose content is source** — a fence, an indented code block, an
+ * HTML block, front matter — is its parser token's content, and a fence its
+ * info string too. A rule has no content but its kind.
+ */
+function modelWriteContent(block) {
+  if (!block.inlines) {
+    const token = (block.tokens || []).find((t) => t.nesting === 0 && t.type !== "inline");
+    const content = token ? (token.info ? token.info + "\u0001" : "") + token.content : "";
+    return { content, text: content, tags: [] };
+  }
+  const chars = [];
+  (function walk(list, marks, href) {
+    for (const node of list || []) {
+      if (node.children) {
+        // A set, not a nesting order: `***a***` reads back as em in strong
+        // whatever order the tree holds them in, and a mark inside the same
+        // mark draws nothing more.
+        const own = MODEL_MARK_KINDS.has(node.kind) ? [...new Set(marks + node.kind[0])].sort().join("") : marks;
+        const to = node.kind === "link" ? (node.token && node.token.attrGet("href")) || "" : href;
+        walk(node.children, own, to);
+        continue;
+      }
+      // An atom's whitespace is no one's to see: TeX reads a run of it as one
+      // space, and an image's alt text is not drawn.
+      const squeeze = (text) => String(text || "").replace(/\s+/g, " ").trim();
+      let kind = node.kind;
+      if (node.kind === "math") kind += `(${node.markup || ""}${squeeze(node.content)})`;
+      if (node.kind === "image") kind += `(${squeeze(node.content)}|${(node.token && node.token.attrGet("src")) || ""})`;
+      for (const ch of modelInlineText([node])) {
+        chars.push({ ch: ch === " " ? " " : ch, tag: `${marks}|${href === null ? "" : href}|${kind}` });
+      }
+    }
+  })(block.inlines, "", null);
+  const blank = (c) => c && c.tag.endsWith("|text") && /^[ \t]$/.test(c.ch);
+  const kept = [];
+  let afterBreak = false;
+  for (const c of chars) {
+    if (c.tag.endsWith("|softbreak")) {
+      while (blank(kept[kept.length - 1])) kept.pop();
+      kept.push({ ch: " ", tag: c.tag.replace(/softbreak$/, "text") });
+      afterBreak = true;
+      continue;
+    }
+    if (afterBreak && blank(c)) continue;
+    afterBreak = false;
+    kept.push(c);
+  }
+  const edge = (c) => c && /^[ \t\n]$/.test(c.ch) && /\|(text|hardbreak)$/.test(c.tag);
+  while (edge(kept[0])) kept.shift();
+  while (edge(kept[kept.length - 1])) kept.pop();
+  const text = kept.map((c) => c.ch).join("");
+  return { content: kept.map((c) => c.ch + "\u0001" + c.tag).join("\u0002"), text, tags: kept.map((c) => c.tag) };
+}
+
 // ── The open document ────────────────────────────────────────────────────────
 //
 // One document is on screen at a time, held here. Stage 4's slice 3 made the

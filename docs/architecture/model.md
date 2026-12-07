@@ -515,6 +515,21 @@ covered by its container. What it does not measure is a block bearing no
 inline tree anywhere: a fence, a rule and a gap. A table's cells each have an
 inline tree, so the verify covers them like any other block.
 
+**`modelVerifyWrite(doc, md, written, width)`** is the other half: it writes
+the document (or takes `written`), parses it back, and compares the two trees
+as the sequence of leaves a reader sees — each with its numbered container
+chain, its kind (a heading's level, a list's order and start, a cell's header
+and alignment, a paragraph's tightness) and its content, character by
+character with marks (as a set), link target and node kind, or a source block's token
+content. It hands back the first leaf that differs, both sides, where they part and
+the bytes read, or null. Unless handed the bytes it writes at `width`, 0 by
+default, so a caller in the app passes the save's `markdownStyle.wrapWidth`.
+Whitespace nobody can see is no difference (D3), and an empty paragraph the
+file cannot hold is not compared — first or last at the top level or in a
+quote, anywhere in a list item. It is stage 1 of
+[tasks/write-read-back-check.md](../../tasks/write-read-back-check.md), and
+nothing in the app calls it yet: stage 2 turns it on in the harness.
+
 ### The selection mapping
 
 `(block, offset)` maps to a DOM position and back through `modelDomText`,

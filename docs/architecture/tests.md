@@ -306,6 +306,10 @@ that dispatches its events rather than making them with the mouse:
 Playwright's mouse starts no native drag of a text selection in any of the
 three engines, so `dragstart`, `dragover` and `drop` are fired on the page,
 and the real handlers find the drop's place from the coordinates.
+`write-check-cost.spec.mjs` measures nothing for correctness: it times
+`modelVerifyWrite` on the longest fixture in each engine and prints the figures,
+which [tasks/write-read-back-check.md](../../tasks/write-read-back-check.md)
+records.
 `model-page.mjs` fails a test on any render divergence or console error.
 
 It is not part of `npm test` and will not be: it wants a browser engine and a

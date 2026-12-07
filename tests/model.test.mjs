@@ -99,7 +99,7 @@ export default function run(check) {
     sniffTableConvention, formatMarkdownTable, modelCellBlocks,
     modelInsertTable, modelTableInsertRow, modelTableDeleteRow, modelTableInsertColumn, modelTableDeleteColumn,
     modelTableAlign, modelTableAlignment, modelTableDelete, modelTableRows, modelTableCellBeside, modelTableCellBelow,
-    modelDocumentMarkdown, modelGapIds,
+    modelDocumentMarkdown, modelGapIds, modelVerifyWrite,
   } = loadSource(
     // markdown-style.js comes first because model.js calls into it: slice 3's
     // step 5 re-wraps an edited block with `wrapMarkdownLine` and reads
@@ -135,7 +135,7 @@ export default function run(check) {
       " sniffTableConvention, formatMarkdownTable, modelCellBlocks," +
       " modelInsertTable, modelTableInsertRow, modelTableDeleteRow, modelTableInsertColumn, modelTableDeleteColumn," +
       " modelTableAlign, modelTableAlignment, modelTableDelete, modelTableRows, modelTableCellBeside, modelTableCellBelow," +
-      " modelDocumentMarkdown, modelGapIds };",
+      " modelDocumentMarkdown, modelGapIds, modelVerifyWrite };",
   );
 
   // The app's own parser configuration, not a bare one: `math` and
@@ -7309,5 +7309,181 @@ export default function run(check) {
     const blank = parse("");
     modelEnsureBlock(blank, md);
     check("a blank document saves as an empty file", modelDocumentMarkdown(blank, md) === "");
+  }
+
+  // ── What is written reads back as the tree ─────────────────────────────────
+  //
+  // tasks/write-read-back-check.md, stage 1: `modelVerifyWrite` writes the
+  // document, reads it back, and compares the two leaf by leaf. Accepting is
+  // shown on the oracle with every inline-bearing leaf touched, since an
+  // untouched file is written as its own bytes and could not fail; rejecting
+  // is shown by handing it markdown that reads back as another tree, so the
+  // check is tested whatever the emitter gets right today (the task's third
+  // decision).
+  {
+    let leaves = 0;
+    const refused = [];
+    for (const path of ORACLE_FILES) {
+      const doc = parse(repoFile(path));
+      for (const block of modelFlatten(doc)) {
+        if (!block.inlines) continue;
+        modelTouch(block);
+        leaves += 1;
+      }
+      let found = "threw";
+      try { found = modelVerifyWrite(doc, md); } catch (error) { found = error.message; }
+      if (found !== null) refused.push(`${path}: ${JSON.stringify(found).slice(0, 200)}`);
+    }
+    check(`modelVerifyWrite accepts every oracle file with every inline-bearing leaf touched (${leaves} leaves in ${ORACLE_FILES.length} files)` +
+      (refused.length ? ` — refused ${refused.join("; ")}` : ""), refused.length === 0);
+
+    // The same at two wrap widths, where every edited paragraph is re-wrapped
+    // and a soft break where a space was is whitespace nobody can see (D3).
+    // What the check finds here that is not fixed yet is listed, by file and
+    // width, as the first leaf that diverges and the task file that owns it;
+    // a file and width not listed must be accepted. The check fails once an
+    // entry stops diverging there, so it comes off the list with its fix.
+    {
+      const known = {
+        // tasks/wrap-at-a-run-of-spaces.md: a code span's run of spaces
+        "tests/fixtures/corpus/claude.md@30": /^Two Turndown rules in app\.js/,
+        // tasks/wrap-at-a-run-of-spaces.md: a run of spaces in text
+        "tests/fixtures/corpus/todo.md@30": /^That is the same gap 1\.7 describes/,
+        "tests/fixtures/corpus/todo.md@80": /^That is the same gap 1\.7 describes/,
+        // tasks/wrap-at-a-run-of-spaces.md: a code span's run of spaces
+        "tests/fixtures/corpus/rewrite.md@30": /^modelItemPrefix\(firstLine, continuationLine\)/,
+        // tasks/wrap-inside-link-destination.md
+        "tests/fixtures/torture.md@30": /^An inline link, one with a title/,
+      };
+      const wrong = [];
+      let runs = 0;
+      for (const width of [30, 80]) {
+        for (const path of ORACLE_FILES) {
+          const doc = parse(repoFile(path));
+          for (const block of modelFlatten(doc)) if (block.inlines) modelTouch(block);
+          let found = { threw: true };
+          try { found = modelVerifyWrite(doc, md, undefined, width); } catch (error) { found = { threw: error.message }; }
+          const want = known[`${path}@${width}`];
+          runs += 1;
+          const ok = want ? !!found && !found.threw && !!found.want && want.test(found.want.text) : found === null;
+          if (!ok) wrong.push(`${path}@${width}: ${JSON.stringify(found).slice(0, 160)}`);
+        }
+      }
+      check(`every oracle file re-wrapped at 30 and 80 columns is accepted, or diverges first where its known entry says ` +
+        `(${runs} runs, ${Object.keys(known).length} known)` + (wrong.length ? ` — ${wrong.join("; ")}` : ""), wrong.length === 0);
+    }
+
+    const verdict = (src, written, edit = null) => {
+      const doc = parse(src);
+      if (edit) edit(doc);
+      try { return modelVerifyWrite(doc, md, written); } catch (error) { return { threw: error.message }; }
+    };
+    const shown = (found) => JSON.stringify(found);
+
+    // A paragraph typed to start `# ` is escaped by the emitter, so what it
+    // writes reads back as the paragraph.
+    {
+      let out = "";
+      const found = verdict("x\n", undefined, (doc) => {
+        modelInlineSplice(doc.blocks[0], 0, 1, "# x");
+        out = modelDocumentMarkdown(doc, md);
+      });
+      check(`a paragraph typed to start "# " is accepted, written ${JSON.stringify(out)} (${shown(found)})`, found === null);
+    }
+
+    // Each must-reject case names the first leaf that differs, both sides.
+    for (const [label, src, written, want] of [
+      ["a paragraph's text written unescaped as \"# x\"", "\\# x\n", "# x\n",
+        (f) => f.want.kind === "paragraph" && f.got.kind === "heading:h1"],
+      ["a typed [b] written bare beside a definition of b", "a \\[b] c\n\n[b]: /u\n", "a [b] c\n\n[b]: /u\n",
+        (f) => f.want.text === "a [b] c" && f.got.text === "a b c"],
+      ["a paragraph after a quote written as its lazy continuation", "> a\n\nb\n", "> a\nb\n",
+        (f) => f.want.text === "a" && f.got.text === "a b"],
+      ["a code span written as plain text", "`a` b\n", "a b\n",
+        (f) => f.at === 0 && /code-span$/.test(f.want.tag) && /\|text$/.test(f.got.tag)],
+      ["a link's address changed", "[a](/u) b\n", "[a](/v) b\n",
+        (f) => f.at === 0 && /\/u\|/.test(f.want.tag) && /\/v\|/.test(f.got.tag)],
+      ["a strikethrough written away", "~~a~~ b\n", "a b\n",
+        (f) => f.at === 0 && f.want.tag !== f.got.tag],
+      ["a tight list written loose", "- a\n- b\n", "- a\n\n- b\n",
+        (f) => f.want.kind === "paragraph:bare" && f.got.kind === "paragraph"],
+      ["an ordered list written as a bullet list", "1. a\n", "- a\n",
+        (f) => /ordered/.test(f.want.chain) && /bullet/.test(f.got.chain)],
+      ["two items written as one", "- a\n- b\n", "- a\n  b\n",
+        (f) => f.want.text === "a" && f.got.text === "a b"],
+      ["a gap between two paragraphs written as none", "A\n\n\nB\n", "A\n\nB\n",
+        (f) => f.want.kind === "paragraph" && f.want.text === "" && f.got.text === "B"],
+      ["a gap between two paragraphs of a quote written as none", "> a\n>\n>\n> b\n", "> a\n>\n> b\n",
+        (f) => f.want.text === "" && f.got.text === "b"],
+      ["a gap in a quote inside a list item written as none", "- > a\n  >\n  >\n  > b\n", "- > a\n  >\n  > b\n",
+        (f) => f.want.text === "" && f.got.text === "b"],
+      ["a paragraph written away altogether", "a\n\nb\n", "a\n",
+        (f) => f.want.text === "b" && f.got === null && f.written === "a\n"],
+      ["a paragraph the model does not have", "a\n", "a\n\nb\n",
+        (f) => f.want === null && f.got.text === "b" && f.id !== null],
+    ]) {
+      const found = verdict(src, written);
+      check(`modelVerifyWrite rejects ${label}, naming the leaf (${shown(found)})`,
+        !!found && !found.threw && want(found));
+    }
+
+    // Marks are a set: italic made first and bold over it writes `***a***`,
+    // which reads back nested the other way and draws the same.
+    {
+      let out = "";
+      const found = verdict("abc d\n", undefined, (doc) => {
+        modelSetMark(doc.blocks[0], 0, 3, "em", true, md);
+        modelSetMark(doc.blocks[0], 0, 3, "strong", true, md);
+        out = modelDocumentMarkdown(doc, md);
+      });
+      check(`italic then bold over the same word is accepted, written ${JSON.stringify(out)} (${shown(found)})`,
+        found === null && /\*\*\*abc\*\*\*|___abc___|\*\*_abc_\*\*|_\*\*abc\*\*_/.test(out));
+      const nested = verdict("*a *b* c*\n", "*a b c*\n");
+      check(`an italic inside an italic written as one is accepted (${shown(nested)})`, nested === null);
+    }
+
+    // The empty paragraphs the file cannot hold are not compared (the task's
+    // second decision); the ones it writes as gaps are, above.
+    const enter = (times) => (doc) => {
+      for (let i = 0; i < times; i++) {
+        const last = modelFlatten(doc).filter((b) => b.inlines).pop();
+        modelInsertParagraph(doc, last, modelInlineText(last.inlines).length, md);
+      }
+    };
+    const first = (doc) => {
+      const lead = modelFlatten(doc).find((b) => b.inlines);
+      modelInsertParagraph(doc, lead, 0, md);
+    };
+    for (const [label, src, edit] of [
+      ["a document ending on a table, with the paragraph after it", "| a |\n| - |\n| 1 |\n", (doc) => modelEnsureBlock(doc, md)],
+      ["a document ending on a rule, with the paragraph after it", "a\n\n---\n", (doc) => modelEnsureBlock(doc, md)],
+      ["Enter at the end of a document", "a\n", enter(1)],
+      ["two Enters at the end of a document", "a\n", enter(2)],
+      ["Enter at the start of a document", "a\n", first],
+      ["Enter at the start of a quote", "> a\n> b\n\nc\n", first],
+      ["Enter at the end of a quote", "x\n\n> a\n", enter(1)],
+      ["Enter at the end of a list item", "- a\n- b\n", enter(1)],
+      ["Enter at the end of a list item inside a quote", "> - a\n> - b\n", enter(1)],
+      ["an empty paragraph between two top-level paragraphs", "A\n\n\nB\n", null],
+      ["an empty paragraph between two paragraphs of a quote", "> a\n>\n>\n> b\n", null],
+      ["an empty paragraph between two paragraphs of a quote in a list item", "- > a\n  >\n  >\n  > b\n", null],
+    ]) {
+      const found = verdict(src, undefined, edit);
+      check(`modelVerifyWrite accepts ${label} as a save writes it (${shown(found)})`, found === null);
+    }
+
+    // An empty paragraph in a list item is left out wherever it sits, even
+    // between two others, and one in a quote inside an item is not (above):
+    // the nearest container decides. Enter in an item makes a new item, so the
+    // empty one here is a middle paragraph with its text deleted.
+    {
+      const doc = parse("- a\n\n  x\n\n  b\n");
+      const item = doc.blocks[0].children[0];
+      modelInlineSplice(item.children[1], 0, 1, "");
+      const out = modelDocumentMarkdown(doc, md);
+      const found = modelVerifyWrite(doc, md, out);
+      check(`an empty paragraph between two in a list item is not compared, written ${JSON.stringify(out)} (${shown(found)})`,
+        item.children.length === 3 && modelIsEmptyBlock(item.children[1]) && found === null);
+    }
   }
 }
