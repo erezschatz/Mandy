@@ -24,7 +24,7 @@ the gaps that matter are the asymmetric ones:
   turns on GFM **tables** and **strikethrough** and nothing else. `html`,
   `linkify` and `typographer` are all at their `false` default.
 - **Author** — a toolbar or menu control creates it without typing markdown.
-  The inventory is in CLAUDE.md's "menu bar" and "format bar" sections; the
+  The inventory is in [architecture/interface.md](architecture/interface.md)'s "menu bar" and "format bar" sections; the
   short version is thirteen formats, a horizontal rule, a link, and a table of
   contents.
 - **Round-trip** — `htmlToMarkdown` in `app.js` (Turndown 7.1.2, no gfm

@@ -281,7 +281,7 @@ There are two, and they are different deliverables:
   editor JS at all. It is also the one place a
   table of contents is written into the document rather than drawn beside it:
   this file never goes back through Turndown, so nothing added here can reach
-  anyone's `.md`. See the outline section in [CLAUDE.md](../../CLAUDE.md).
+  anyone's `.md`. See the outline section in [interface.md](interface.md).
 - **Editable** ([html-export.js](../../front/html-export.js)) — bundles the editor
   *with* the document so recipients can edit in-browser and send it back.
   **The document travels as markdown** (stage 4's slice 2): escaped in

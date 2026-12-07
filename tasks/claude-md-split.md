@@ -101,7 +101,7 @@ that were not in CLAUDE.md, which the record and the CHANGELOG did not name.
 **Done when**
 
 - [x] The stage 1 record and the CHANGELOG entry name every difference between the removed text and tests.md → headings, links, the added title and paragraph
-- [ ] Stages 2 to 4 → every moved file's additions are named in that stage's record (stage 2's and stage 3's are)
+- [x] Stages 2 to 4 → every moved file's additions are named in that stage's record (stage 2's and stage 3's are)
 
 **Not asked** — Removing the paragraph.
 
@@ -262,3 +262,68 @@ booleans, `closeTab`, `confirmOverwrite`, the tab-storage migration and
 - [x] The CHANGELOG entry's line count → agrees with the record
 
 **Not asked** — Recounting stages 1 and 2.
+
+## What was done
+
+2026-12-07, stage 4: **done.** "The menu bar", "The format bar", "The
+outline" and "Notifications", 442 lines, moved verbatim to
+`docs/architecture/interface.md`. The differences from the removed text, all
+of them: headings one level up; relative links made to work from
+`docs/architecture/`; a title and an opening paragraph added, saying what the
+file holds and when to read it; and the link texts of the three pointers
+stages 2 and 3 added (the format bar's and the outline's to model.md, the menu
+bar's to the two exports) shortened from `docs/architecture/model.md` and
+`docs/architecture/documents.md` to the bare file names. CLAUDE.md has a 28-line section in their place, which also carries
+the theme toggle's title-and-label rule, and is 414 lines. Pointers moved with
+it: `docs/architecture/documents.md`'s and docs/ROADMAP.md's to the outline,
+and docs/MARKDOWN.md's to the menu inventory. `front/model-input.js`'s
+reference to the lowercased-key rule still holds, since the summary keeps it.
+No code changed, so no suite was run. Stage 5 is not started.
+
+The review below found the line count wrong at 443, the format bar's pointer
+left with its old link text and the record counting two such pointers where
+there were three, and the summary leaving out that the format bar's markup is
+written twice and other chrome is built in JS. All three are answered: the
+summary carries that rule, is 32 lines, and CLAUDE.md is 418 lines.
+
+Reviewed by: a read-only subagent that had not seen the work, against the staged diff, briefed with docs/reviewer.md. It diffed the 442 removed lines against the new file's body, finding only heading and link lines in the same order, and checked every link resolves; its three findings are the fourth Review section below.
+
+## Review · 2026-12-07, stage 4
+
+### The record and the CHANGELOG say 443 lines moved; the staged diff moves 442
+
+**Found** — the stage 4 record and the CHANGELOG entry.
+
+**Done when**
+
+- [x] The stage 4 record's line count → 442
+- [x] The CHANGELOG entry's line count → agrees with the record
+- [x] The 28-line section and the 414 total → correct as they stood, and grown by the answer to the third finding
+
+**Not asked** — Recounting stages 1 to 3.
+
+### The format bar's link into model.md kept its old link text, and the record says stages 2 and 3 added two such pointers when they added three
+
+**Found** — `docs/architecture/interface.md`, the format bar's pointer to
+model.md.
+
+**Done when**
+
+- [x] The format bar's pointer to model.md → its text matches the other two pointers into docs/architecture/
+- [x] The stage 4 record and the CHANGELOG entry → name every pointer whose text changed, with the right count
+- [x] The Undo and two-exports pointers, and the link text `docs/ROADMAP.md` → unchanged
+
+**Not asked** — Changing the moved prose.
+
+### CLAUDE.md's summary leaves out that the chrome's markup exists twice, so a change to it in index.html alone silently misses exported documents
+
+**Found** — CLAUDE.md's new section said both bundles ship an empty
+`.toolbar`, which is true of the menu bar only.
+
+**Done when**
+
+- [x] A session that reads only CLAUDE.md before changing the format bar's buttons → learns that the markup is in both `index.html` and `html-export.js` and must change in both
+- [x] … before adding chrome (outline nav, dialogs, toasts) → learns that it is built in JS, not written into `index.html`
+- [x] The eleven bullets the summary already carries → unchanged
+
+**Not asked** — Summarising the rest of interface.md.

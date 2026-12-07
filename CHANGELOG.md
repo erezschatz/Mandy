@@ -11785,7 +11785,7 @@ comments in `front/model.js` and one in `front/model-input.js` now name the
 new file. Also fills `0f5eae1` into
 the previous entry's header.
 
-## 2026-12-07 — CLAUDE.md split, stage 3: documents, tabs, files and exports move out
+## 2026-12-07 — `9dea77b` — CLAUDE.md split, stage 3: documents, tabs, files and exports move out
 
 The third stage of tasks/claude-md-split.md moves "Links and heading anchors"
 (which also held the autosave, `documentKey` and the tabs), "The document
@@ -11806,3 +11806,24 @@ properties. CLAUDE.md is 828 lines. `docs/architecture/model.md`'s pointer to
 `documentKey`, the menu bar's to the exports, and docs/ROADMAP.md's to the
 editable export's `ASSETS` now name the new file. Also fills `d8f057a` into the
 previous entry's header.
+
+## 2026-12-07 — CLAUDE.md split, stage 4: the menus, the format bar, the outline and notifications move out
+
+The fourth stage of tasks/claude-md-split.md moves "The menu bar", "The format
+bar", "The outline" and "Notifications", 442 lines, to
+`docs/architecture/interface.md`. The text is as it was, except that the
+headings went up a level, the relative links were made to work from the new
+folder, the file gained a title and a paragraph saying what it holds and when
+to read it, and the three links stages 2 and 3 had pointed at the other moved
+files — the format bar's and the outline's to model.md, the menu bar's to the
+exports — now name them without the `docs/architecture/` prefix. CLAUDE.md keeps a
+short section of the rules every change to the chrome needs: menu items in
+`TOOLBAR_MENUS` only and delegated, awaited handlers, the format bar's markup
+in both bundles and other chrome built in JS, an item only in a
+variant that binds it, `mousedown` prevented over the bars, a Format-menu
+check for every format that is not plain text, lowercased letter bindings,
+`applyFormat` as a router, the theme toggle's title and label together, the
+outline outside the editor, and `notify` in place of `alert()`. CLAUDE.md is
+418 lines. The outline pointers in `docs/architecture/documents.md` and
+docs/ROADMAP.md, and docs/MARKDOWN.md's to the menu inventory, now name the
+new file. Also fills `9dea77b` into the previous entry's header.

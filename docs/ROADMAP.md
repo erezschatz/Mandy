@@ -194,8 +194,8 @@ toggle**, because that toggle is the only switch that exists. It is the wrong
 control: the sidebar is chrome for whoever is editing, the export's TOC is
 content for whoever receives the file, and there is no reason the two should be
 one decision. (`documentBody` in `static-export.js`, gated on `outlineIsOpen`.)
-Until a pane exists the coupling is documented rather than fixed — CLAUDE.md's
-outline section says so.
+Until a pane exists the coupling is documented rather than fixed —
+[architecture/interface.md](architecture/interface.md)'s outline section says so.
 
 **Which heading levels the outline shows** is the second, if that ever stops
 being "all of them".
