@@ -448,26 +448,38 @@ const MODEL_ESCAPABLE = /[!"#$%&'()*+,\-./:;<=>?@[\]\\^_`{|}~]/;
  * back is to walk `content` and `plain` together and notice where they part
  * company for exactly the two characters an escape costs.
  *
- * Returns `{ raw, length }` on a clean match — `raw` is the exact source text,
- * escapes included, and `length` is how much of `content` it consumed, which is
- * this block's contribution to keeping every later node's cursor in sync.
- * Returns `null` when it cannot resolve the next character at all, which today
- * means an HTML entity or numeric character reference: markdown-it decodes
- * those too, and unlike an escape there is no fixed-width pattern to match
- * back to. Unmeasured and accepted — none of this repo's own markdown files
- * carry a live one, `docs/MARKDOWN.md` does not track entities as a construct,
- * and the one literal `&nbsp;` in CLAUDE.md sits inside a code span, which
- * never reaches this function at all.
+ * An HTML entity or a numeric character reference is decoded too, with no
+ * fixed width, so at an `&` the run the parser's own entity rule would take is
+ * decoded by the parser's own table (`modelDecodeEntity`) and taken when the
+ * decoded text is what `plain` holds next (tasks/entities-open.md). A run the
+ * parser leaves literal, `&foo;`, falls through to the plain branch.
+ *
+ * Returns `{ raw, length, entities }` on a clean match — `raw` is the exact
+ * source text, escapes and entities included, `length` is how much of
+ * `content` it consumed, which is this block's contribution to keeping every
+ * later node's cursor in sync, and `entities` is each entity taken, as
+ * `{ start, end, raw }` with `start` and `end` counted in `plain`. Returns
+ * `null` when it cannot resolve the next character at all, which a parse of
+ * the same `content` should never give.
  */
-function modelScanEscaped(content, pos, plain) {
+function modelScanEscaped(content, pos, plain, md) {
   let i = pos;
   let j = 0;
   let raw = "";
+  const entities = [];
   while (j < plain.length) {
     if (content[i] === "\\" && MODEL_ESCAPABLE.test(content[i + 1] || "") && content[i + 1] === plain[j]) {
       raw += content.slice(i, i + 2);
       i += 2;
       j += 1;
+      continue;
+    }
+    const entity = content[i] === "&" ? modelDecodeEntity(md, content.slice(i, i + 40)) : null;
+    if (entity && plain.startsWith(entity.text, j)) {
+      raw += entity.raw;
+      entities.push({ start: j, end: j + entity.text.length, raw: entity.raw });
+      i += entity.raw.length;
+      j += entity.text.length;
       continue;
     }
     if (content[i] === plain[j]) {
@@ -478,7 +490,27 @@ function modelScanEscaped(content, pos, plain) {
     }
     return null;
   }
-  return { raw, length: i - pos };
+  return { raw, length: i - pos, entities };
+}
+
+// markdown-it's entity rule, read off its source: a numeric reference of up to
+// six hex or seven decimal digits, or a name of a letter and up to 31 letters
+// and digits, then `;`. Only the shape: whether a name is an entity is the
+// parser's table's question.
+const MODEL_ENTITY = /^&(?:#(?:x[0-9a-f]{1,6}|[0-9]{1,7})|[a-z][a-z0-9]{1,31});/i;
+
+// The entity at the start of `text`, as `{ raw, text }` — its spelling and
+// what the parser decodes it to — or null where the parser would leave the
+// `&` literal. Decoded by the parser's own `unescapeAll`, which shares the
+// entity rule's table; a numeric reference to a code point the rule refuses
+// (`&#0;`, past U+10FFFF) is left alone by `unescapeAll` but read by the rule
+// as U+FFFD, which is what the parser's text holds.
+function modelDecodeEntity(md, text) {
+  const match = MODEL_ENTITY.exec(text);
+  if (!match || typeof md?.utils?.unescapeAll !== "function") return null;
+  const decoded = md.utils.unescapeAll(match[0]);
+  if (decoded !== match[0]) return { raw: match[0], text: decoded };
+  return match[0][1] === "#" ? { raw: match[0], text: "\uFFFD" } : null;
 }
 
 // The whitespace CommonMark strips from the start of a paragraph's
@@ -611,8 +643,10 @@ function modelCloseInline(node, content, pos, md) {
  *   untouched next to an edited sibling still has to reconstruct exactly, and
  *   nothing else on the node says how.
  * - **`text`** and the `unknown` fallback keep their raw spelling, escapes
- *   included, in `raw` — this is the "an escape" item in the plan's list of
- *   four, folded into the same field text already needed reconstructed.
+ *   and entities included, in `raw` — this is the "an escape" item in the
+ *   plan's list of four, folded into the same field text already needed
+ *   reconstructed. A text leaf holding an entity also keeps where each one
+ *   was in `entities`, which outlives an edit (`modelKeepEntities`).
  * - **`softbreak`** keeps the whole separator CommonMark discards as
  *   insignificant — a trailing run of spaces before the newline, if any, and
  *   the next line's own leading indent — in `raw`. A fifth thing the plan does
@@ -657,7 +691,7 @@ function modelLeafInline(node, content, pos, md) {
       return pos + node.markup.length + node.content.length + node.markup.length;
     case "image": {
       let cursor = pos + 2; // "!["
-      const scan = modelScanEscaped(content, cursor, node.content);
+      const scan = modelScanEscaped(content, cursor, node.content, md);
       if (!scan) throw modelUnresolvedSpelling(node);
       node.raw = scan.raw;
       cursor += scan.length + 1; // the scanned alt text, then "]"
@@ -666,29 +700,24 @@ function modelLeafInline(node, content, pos, md) {
       return cursor + tail.length;
     }
     default: {
-      const scan = modelScanEscaped(content, pos, node.content);
+      const scan = modelScanEscaped(content, pos, node.content, md);
       if (!scan) throw modelUnresolvedSpelling(node);
       node.raw = scan.raw;
+      // What an edit keeps of the leaf's spelling: its entities, and the text
+      // they were read in (`modelKeepEntities`).
+      if (scan.entities.length) node.entities = { content: node.content, spans: scan.entities };
       return pos + scan.length;
     }
   }
 }
 
-// `modelScanEscaped` gives up on exactly one thing today: an HTML entity or a
-// numeric character reference, which markdown-it decodes the same way it
-// decodes a backslash escape and with the same total loss of the original
-// spelling — but with no fixed-width pattern to scan back through, unlike an
-// escape's "backslash plus one character". Thrown rather than papered over
-// with a guess: a wrong guess here does not just misrender this one node, it
-// leaves the cursor short for every sibling after it, which is the exact
-// silent-wrong-file failure `modelEmitBlock`'s own throw exists to prevent one
-// level up. Unmeasured and accepted for now — none of this repo's own markdown
-// files carry a live entity, `docs/MARKDOWN.md` does not track them as a
-// construct at all, and the one literal `&nbsp;` in CLAUDE.md sits inside a
-// code span, which never reaches this function. Whoever gives entities a
-// spelling of their own — plausibly step 4, which is already about characters
-// that need special handling — replaces this throw rather than working around
-// it.
+// `modelScanEscaped` matches escapes and entities, and so gives up only where
+// the parser's text disagrees with its own source, which no parse should give.
+// Thrown rather than papered over with a guess: a wrong guess here does not
+// just misrender this one node, it leaves the cursor short for every sibling
+// after it, which is the exact silent-wrong-file failure `modelEmitBlock`'s own
+// throw exists to prevent one level up. It threw on every entity until
+// 2026-12-07 (tasks/entities-open.md).
 function modelUnresolvedSpelling(node) {
   return new Error(`cannot recover the raw spelling of a ${node.kind} node: ${JSON.stringify(node.content)}`);
 }
@@ -753,8 +782,8 @@ function modelEscapeSilentTriggers(text) {
  * which is `modelEscapeStrayDelimiters`'s question rather than this one's.
  *
  * Assumes there is nothing left for `modelScanEscaped` to fail on — no
- * unescaped backslash-before-punctuation, no entity — which is exactly what
- * the pre-pass guarantees, so a failure here is this function's own bug
+ * unescaped backslash-before-punctuation, no live entity — which is exactly
+ * what the pre-pass guarantees, so a failure here is this function's own bug
  * rather than a case to recover from, and it throws rather than guessing at
  * one.
  *
@@ -769,7 +798,7 @@ function modelFirstConstruct(md, candidate) {
   for (const token of children) {
     if (token.nesting === -1) continue; // a closer's position was fixed by its opener
     if (token.type !== "text") return pos;
-    const scan = modelScanEscaped(candidate, pos, token.content);
+    const scan = modelScanEscaped(candidate, pos, token.content, md);
     if (!scan) throw new Error(`modelEscapeSilentTriggers left something unresolved: ${JSON.stringify(candidate)}`);
     pos += scan.length;
   }
@@ -957,7 +986,7 @@ function modelInlineSource(nodes, md, defines) {
 // recorded bytes is cut by its `raw`, since only whitespace actually written
 // beside a delimiter stops it.
 function modelPeelMarkEdge(nodes, side) {
-  const core = nodes.slice();
+  const core = modelKeepEntities(nodes).slice();
   let peeled = [];
   const edge = side < 0 ? /^[\p{Zs}\t]+/u : /[\p{Zs}\t]+$/u;
   const add = (more) => { peeled = side < 0 ? peeled.concat(more) : more.concat(peeled); };
@@ -995,6 +1024,78 @@ function modelPeelMarkEdge(nodes, side) {
     break;
   }
   return { core, peeled };
+}
+
+// An edited text leaf as the leaves it is written as: each entity it was read
+// with whose character no edit has touched, a leaf of its own carrying the
+// entity's spelling as its `raw`, and the text between them leaves with none,
+// written afresh (tasks/entities-open.md). An edit clears `raw`, and written
+// afresh `&nbsp;` would come back as a bare U+00A0 and `&#32;` as a space,
+// which at a mark's inner edge `modelPeelMarkEdge` would move outside it.
+// Only entities: an escape in the same leaf is respelt as it always was, and
+// the fresh text is judged by the whole-block pass like any other. Every
+// other node is handed back as it is.
+function modelKeepEntities(nodes) {
+  const kept = (node) => node.kind === "text" && node.raw == null && node.entities;
+  if (!nodes.some(kept)) return nodes;
+  return nodes.flatMap((node) => {
+    if (!kept(node)) return [node];
+    const text = node.content;
+    const leaves = [];
+    let at = 0;
+    const fresh = (end) => {
+      if (end > at) leaves.push({ kind: "text", content: text.slice(at, end), raw: null });
+    };
+    for (const span of modelEntitiesLeft(node.entities, text)) {
+      fresh(span.start);
+      leaves.push({ kind: "text", content: text.slice(span.start, span.end), raw: span.raw });
+      at = span.end;
+    }
+    fresh(text.length);
+    return leaves;
+  });
+}
+
+// Where a text leaf's recorded entities lie in `text`: those inside the
+// longest stretch at each end unchanged since the record was last brought up
+// to date. Every edit path brings it up to date with the range it changed
+// (`modelRebaseEntities`), so the record is current and this finds every
+// entity; the comparison is the fallback for a path that does not, and can
+// only lose a spelling there, never write a wrong character.
+function modelEntitiesLeft(entities, text) {
+  if (!entities) return [];
+  const was = entities.content;
+  if (was === text) return entities.spans;
+  let head = 0;
+  while (head < text.length && head < was.length && text[head] === was[head]) head++;
+  let tail = 0;
+  while (tail < text.length - head && tail < was.length - head &&
+    text[text.length - 1 - tail] === was[was.length - 1 - tail]) tail++;
+  const spans = [];
+  for (const span of entities.spans) {
+    let start;
+    if (span.end <= head) start = span.start;
+    else if (span.start >= was.length - tail) start = span.start + text.length - was.length;
+    else continue;
+    spans.push({ start, end: start + span.end - span.start, raw: span.raw });
+  }
+  return spans;
+}
+
+// Brings a text leaf's entity record up to an edit that replaced `[from, to)`
+// of `before`, its text until then, with `length` characters, so the next edit
+// is compared with this one's result and not with the text as it was read. By
+// the range and not by comparing the two texts, which cannot tell which of two
+// touching entities for one character was deleted. An entity the range
+// touches is gone; one after it moves with the text. The record is replaced
+// rather than changed, since an undo state shares it.
+function modelRebaseEntities(node, before, from, to, length) {
+  if (!node.entities) return;
+  const shift = length - (to - from);
+  const spans = modelEntitiesLeft(node.entities, before)
+    .filter((span) => span.end <= from || span.start >= to)
+    .map((span) => (span.start >= to ? { start: span.start + shift, end: span.end + shift, raw: span.raw } : span));
+  node.entities = spans.length ? { content: node.content, spans } : null;
 }
 
 // An `_` mark that a letter or digit reaches on both sides of one of its
@@ -1178,7 +1279,7 @@ function modelAutolinkText(node, md) {
 }
 
 function modelInlineSourceInto(emit, nodes, md, defines) {
-  for (const node of nodes || []) {
+  for (const node of modelKeepEntities(nodes || [])) {
     switch (node.kind) {
       case "text":
         if (node.raw != null) emit.out += node.raw;
@@ -4374,10 +4475,12 @@ function modelInlineSplice(block, from, to, text) {
         if (at >= 0) span.list.splice(at, 1);
         continue;
       }
-      const head = node.content.slice(0, Math.max(0, start - span.start));
-      const tail = node.content.slice(Math.max(0, end - span.start));
+      const before = node.content;
+      const head = before.slice(0, Math.max(0, start - span.start));
+      const tail = before.slice(Math.max(0, end - span.start));
       node.content = head + tail;
       node.raw = null;
+      modelRebaseEntities(node, before, head.length, before.length - tail.length, 0);
     }
     modelInlinePrune(block.inlines);
   }
@@ -4386,8 +4489,10 @@ function modelInlineSplice(block, from, to, text) {
     const at = modelInlineAt(block.inlines, start);
     const node = at.node;
     if (node && (node.kind === "text" || node.kind === "code-span")) {
-      node.content = node.content.slice(0, at.offset) + typed + node.content.slice(at.offset);
+      const before = node.content;
+      node.content = before.slice(0, at.offset) + typed + before.slice(at.offset);
       node.raw = null;
+      modelRebaseEntities(node, before, at.offset, at.offset, typed.length);
     } else if (node) {
       // A break or an atom: there is no content to land in, so a new leaf goes
       // beside it, in the list that holds it so it carries the same marks.
@@ -7142,10 +7247,15 @@ function modelInlineSplit(nodes, offset) {
       tail.push(Object.assign({}, node, { children: inner.tail }));
     } else if (node.kind === "text" || node.kind === "code-span") {
       const rest = node.content.slice(offset - seen);
-      node.content = node.content.slice(0, offset - seen);
+      const before = node.content;
+      const cut = offset - seen;
+      const after = Object.assign({}, node, { content: rest, raw: null });
+      node.content = before.slice(0, cut);
       node.raw = null;
+      modelRebaseEntities(node, before, cut, before.length, 0);
+      modelRebaseEntities(after, before, 0, cut, 0);
       head.push(node);
-      tail.push(Object.assign({}, node, { content: rest, raw: null }));
+      tail.push(after);
     } else {
       tail.push(node);
     }
@@ -7202,8 +7312,11 @@ function modelInlineTrimEdge(nodes, side, breaks = false) {
       ? node.content.replace(/^[ \t]+/, "")
       : node.content.replace(/[ \t]+$/, "");
     if (trimmed === node.content) return nodes;
+    const before = node.content;
     node.content = trimmed;
     node.raw = null;
+    if (side < 0) modelRebaseEntities(node, before, 0, before.length - trimmed.length, 0);
+    else modelRebaseEntities(node, before, trimmed.length, before.length, 0);
     if (trimmed !== "") return nodes;
     nodes.splice(index, 1);
   }

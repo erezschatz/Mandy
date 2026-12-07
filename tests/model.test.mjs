@@ -1472,18 +1472,14 @@ export default function run(check) {
       "marks nest without losing track of the cursor between them",
       roundTrips("**bo *ld* text** and `code` and ~~gone~~"),
     );
-    check(
-      "an HTML entity is a named, thrown failure rather than a silent one" +
-        " (unmeasured: no oracle file carries a live one)",
-      (() => {
-        try {
-          parse("a &amp; b");
-          return false;
-        } catch (e) {
-          return /raw spelling/.test(e.message);
-        }
-      })(),
-    );
+    // Until 2026-12-07 this asserted a throw (tasks/entities-open.md).
+    check("an HTML entity's spelling round-trips", (() => {
+      try {
+        return roundTrips("a &amp; b");
+      } catch {
+        return false;
+      }
+    })());
   }
 
   // The oracle again. Every inline-bearing block, at every depth — a table
@@ -1981,6 +1977,127 @@ export default function run(check) {
     ]) {
       const { out, same } = oneBlock(src, edits);
       check(`${label} is written as it was (${JSON.stringify(out)})`, same && (want === null || out === want));
+    }
+  }
+
+  // A file holding an HTML entity or a numeric character reference opens
+  // (tasks/entities-open.md). Every one threw as it opened before, since the
+  // parser hands back the decoded character and the escape scan could not
+  // match it to the source; a space spelt as an entity is the common case.
+  {
+    const opens = (src) => {
+      try {
+        const doc = parse(src);
+        return modelSerialise(doc) === src &&
+          doc.blocks.every((b) => !b.inlines || modelInlineSource(b.inlines, md) === b.inline.content);
+      } catch {
+        return false;
+      }
+    };
+    for (const [label, src] of [
+      ["a no-break space mid-line", "a &nbsp; b\n"],
+      ["a space as a decimal reference mid-line", "a e&#32; b\n"],
+      ["a no-break space as a decimal reference mid-line", "a e&#160; b\n"],
+      ["a no-break space as a hex reference mid-line", "a e&#xA0; b\n"],
+      ["a no-break space at an italic's end", "a *e&#160;* b\n"],
+      ["a no-break space at a bold's end", "a **e&nbsp;** b\n"],
+      ["a space reference at an italic's end", "a *e&#32;* b\n"],
+      ["a no-break space at an italic's start", "a *&nbsp;e* b\n"],
+      ["a no-break space before a soft break", "a&nbsp;\nb\n"],
+      ["a space reference before a soft break", "a&#32;\nb\n"],
+      ["a no-break space before a two-space hard break", "a&#160;  \nb\n"],
+      ["a space reference before a backslash hard break", "a&#32;\\\nb\n"],
+      ["a no-break space after a soft break", "a\n&nbsp;b\n"],
+      ["a no-break space at a block's end", "a&nbsp;\n"],
+      ["a space reference at a block's end, no newline", "a&#32;"],
+      ["a no-break space at a block's start", "&nbsp;a\n"],
+      ["a no-break space alone in a paragraph", "&nbsp;\n"],
+      ["no-break spaces in a heading, a quote and a list item", "# a&nbsp;\n\n> b&#32;\n\n- c&#160;\n"],
+      ["entities that are not whitespace", "a &amp; &copy; &#x41; &ngE; b\n"],
+      ["a run the parser leaves literal", "a &foo; b\n"],
+      ["a reference to a code point the parser refuses", "a &#0; b\n"],
+      ["an entity in a link's text", "[a&nbsp;b](u)\n"],
+      ["an entity in an image's alt text", "![a&nbsp;b](i.png)\n"],
+      ["an entity beside a backslash escape", "a \\*&nbsp;\\* b\n"],
+    ]) check(`${label} opens and round-trips byte-identical`, opens(src));
+
+    // An edit clears a leaf's recorded bytes, and an entity whose character
+    // the edit left alone is written as it was rather than as the bare
+    // character.
+    const edited = (src, edits) => {
+      let doc;
+      try {
+        doc = parse(src);
+      } catch (e) {
+        return { out: e.message, same: false };
+      }
+      const block = doc.blocks[0];
+      for (const [from, to, text] of edits) modelInlineSplice(block, from, to, text);
+      const out = modelEmitLeaf(block, md, doc);
+      const back = parse(out + "\n").blocks[0];
+      return { out, same: modelInlineText(back.inlines) === modelInlineText(block.inlines) };
+    };
+    for (const [label, src, edits, want] of [
+      ["a letter typed at the start of a leaf holding a no-break space", "a &nbsp; b\n", [[0, 0, "x"]], "xa &nbsp; b"],
+      ["a letter typed at the end of a leaf holding a space reference", "a e&#32; b\n", [[6, 6, "c"]], "a e&#32; bc"],
+      ["a letter typed straight after a no-break space", "a&nbsp;b\n", [[2, 2, "x"]], "a&nbsp;xb"],
+      ["a letter typed straight before a no-break space", "a&nbsp;b\n", [[1, 1, "x"]], "ax&nbsp;b"],
+      ["a letter typed between two entities", "a&nbsp;&#160;b\n", [[2, 2, "x"]], "a&nbsp;x&#160;b"],
+      ["a letter typed in a leaf holding entities that are not whitespace", "a &amp; &copy; b\n", [[0, 0, "x"]], "xa &amp; &copy; b"],
+      ["a letter typed inside a bold ending in a no-break space", "a **e&nbsp;** b\n", [[3, 3, "x"]], "a **ex&nbsp;** b"],
+      ["a letter typed inside an italic ending in a space reference", "a *e&#32;* b\n", [[3, 3, "x"]], "a *ex&#32;* b"],
+      ["a letter typed beside a bold ending in a no-break space", "a **e&nbsp;** b\n", [[0, 0, "x"]], "xa **e&nbsp;** b"],
+      ["an ampersand typed after a no-break space, before a name", "a&nbsp;copy; b\n", [[2, 2, "&"]], "a&nbsp;\\&copy; b"],
+      ["a no-break space deleted", "a&nbsp;b\n", [[1, 2, ""]], "ab"],
+      ["a no-break space replaced", "a&nbsp;b\n", [[1, 2, "c"]], "acb"],
+      // Edits on both sides of one entity, one after the other: each is
+      // compared with the text the one before it left (found by the review).
+      ["letters typed before and then after a no-break space", "A&nbsp;B and C\n", [[0, 0, "x"], [10, 10, "y"]], "xA&nbsp;B and Cy"],
+      ["letters typed after and then before a no-break space", "A&nbsp;B and C\n", [[9, 9, "y"], [0, 0, "x"]], "xA&nbsp;B and Cy"],
+      ["letters typed either side of a space reference", "a e&#32; b\n", [[0, 0, "x"], [7, 7, "y"]], "xa e&#32; by"],
+      ["letters typed either side of a no-break space reference", "a&#160;b\n", [[0, 0, "x"], [4, 4, "y"]], "xa&#160;by"],
+      ["letters typed either side of two entities that are not whitespace", "a &amp; &copy; b\n", [[0, 0, "x"], [8, 8, "y"]], "xa &amp; &copy; by"],
+      ["letters typed either side of a no-break space inside a bold", "a **ce&nbsp;d** b\n", [[3, 3, "x"], [6, 6, "y"]], "a **cxe&nbsp;yd** b"],
+      ["a letter typed before a no-break space, which is then deleted", "a&nbsp;b c\n", [[0, 0, "x"], [2, 3, ""], [4, 4, "y"]], "xab yc"],
+      // Two touching entities for one character: which one an edit deleted
+      // is its range's question, not the text's (found by the second reading).
+      ["the first of two touching no-break spaces deleted", "a&nbsp;&#160;b\n", [[1, 2, ""]], "a&#160;b"],
+      ["the second of two touching no-break spaces deleted", "a&nbsp;&#160;b\n", [[2, 3, ""]], "a&nbsp;b"],
+      ["a letter typed between two touching no-break spaces", "a&nbsp;&#160;b\n", [[2, 2, "x"]], "a&nbsp;x&#160;b"],
+      ["a letter typed before two touching no-break spaces", "a&nbsp;&#160;b\n", [[1, 1, "x"]], "ax&nbsp;&#160;b"],
+      ["a letter typed after two touching no-break spaces", "a&nbsp;&#160;b\n", [[3, 3, "x"]], "a&nbsp;&#160;xb"],
+      ["the first of two touching entities for different characters deleted", "a&amp;&copy;b\n", [[1, 2, ""]], "a&copy;b"],
+      ["the second of two touching entities for different characters deleted", "a&amp;&copy;b\n", [[2, 3, ""]], "a&amp;b"],
+      ["a backslash escape in a leaf edited either side of an entity","\\. a&nbsp;b\n", [[0, 0, "x"], [6, 6, "y"]], "x. a&nbsp;by"],
+    ]) {
+      const { out, same } = edited(src, edits);
+      check(`${label} keeps the entities it left (${JSON.stringify(out)})`, same && out === want);
+    }
+    {
+      // The mark keeps its no-break space inside its delimiters when a
+      // neighbour is edited, and reads back with it.
+      const { out } = edited("a **e&nbsp;** b\n", [[5, 5, "x"]]);
+      let strong = null;
+      try {
+        strong = parse(out + "\n").blocks[0].inlines.find((n) => n.kind === "strong");
+      } catch { /* the check below fails */ }
+      check(`a bold ending in a no-break space keeps it inside when its neighbour is edited (${JSON.stringify(out)})`,
+        out === "a **e&nbsp;** xb" && strong && modelInlineText(strong.children) === "e\u00a0");
+    }
+    {
+      // A paragraph split by Enter keeps the entity on either side of it, and
+      // each half goes on keeping it through its own edits.
+      let out = "threw";
+      try {
+        const doc = parse("a&nbsp;b c&#160;d\n");
+        modelInsertParagraph(doc, doc.blocks[0], 4, md);
+        const [first, second] = modelFlatten(doc).filter((b) => b.kind === "paragraph");
+        modelInlineSplice(first, 0, 0, "x");
+        modelInlineSplice(second, 3, 3, "y");
+        out = modelDocumentMarkdown(doc, md);
+      } catch { /* the check below fails */ }
+      check(`a paragraph split between two entities keeps both through later edits (${JSON.stringify(out)})`,
+        out.includes("xa&nbsp;b") && out.includes("c&#160;dy"));
     }
   }
 

@@ -12173,7 +12173,7 @@ it opens. `sw.js` goes to `v1.119`.
 
 Also fills `573585b` into the previous entry's header.
 
-## 2026-12-07 — Every check owed by hand, in one document
+## 2026-12-07 — `8be2b1b` — Every check owed by hand, in one document
 
 Asked by Erez: the checks still owed by a person had piled up across task
 files, each written into the record of the work that needed it. They are now
@@ -12193,3 +12193,41 @@ Playwright runs those in three engines. `docs/architecture/tests.md` names it
 beside the check pages.
 
 Also fills `6830b3c` into the previous entry's header.
+
+## 2026-12-07 — A file holding an HTML entity opens
+
+A file with an entity or a numeric character reference outside a code span
+threw as it opened — "cannot recover the raw spelling of a text node" — and
+took the editor with it. Found as `&#32;` at a mark's edge while writing
+yesterday's typing checks, it was every entity: `&nbsp;`, `&#160;`, `&amp;`,
+`&copy;`. The model matches the parser's decoded text back onto the bytes it
+came from, and the scan that does it knew a backslash escape but not an
+entity, which has no fixed width. It now decodes the run the parser's own
+entity rule would take, with the parser's own table, and takes it when it
+gives what the parser's text holds next, so an untouched file is written back
+byte for byte (D1). The `model` suite had asserted the throw since stage 1,
+when no file to hand carried an entity; that check now asserts the round
+trip.
+
+An edit clears a leaf's recorded bytes and writes it afresh, which would have
+turned `&nbsp;` into a bare U+00A0 and `&#32;` into a space — and a space at a
+mark's inner edge is written outside the mark since yesterday. So a text leaf
+read with entities remembers where each was, brought up to date by every
+edit to its text, and when it is written each entity whose character no edit
+has touched is written as it was; the rest is written afresh and judged by
+the whole-block pass as before. Each edit hands over the range it replaced, so
+which of two touching `&nbsp;&#160;` it deleted is known. The review found the
+first version comparing each edit with the text as read, which lost an entity
+once its leaf had been edited on both sides of it, and the second comparing
+texts, which could not tell two touching entities for one character apart. A bold ending in `&nbsp;` keeps it
+inside its delimiters whether the bold or its neighbour is edited. Escapes in
+an edited leaf are respelt as they were before; an image's alt text edited
+through its dialog is written afresh whole. New `model` checks cover
+entities mid-line, at a mark's edge, before a soft and a hard break, at a
+block's start and end, in a heading, a quote, a list item, a link and an
+image, and edits beside them, on both sides of them and across a split
+paragraph; every one that opens an entity fails against
+`8be2b1b`. `sw.js` goes to `v1.120`. tasks/entities-open.md has the plan and
+the record.
+
+Also fills `8be2b1b` into the previous entry's header.

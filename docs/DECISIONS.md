@@ -1664,3 +1664,11 @@ Source: [tasks/typed-flanking-marks.md](../tasks/typed-flanking-marks.md)
 **Why** — No delimiter can open or close there, whichever mark is outside, so the only fixes change what the reader sees (a full stop that is no longer italic) or put HTML in the file, and either is a choice for Erez rather than a fix.
 
 Source: [tasks/typed-flanking-marks.md](../tasks/typed-flanking-marks.md)
+
+## D86 · 2026-12-07 · An edited leaf keeps its entities, and only its entities
+
+**Decision** — A text leaf read with entities records where each was; when the leaf is written after an edit, an entity whose character lies whole in the unchanged stretch at either end of its text is written as it was, and everything else in the leaf afresh, escapes included.
+**Rejected** — Writing an edited leaf wholly afresh, as before, which turns `&nbsp;` into a bare U+00A0 and `&#32;` into a space that a mark's edge then moves outside it; keeping the whole unchanged head and tail of the old spelling, escapes too, the way an autolink's text is kept, which would change what an edit does to every leaf holding an escape, well beyond this fix.
+**Why** — An entity is usually there for something the bare character cannot do — a space that stays inside a mark, a no-break space the author can see in the file — so losing it on an unrelated edit changes the file's meaning or its readability; an unneeded escape respelt is the loss the model already accepts, and widening that is a decision of its own.
+
+Source: [tasks/entities-open.md](../tasks/entities-open.md)
