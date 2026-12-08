@@ -1960,3 +1960,63 @@ Source: [tasks/paragraph-joined-into-heading.md](../tasks/paragraph-joined-into-
 **Why** — an item's own empty first paragraph is already written as its bare marker for the same reason, so this is that rule one level in, and the file then reads back with the quote inside its item. The blank line after it is the separator any written paragraph in a quote has, kept so the joiner keeps one rule.
 
 Source: [tasks/quote-opening-item-emptied.md](../tasks/quote-opening-item-emptied.md)
+
+## D121 · 2026-12-08 · Typed text with line endings lands as Paste without formatting does
+
+**Decision** — Text arriving through `insertText` or `insertReplacementText`
+with line endings in it lands exactly as Edit → *Paste without formatting*
+lands the same text: soft breaks between lines, paragraphs at blank lines,
+spaces in a cell, never parsed.
+**Rejected** — Each line ending a hard break (Shift+Enter's), which would
+write a trailing-space or backslash spelling the user never typed for every
+line of a dictated passage; each line ending a new paragraph (Enter's), which
+makes a two-line text replacement two paragraphs where a paste of the same
+text is one; and line endings made spaces everywhere, which loses the
+paragraphs a longer expansion carries.
+**Why** — The same characters arriving at the same caret should give the
+same document whichever door they came through, and the paste path is
+already tested, already handles a cell and a heading, and already never
+parses.
+
+Source: [tasks/typed-newline-throws.md](../tasks/typed-newline-throws.md)
+
+## D122 · 2026-12-08 · The write fuzz reads a frozen copy of the hand-check protocol
+
+**Decision** — `tests/write-fuzz.test.mjs` reads
+`tests/fixtures/fuzz-hand-check.md`, `hand-check.md` as it stood before this
+change, and the copy is never brought up to date with the protocol. Erez
+chose it.
+**Rejected** — Keeping the fuzz on the live protocol and giving every fault a
+reworded hand check turns up its own task file and known entry in that same
+change.
+**Why** — The fuzz's edits are placed by fractions of the document, so any
+edit to a document it reads moves where every later edit lands. Adding this
+task's section 8 to the protocol turned up three older faults that had
+nothing to do with it, and would have held a change of wording hostage to
+whatever the next reshuffle found. A fault should surface because the code
+changed, not because a protocol's prose did; more ground for the fuzz is
+added on purpose, as a fixture or a seed.
+
+Source: [tasks/typed-newline-throws.md](../tasks/typed-newline-throws.md)
+
+## D123 · 2026-12-08 · Typed lines take no marks and settle no equations
+
+**Decision** — Text holding a line ending lands unmarked, as a paste of it
+does: it does not take the marks of the text at the caret or a selection it
+replaces, a mark set at a bare caret is dropped rather than applied, and a
+`$x$` in it stays text rather than settling into an equation. U+2028, U+2029,
+a vertical tab and a form feed are not line endings here, as markdown-it does
+not read them as ones; they stay in the text, which can be written.
+**Rejected** — Applying the caret's marks over each landed line, as a typed
+splice does (`modelInputMarkTyped`), which would make a dictated passage
+inside a bold word bold.
+**Why** — The design reader of this change pointed out that the same words
+then come out bold or plain depending on whether they hold a line break. That
+is so, and it is also the line a paste already draws: once text carries its
+own lines it is a passage arriving, not keystrokes, and Paste without
+formatting is the one rule for a passage of plain text. Applying marks across
+blocks is a second landing path this change would have to build and test for
+an input nobody has yet been seen to send; the hand run in section 8 is what
+would show whether it is wanted.
+
+Source: [tasks/typed-newline-throws.md](../tasks/typed-newline-throws.md)

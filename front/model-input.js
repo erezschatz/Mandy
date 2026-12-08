@@ -265,6 +265,20 @@ function modelInputWrite(doc, span, text, inputType = "") {
   if (text) {
     if (target.from.block !== target.to.block) return false;
     const block = target.from.block;
+    // **Text with line endings in it lands as Paste without formatting lands
+    // it** (tasks/typed-newline-throws.md): spliced as it stands, the newline
+    // sat inside a text node, which no markdown can write, and the save threw.
+    // Which input sends one — dictation, a text replacement — is unmeasured.
+    // A fence's body is source and takes a newline as written, once a CR is
+    // made one.
+    if (/[\r\n]/.test(text)) {
+      if (!modelBearsSource(block)) {
+        const start = Math.min(target.from.offset, target.to.offset);
+        const end = Math.max(target.from.offset, target.to.offset);
+        return modelInputLandLines(doc, block, start, end, text, "insertText");
+      }
+      text = text.replace(/\r\n?/g, "\n");
+    }
     const start = Math.min(target.from.offset, target.to.offset);
     const end = Math.max(target.from.offset, target.to.offset);
     const revise = modelInputRevises(block, start, end);
@@ -1533,6 +1547,15 @@ function modelInputCompositionEnd() {
   ) tail += 1;
 
   const inserted = now.slice(head, now.length - tail);
+  const rewrites = was.length - tail > head;
+  // A composition that commits a line ending — which is how Firefox hands
+  // over a whole string inserted at once — lands as typed text holding one
+  // does (tasks/typed-newline-throws.md): what it replaced goes, then the
+  // lines land as Paste without formatting lands them.
+  if (/[\r\n]/.test(inserted) && !modelBearsSource(block)) {
+    modelInputLandLines(doc, block, head, was.length - tail, inserted, "insertCompositionText", rewrites);
+    return;
+  }
   const offset = modelInlineSplice(block, head, was.length - tail, inserted);
   if (offset === null) return;
   modelRerenderBlock(editor, block, md, { block, offset });
@@ -1541,7 +1564,7 @@ function modelInputCompositionEnd() {
   // belongs to that keystroke's undo step rather than being its own. One that
   // only inserted, like a dead key, is an ordinary step. Feature-tested for the
   // reason the history route is: this file's check page ships no undo.js.
-  if (was.length - tail > head && typeof undoJoin === "function") undoJoin();
+  if (rewrites && typeof undoJoin === "function") undoJoin();
   modelInputAnnounce("insertCompositionText");
 }
 
@@ -1815,19 +1838,66 @@ function modelPastePlain(text) {
   if (!doc || !text) return false;
   const at = modelInputCollapsed(doc);
   if (!at) return false;
-  // One line is an ordinary insertion and must not split anything; several are
-  // blocks. `modelInlineSplice` normalises U+00A0 on the way through, which is
-  // the same boundary slice 3 put it at.
-  // In a cell several lines are one: a cell cannot hold a line break.
+  return modelInputPlainText(doc, at, text, "insertFromPaste");
+}
+
+/**
+ * Plain text at a model position, never parsed: Paste without formatting's
+ * landing, and typed text's when it holds a line ending.
+ *
+ * One line is an ordinary insertion and must not split anything; several are
+ * blocks. `modelInlineSplice` normalises U+00A0 on the way through, which is
+ * the same boundary slice 3 put it at. In a cell several lines are one: a
+ * cell cannot hold a line break.
+ */
+function modelInputPlainText(doc, at, text, inputType) {
   if (at.block.kind === "cell") text = text.replace(/\s*[\r\n]+\s*/g, " ").trim();
   if (!/[\r\n]/.test(text)) {
     const offset = modelInlineSplice(at.block, at.offset, at.offset, text);
     if (offset === null) return false;
-    return modelInputShow(doc, at.block, { block: at.block, offset }, "insertFromPaste");
+    return modelInputShow(doc, at.block, { block: at.block, offset }, inputType);
   }
   const landed = modelInsertBlocks(doc, at.block, at.offset, modelTextBlocks(doc, md, text));
   if (!landed) return false;
-  return modelInputRestructure(doc, landed, "insertFromPaste");
+  return modelInputRestructure(doc, landed, inputType);
+}
+
+/**
+ * Text holding a line ending, typed or committed by a composition, over the
+ * range `from`–`to` it replaces in one inline block
+ * (tasks/typed-newline-throws.md). The range goes first, as a paste's does,
+ * then the lines land as Paste without formatting lands them: unmarked, never
+ * parsed, so a mark carried at the caret or set with no selection is not
+ * applied and is dropped here.
+ *
+ * **A refusal leaves model and screen agreeing.** The landing can refuse
+ * after the range is gone; the block is then shown as the model holds it and
+ * the deletion announced, since it is an edit. A refusal that changed nothing
+ * is shown without an announcement — a composition's text is still on screen
+ * to take away — so a clean document stays clean.
+ *
+ * `join` makes the edit part of the last keystroke's undo step, which a
+ * composition rewriting what was just typed asks for; it is spent only on an
+ * announcement.
+ */
+function modelInputLandLines(doc, block, from, to, text, inputType, join = false) {
+  modelPendingMarks = null;
+  let at = { block, offset: from };
+  let deleted = false;
+  if (to > from) {
+    const landed = modelInputDelete(doc, { from: at, to: { block, offset: to } });
+    if (!landed) {
+      if (!modelRerenderBlock(editor, block, md, at)) modelRender(editor, doc, md, at);
+      return false;
+    }
+    at = { block: landed.block, offset: landed.offset };
+    deleted = true;
+  }
+  if (deleted && join && typeof undoJoin === "function") undoJoin();
+  if (modelInputPlainText(doc, at, text, inputType)) return true;
+  if (deleted) return !modelInputShow(doc, at.block, at, inputType);
+  if (!modelRerenderBlock(editor, at.block, md, at)) modelRender(editor, doc, md, at);
+  return false;
 }
 
 /**

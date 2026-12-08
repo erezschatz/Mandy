@@ -12622,7 +12622,7 @@ its own task file.
 
 Also fills `7011dbf` into the previous entry's header.
 
-## 2026-12-08 — The Safari checks gathered for the pass before 1.0
+## 2026-12-08 — `f37531a` — The Safari checks gathered for the pass before 1.0
 
 Real Safari is not run by hand until the rewrite's last stage, before 1.0, as
 decided on 2026-10-17; but the last two fixes each ended by asking for a
@@ -12637,3 +12637,43 @@ pasting an image whose alt text holds `&amp;` and a label holding `\]`, is
 now `hand-check.md`'s section 7.
 
 Also fills `39080bb` into the previous entry's header.
+
+## 2026-12-08 — Text arriving with a line ending in it is saved
+
+Text that arrived as one insertion with a line ending inside it — from
+dictation or a text replacement, most likely, though neither is measured —
+was put into the document as it stood, and the newline sat inside the text,
+where no markdown can write it. From then on every save threw, the autosave
+included, until the text was changed. It now lands as Edit → Paste without
+formatting lands the same text. Lines held apart by one line ending stay in
+one paragraph, each on its own line; a blank line starts a new paragraph;
+nothing is read as markdown, and the text takes no bold or italic from where
+it lands, as a paste does not. In a table cell the lines join with a space, in
+an ATX heading they become spaces as anything landing there does, and in a
+code block they are lines of its body. If the text cannot land, the screen
+shows what the document holds rather than text that is not in it. Chromium and WebKit hand such text
+over as typing; Firefox hands it over as a finished composition, the way an
+input method does, and that path takes the same route.
+
+The `model-input` and `write-fuzz` suites check it in a paragraph, both kinds
+of heading, a cell, a code block and over a selection, and a new browser
+spec, `typed-lines.spec.mjs`, checks it in all three engines. Measuring it
+turned up two older faults, each with its own task file and marked in the
+spec as failing in Firefox until fixed: text an input method composes inside
+a code block never reaches the file, in Chromium as well, and in Firefox
+under Playwright one undo does not take back a composition. `hand-check.md`
+gains section 8, dictating a new line in Chrome and Firefox, which is the
+measurement no engine can make.
+
+That section moved where the write fuzz's random edits land in
+`hand-check.md`, and the run found three older faults unrelated to this
+change. Italic applied from inside a word across a bold run's end shows on
+screen and is not saved, which has a new task file; the other two are new
+shapes of faults already open. Each is on the fuzz's known list. So that
+rewording a hand check no longer turns up whatever the reshuffle finds, the
+fuzz now reads `tests/fixtures/fuzz-hand-check.md`, a frozen copy of the
+protocol as it stood before this change, and `docs/architecture/tests.md`
+says so. Erez chose that. `sw.js` goes to `v1.129`.
+tasks/typed-newline-throws.md has the plan, the decision and the record.
+
+Also fills `f37531a` into the previous entry's header.

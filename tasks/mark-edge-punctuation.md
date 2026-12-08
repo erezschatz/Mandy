@@ -28,3 +28,18 @@ otherwise — or the edit that makes it is decided as left, with the fuzz's
 entry kept and saying so.
 
 - [ ] `a *b.*`, a blank line, `c`, Backspace at the start of `c` → what is written reads back with `b` italic and no asterisk drawn, and the fuzz's known entry naming this file comes off
+
+## What was done
+
+2026-12-08 — no fix; a second shape recorded, *not started*. The write fuzz
+met this fault by a join with a mark later in the paragraph, while
+[typed-newline-throws.md](typed-newline-throws.md)'s change was being
+measured: `*b.*`, a blank line, `5 x*y*`, joined, writes `*b.*5 x*y*`, where
+the closer after `.` cannot close against `5` and pairs with the later mark,
+so `5 x` reads back italic. `tests/write-fuzz.test.mjs` now holds a second
+known entry naming this file, pinned to that reproduction. The fix this file
+asks for must clear both entries.
+
+- [ ] `*b.*`, a blank line, `5 x*y*`, joined → what is written reads back with `b.` italic and `5 x` plain, and the second known entry naming this file comes off
+
+Reviewed by: a read-only subagent given docs/reviewer.md, 2026-12-08 (typed-newline-throws.md's change)

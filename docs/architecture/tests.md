@@ -256,7 +256,12 @@ They cover the invariants that fail *silently* rather than loudly:
   fails. A divergence owned by a task file is on the suite's known list,
   matched by its shape and the edit just made, and checked against its task
   file's reproduction; the run goes on from the file as written, and an entry
-  neither the run nor its reproduction reaches fails the suite.
+  neither the run nor its reproduction reaches fails the suite. Its fixtures
+  are frozen: it reads `fuzz-hand-check.md`, a copy of the hand-check protocol
+  as it stood on 2026-12-08, not the protocol itself, since every edit to a
+  document the run reads moves where its edits land, and a reworded hand
+  check turned up faults that had nothing to do with it. The copy is never
+  brought up to date.
 - **tabs** — the per-tab state boundaries and the swap between documents: that
   park and adopt are lossless and adopting nothing is a blank document rather
   than a half-cleared one; the migration off the flat keys and both ways a

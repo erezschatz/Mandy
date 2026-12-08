@@ -29,6 +29,7 @@ export default async function run(check) {
     quote = null, quoteToggle = { block: {} }, settle = true,
     image = null, dialog = null, imageSet = { from: 0, to: 1 },
     below = null, cut = "from the model", tableResult = { at: { block: {}, offset: 0 } }, inserted = { table: {}, at: { block: {}, offset: 0 } },
+    lands = true,
   } = {}) => {
     const calls = {
       splice: [], rerender: [], render: [], announced: [], sourceSplice: [],
@@ -130,9 +131,10 @@ export default async function run(check) {
           calls.textBlocks.push(text);
           return [{ kind: "paragraph", inlines: [], source: text }];
         },
+        // A case that wants a landing refused says `lands: false`.
         modelInsertBlocks: (d, b, offset, blocks) => {
           calls.inserted.push({ block: b, offset, blocks });
-          return { block: b, offset };
+          return lands ? { block: b, offset } : null;
         },
         modelRerenderBlock: (root, b, parser, sel) => {
           calls.rerender.push({ block: b, selection: sel });
@@ -533,6 +535,56 @@ export default async function run(check) {
     r.api.modelInputBeforeInput(e);
     check("typing in a source-bearing block goes to the source space, not the inline one",
       r.calls.sourceSplice.length === 1 && r.calls.sourceSplice[0].text === "z" && r.calls.splice.length === 0);
+  }
+
+  {
+    // Typed text holding a line ending (tasks/typed-newline-throws.md): in a
+    // fence it is source, its CRs made newlines; anywhere inline it lands as
+    // Paste without formatting lands it, as blocks, never spliced as it stands;
+    // in a cell its lines are one.
+    const fence = { id: 30, inlines: null };
+    const f = rig({ doc: { blocks: [fence] }, source: true, range: [here(fence, 1), here(fence, 1)] });
+    f.api.modelInputBeforeInput(event("insertText", { data: "a\r\nb\rc", targets: [{ startContainer: 1, startOffset: 1, endContainer: 1, endOffset: 1 }] }));
+    check("typed text with line endings in a fence goes to its source, each CR made a newline",
+      f.calls.sourceSplice.length === 1 && f.calls.sourceSplice[0].text === "a\nb\nc" && f.calls.inserted.length === 0);
+
+    const para = { id: 31, kind: "paragraph", inlines: [] };
+    const p = rig({ doc: { blocks: [para] }, range: [here(para, 1), here(para, 1)] });
+    p.api.modelInputBeforeInput(event("insertText", { data: "one\ntwo", targets: [{ startContainer: 1, startOffset: 1, endContainer: 1, endOffset: 1 }] }));
+    check("typed text with a line ending in a paragraph lands as plain-text blocks, unparsed, and is announced as typing",
+      p.calls.splice.length === 0 && p.calls.textBlocks[0] === "one\ntwo" && p.calls.parsed.length === 0 &&
+        p.calls.inserted.length === 1 && p.calls.inserted[0].offset === 1 && p.calls.announced.at(-1) === "insertText");
+
+    const over = { id: 32, kind: "paragraph", inlines: [] };
+    const o = rig({ doc: { blocks: [over] }, range: [here(over, 1), here(over, 3)] });
+    // Safari's shape: the text in `dataTransfer`, `data` null.
+    const replaced = event("insertReplacementText", { targets: [{ startContainer: 1, startOffset: 1, endContainer: 1, endOffset: 3 }] });
+    replaced.dataTransfer = { getData: () => "one\ntwo" };
+    o.api.modelInputBeforeInput(replaced);
+    check("a replacement with a line ending deletes the range it replaces, then lands its lines as blocks there",
+      o.calls.splice.length === 1 && o.calls.splice[0].text === "" && o.calls.splice[0].from === 1 && o.calls.splice[0].to === 3 &&
+        o.calls.inserted.length === 1);
+
+    const cell = { id: 33, kind: "cell", inlines: [] };
+    const c = rig({ doc: { blocks: [cell] }, range: [here(cell, 1), here(cell, 1)] });
+    c.api.modelInputBeforeInput(event("insertText", { data: "one\n\ntwo", targets: [{ startContainer: 1, startOffset: 1, endContainer: 1, endOffset: 1 }] }));
+    check("typed text with line endings in a cell is one line, spliced",
+      c.calls.splice.length === 1 && c.calls.splice[0].text === "one two" && c.calls.inserted.length === 0);
+
+    // A landing refused after the range it replaces is gone shows the block
+    // as the model holds it and announces the deletion; one refused with
+    // nothing deleted shows the block and announces nothing.
+    const gone = { id: 34, kind: "paragraph", inlines: [] };
+    const g = rig({ doc: { blocks: [gone] }, lands: false, range: [here(gone, 1), here(gone, 3)] });
+    g.api.modelInputBeforeInput(event("insertText", { data: "one\ntwo", targets: [{ startContainer: 1, startOffset: 1, endContainer: 1, endOffset: 3 }] }));
+    check("typed lines refused after their range was deleted: the block is shown as the model holds it, and the deletion announced",
+      g.calls.splice.length === 1 && g.calls.splice[0].text === "" && g.calls.inserted.length === 1 &&
+        g.calls.rerender.length === 1 && g.calls.announced.length === 1);
+    const kept = { id: 35, kind: "paragraph", inlines: [] };
+    const k = rig({ doc: { blocks: [kept] }, lands: false, range: [here(kept, 1), here(kept, 1)] });
+    k.api.modelInputBeforeInput(event("insertText", { data: "one\ntwo", targets: [{ startContainer: 1, startOffset: 1, endContainer: 1, endOffset: 1 }] }));
+    check("typed lines refused with nothing deleted: the block is shown, nothing is announced",
+      k.calls.splice.length === 0 && k.calls.rerender.length === 1 && k.calls.announced.length === 0);
   }
 
   {

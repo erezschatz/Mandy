@@ -34,9 +34,14 @@ import { loadSource, makeDocument } from "./dom.mjs";
 // The fixtures under a dozen kilobytes. Every edit writes and reads back the
 // whole document, so a run's time grows with the file; `format-check.md`, at
 // three times the next, takes the run from seconds to most of half a minute.
+// `fuzz-hand-check.md` is `hand-check.md` as it stood on 2026-12-08, frozen:
+// the protocol is edited whenever a hand check is added, and each edit moved
+// where the run's edits land, so a change to its wording turned up faults
+// that had nothing to do with it (tasks/typed-newline-throws.md's decisions).
+// The copy is never brought up to date with the protocol.
 const FIXTURES = [
   "tests/fixtures/torture.md",
-  "tests/fixtures/hand-check.md",
+  "tests/fixtures/fuzz-hand-check.md",
   "tests/fixtures/undo-check.md",
   "tests/fixtures/break-test.md",
   "tests/fixtures/crlf.md",
@@ -104,6 +109,26 @@ const KNOWN = [
     match: (r, edit, written) => edit.kind === "drag" && r.at !== null && sameAt(r) &&
       marksOf(r.want) !== marksOf(r.got) && [...marksOf(r.want)].every((m) => marksOf(r.got).includes(m)) &&
       /`[*_~]+[^\s*_~`]|[^\s*_~`][*_~]+`/.test(written || ""),
+  },
+  {
+    // The same fault reached by a join, with a mark later in the paragraph
+    // for the stranded delimiter to pair with: the closer after punctuation
+    // against a digit cannot close, and the text after it reads back marked.
+    // Seen first by this change's task file, tasks/typed-newline-throws.md.
+    task: "tasks/mark-edge-punctuation.md",
+    pin: ["*b.*\n\n5 x*y*\n", [{ kind: "join", leaf: 0.9 }]],
+    match: (r, edit, written) => edit.kind === "join" && r.at !== null && sameAt(r) &&
+      marksOf(r.got).length > marksOf(r.want).length &&
+      /[^\s*_~\p{L}\p{N}][*_~]+[\p{L}\p{N}]/u.test(written || ""),
+  },
+  {
+    // A mark applied from inside a word across another mark's end is kept in
+    // the tree and drawn, and the file is written without it.
+    task: "tasks/format-across-mark-end.md",
+    pin: ["**xy b** T\n", [{ kind: "format", leaf: 0, from: 0.15, span: 0.8, mark: "em" }]],
+    match: (r, edit) => edit.kind === "format" && r.at !== null && sameAt(r) &&
+      marksOf(r.got).length < marksOf(r.want).length &&
+      [...marksOf(r.got)].every((m) => marksOf(r.want).includes(m)),
   },
   {
     // An autolink whose text is edited — typed into, or cut by Enter, a
@@ -177,6 +202,16 @@ const KNOWN = [
     match: (r, edit) => edit.kind === "join" && r.at !== null &&
       /^[bis]+\|/.test(r.want.tag || "") && "*_~".includes(r.got.char || "x") && /[*_~]/.test(r.want.text) &&
       r.want.text.replace(/[*_~]/g, "") === r.got.text.replace(/[*_~]/g, ""),
+  },
+  {
+    // The same raw spelling made unsafe by typing rather than a join: text
+    // typed between two marks leaves them touching, and the run of
+    // delimiters that writes pairs with a delimiter that was text further
+    // back in the same paragraph. Seen first by tasks/typed-newline-throws.md.
+    task: "tasks/joined-literal-delimiters.md",
+    pin: ["*b.*c **d e** *f g*\n", [{ kind: "type", leaf: 0, from: 7.001 / 14, span: 2.999 / 13, text: "x" }]],
+    match: (r, edit) => edit.kind === "type" && r.at !== null &&
+      "*_~".includes(r.want.char || "x") && /^[bis]+\|/.test(r.got.tag || ""),
   },
   {
     // A backslash typed at the end of a cell in a table written without
@@ -510,6 +545,52 @@ export default function run(check) {
     const out = scope.modelDocumentMarkdown(scope.modelCurrentDocument(), shifted.md, 0);
     check(`Shift+Enter over two paragraphs after a heading deletes them and makes no break: ${JSON.stringify(out)}`,
       down.defaultPrevented && out === "# h\n");
+  }
+  // Typed text holding a line ending lands as Paste without formatting lands
+  // it, and the document is written and reads back as the tree
+  // (tasks/typed-newline-throws.md): before, the newline sat in a text node
+  // and the write threw.
+  for (const [where, src, leaf, from, span, text, want, owned] of [
+    ["a paragraph", "h x\n", 0, 1, 0, "one\ntwo", "hone\ntwo x\n"],
+    ["a paragraph, with a blank line in the text", "h x\n", 0, 1, 0, "one\n\ntwo", "hone\n\ntwo x\n"],
+    ["a paragraph, with CRLF line endings", "h x\n", 0, 1, 0, "one\r\ntwo", "hone\ntwo x\n"],
+    ["a paragraph, over a selection", "h x y\n", 0, 2, 1 / 5, "one\ntwo", "h one\ntwo y\n"],
+    ["a setext heading", "h x\n===\n", 0, 1, 0, "one\ntwo", "hone\ntwo x\n===\n"],
+    ["an ATX heading, which stays one line", "# h x\n", 0, 1, 0, "one\ntwo", "# hone two x\n"],
+    // A blank line ends the heading there, and the rest is a paragraph, as a
+    // paste of the same text makes it.
+    ["an ATX heading, with a blank line in the text", "# h x\n", 0, 1, 0, "one\n\ntwo", "# hone\n\ntwo x\n"],
+    ["a setext heading, with a blank line in the text", "h x\n===\n", 0, 1, 0, "one\n\ntwo", "hone\n===\n\ntwo x\n"],
+    ["a list item", "- h x\n", 0, 1, 0, "one\ntwo", "- hone\n  two x\n"],
+    // Blocks landing in an item make its list loose in the file and not in
+    // the tree: tasks/list-tightness-after-edit.md's known fault, met here.
+    ["a list item, with a blank line in the text", "- h x\n- y\n", 0, 1, 0, "one\n\ntwo", "- hone\n\n  two x\n- y\n",
+      "tasks/list-tightness-after-edit.md"],
+    ["a table cell, which holds one line", "| a | b |\n| - | - |\n| cc | d |\n", 0.5, 1, 0, "one\ntwo", "| a | b |\n| - | - |\n| cone twoc | d |\n"],
+  ]) {
+    const p = page(src);
+    const block = p.scope.modelFlatten(p.scope.modelCurrentDocument())
+      .filter((b) => b.inlines && p.scope.modelDomPosition(p.editor, b, 0));
+    const length = p.scope.modelInlineText(block[Math.min(block.length - 1, Math.floor(leaf * block.length))].inlines).length;
+    let failure = null;
+    try {
+      apply(p, { kind: "type", leaf, from: (from + 0.001) / (length + 1), span, text });
+      failure = judge(p, { kind: "type" });
+    } catch (error) {
+      failure = { threw: error.message };
+    }
+    let out = null;
+    try {
+      out = p.scope.modelDocumentMarkdown(p.scope.modelCurrentDocument(), p.md, 0);
+    } catch (error) {
+      out = `threw: ${error.message}`;
+    }
+    // A case that meets a known fault names its task, and passes only when
+    // every divergence it shows is that task's.
+    const owns = !!owned && !!failure?.known && failure.known.every((i) => KNOWN[i].task === owned);
+    check(`typed text with a line ending, into ${where}, is written and reads back as the tree` +
+      (owned ? `, but for ${owned}` : "") + `: ${JSON.stringify(out)}` +
+      (failure && !owns ? ` — ${JSON.stringify(failure).slice(0, 300)}` : ""), (!failure || owns) && out === want);
   }
   // Each entry's own reproduction, from its task file, is matched by that
   // entry, with nothing unknown beside it — the ordered list's second entry is also the plan's

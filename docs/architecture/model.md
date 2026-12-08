@@ -622,6 +622,17 @@ meaning the same thing. Then:
   Safari's `insertReplacementText` has `data` null and its text in
   `dataTransfer`, where the specification puts it for that type. Reading `data`
   alone turned the accent popup into a Backspace that erased the letter.
+- **Typed text holding a line ending lands as Paste without formatting lands
+  it** (`modelInputLandLines`, then `modelInputPlainText`, which Paste without
+  formatting shares): soft breaks between lines, a paragraph at a blank line,
+  one line in a cell, never parsed, and unmarked — the caret's marks and a
+  pending one are not applied, as they are not to a paste. Spliced as it
+  stood, the newline sat inside a text node, which no markdown can write, and
+  every save threw. In a fence it is source and goes in as written, with each
+  CR made a newline. Chromium and WebKit hand a string inserted whole to
+  `beforeinput` as one `insertText`; Firefox commits it as a composition, so
+  `compositionend` takes the same route. Which real input sends one —
+  dictation, a text replacement — is not measured.
 - **An edit that rewrites what was just typed joins its undo step.** The macOS
   press-and-hold accent types the vowel as a keystroke, waits on the popup well
   past the coalescing window, then replaces it — so one Ctrl+Z took back the

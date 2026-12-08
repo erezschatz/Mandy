@@ -204,6 +204,28 @@ paragraph shows the same placeholder and link, and the console stays empty.*
 lines are the pasted paragraph and its definition, spelled as copied, with
 `&amp;` and `a\]b` as they were.*
 
+## 8. Dictating a new line
+
+Measures what tasks/typed-newline-throws.md could not: whether a real input
+hands Mandy text with a line ending inside it, and that what it hands over
+saves. Needs macOS dictation (System Settings → Keyboard → Dictation). Run it
+in Chrome and in Firefox; Safari's run waits for tests/fixtures/safari-check.md.
+
+**In the console, run**
+`editor.addEventListener("beforeinput", (e) => console.log(e.inputType, JSON.stringify(e.data)), true)`.
+*It prints nothing yet.* The lines it prints from here on are expected, and
+are what this section sends back; they are the only console output allowed.
+
+Dictate at the end of this line:
+
+**Click at the end of the line above, start dictation, say "one new line two",
+and stop dictation.** *`one` and `two` show on two lines, or in two
+paragraphs. The console shows one or more lines such as `insertText "one\ntwo"`
+or `insertParagraph null`, and nothing red.*
+
+**File → Save As… to the scratch file, and run the `diff`.** *It saves with no
+error, and the only added lines hold `one` and `two`.*
+
 ## What to send back
 
 For each section: the browser and its version, and whether every italic line
