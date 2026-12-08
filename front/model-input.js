@@ -261,7 +261,8 @@ function modelInputDelete(doc, span) {
       const carry = modelJoinCarry(head, block, taken);
       if (!carry) return null;
       moved.push(...modelCarryRest(d, carry));
-      modelPruneBlock(d, block);
+      // A carry removes the item the paragraph opened, the paragraph with it.
+      if (!carry.host) modelPruneBlock(d, block);
     }
     const offset = modelMergeBlocks(d, head, tail);
     if (offset === null) return null;

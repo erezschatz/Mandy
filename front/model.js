@@ -1853,6 +1853,57 @@ function modelIndentColumn(indent) {
   return column;
 }
 
+// The column an item's content starts at, counted in the frame of its
+// innermost quote — from the quote's own content, or the line start outside
+// any. An item's `contentIndent` is that column, except for an item opened on
+// the line of a container above it (`- - b`, `1. - b`, `- > - b`): parse
+// records such an item with the marker and indent of the line's first item,
+// so its column is read instead off the line itself — the opener its first
+// leaf recorded (`leadingAffix`), walked one container at a time from the
+// highest the line opens, a quote starting a frame of its own.
+function modelItemColumn(item) {
+  if (!item || item.kind !== "item") return 0;
+  const own = modelIndentColumn(item.contentIndent ?? "");
+  const list = item.parent;
+  const above = list && list.children[0] === item ? list.parent : null;
+  if (!above || above.children[0] !== list || (above.kind !== "item" && above.kind !== "quote")) return own;
+  let leaf = item;
+  while (leaf.children && leaf.children.length) leaf = leaf.children[0];
+  if (leaf.kind === "gap" || typeof leaf.leadingAffix !== "string") return own;
+  const path = [];
+  for (let node = leaf; node.parent && node.parent.children[0] === node; node = node.parent) path.unshift(node.parent);
+  const affix = leaf.leadingAffix;
+  let at = 0;
+  let frame = 0;
+  for (const node of path) {
+    const rest = affix.slice(at);
+    if (node.kind === "quote") {
+      // A quote's `>` is in the affix when the quote sits in an item on the
+      // line, and in the line's recorded chain otherwise; either way what
+      // follows counts from its content.
+      const quote = /^[ \t]*>[ \t]?/.exec(rest);
+      if (quote) at += quote[0].length;
+      frame = at;
+    } else if (node.kind === "item") {
+      const marker = /^([ \t]*(?:[-+*]|\d{1,9}[.)]))([ \t]*)/.exec(rest);
+      if (!marker) return own;
+      // Five columns of pad or more read as code: the content starts one
+      // column past the marker.
+      const pad = modelIndentColumn(affix.slice(0, at + marker[0].length)) - modelIndentColumn(affix.slice(0, at + marker[1].length));
+      at += pad >= 5 ? marker[1].length + 1 : marker[0].length;
+      if (node === item) return modelIndentColumn(affix.slice(0, at)) - modelIndentColumn(affix.slice(0, frame));
+    }
+  }
+  return own;
+}
+
+// A gap holding only blank `>` lines: inside a quote the blank line between
+// two blocks is a block of its own, and no content.
+function modelQuoteBlankGap(node) {
+  return node.kind === "gap" && node.source !== null &&
+    node.source.split("\n").every((line) => MODEL_QUOTE_BLANK.test(line));
+}
+
 function modelItemPrefix(firstLine, continuationLine) {
   const match = MODEL_ITEM_MARKER.exec(firstLine);
   if (!match) return null;
@@ -7925,11 +7976,9 @@ function modelPruneBlock(doc, block) {
   // the tiler hands a list's trailing blank line to its last item, so the item
   // whose content has gone keeps that line, which would then stand beside the
   // quote's own (TODO 1.12's stage 5).
-  const blankOnly = (node) => node.kind === "gap" && node.source !== null &&
-    node.source.split("\n").every((line) => MODEL_QUOTE_BLANK.test(line));
   if (parent && parent.children && parent.children.length === 0) {
     modelPruneBlock(doc, parent);
-  } else if (parent && parent.children && parent.children.every(blankOnly)) {
+  } else if (parent && parent.children && parent.children.every(modelQuoteBlankGap)) {
     // That line is the blank one between the list and what follows it, so it
     // moves to the item before, which now ends the list; with no item before,
     // the list goes and the quote's blank line before it is the one left.
@@ -8238,110 +8287,235 @@ function modelMergeBlocks(doc, first, second) {
   modelHeadingOneLine(first);
   modelTouch(first);
   const moved = modelCarryRest(doc, carry);
-  modelPruneBlock(doc, second);
+  if (!carry.host) modelPruneBlock(doc, second);
   modelJoinCarried(doc, moved);
   return at;
 }
 
 /**
- * Where a join puts what the item it empties holds besides the text
- * (tasks/join-leaves-empty-item.md, decided by the user on 2026-12-08).
+ * Where a join puts what the items it empties hold besides the text
+ * (tasks/join-leaves-empty-item.md, decided by the user on 2026-12-08, and
+ * tasks/join-empties-line-opener.md).
  *
- * When the paragraph a join takes away is all that opens an item — the item's
- * first child, or alone in a quote that is — and the item holds more, a
- * nested list or a second paragraph, the item would be left with no first
- * line of its own, which cannot be written: its marker went with the text,
- * and what it held read back under the item above. So what it holds goes
- * **under the item the text joined**, as in most editors: to the end of the
- * container holding `first`, or, when that container holds the emptied item,
- * ahead of the child that holds it.
+ * The paragraph a join takes away may be the first line of more than one
+ * container: `- b` opens an item, `- - b` an item and a list and an item in
+ * it, `- > b` an item and a quote. Each would be left with no first line of
+ * its own, which cannot be written: the markers went with the text, and what
+ * they held read back under the item above. So the climb runs from the
+ * paragraph through every container it is the first child of, up to the
+ * outermost item, and what each level holds besides the line goes **under the
+ * item the text joined**, as in most editors, in file order: an item's other
+ * children as they are, a quote or a list whole without the line's child, a
+ * quote's leading blank `>` lines dropped unless what the line opens in that
+ * quote is carried too, which they then part from the rest. A level holding only blank `>`
+ * lines carries nothing. The outermost item is then removed, in
+ * `modelCarryRest`. The blocks land at the end of the container holding
+ * `first`, or, when that container holds the emptied item, ahead of the child
+ * that holds it.
  *
- * Its quote chain is recorded, not composed, so it cannot move into or out of
- * a quote. Where the two quote chains differ — the text above behind a quote
- * the item is not in, or the item behind one the text is not in — what it
- * holds goes one level out instead, where the item stood (which is where it
- * goes under a plain paragraph above the list too), when the item opens its
- * list and that level is not one the item's own line opens; otherwise the
- * join is refused, the way a paragraph
- * and a fence refuse one. A deletion across blocks runs on a fork first, so a
- * refusal at any of its steps cuts nothing (`modelInputDelete`).
+ * A quote chain is recorded, not composed, so nothing moves into or out of a
+ * quote. What an item inside a quote of the chain holds goes one level out
+ * inside that quote, where the item stood, and the quote carries it; a list
+ * or quote standing straight in that quote stays at its column. Where
+ * the outermost item's quote chain and the text's differ — the text above
+ * behind a quote the item is not in, or the reverse — what it holds goes one
+ * level out instead, where the item stood (which is where it goes under a
+ * plain paragraph above the list too), when the item opens its list;
+ * otherwise the join is refused, the way a paragraph and a fence refuse one.
+ * So is one that would move a code block in a quote with a tab in its indent
+ * (`modelMoveCodeTabbed`). A deletion across blocks runs on a fork first, so
+ * a refusal at any of its steps cuts nothing (`modelInputDelete`).
  *
- * A deletion that also takes everything the item holds besides the text
- * passes those leaves as `taken`, and there is then nothing to carry and
- * nothing to refuse.
+ * A deletion that also takes everything a level holds besides the text
+ * passes those leaves as `taken`, and that level has nothing to carry.
  *
- * Hands back `{ head, host, into, before, columns }`, `{}` when there is
- * nothing to carry, or null for a refusal.
+ * Hands back `{ host, into, before, groups }` — the outermost item, where
+ * the blocks land, and per level the exact blocks that move and by how many
+ * columns — `{}` when there is nothing to carry, or null for a refusal.
  */
 function modelJoinCarry(first, second, taken = null) {
-  // Inside a quote the tiler hands a list's trailing blank `>` line to its
-  // last item, and a quote keeps its own; neither is content, and
-  // `modelPruneBlock` already takes a container holding nothing else.
-  const blank = (node) => node.kind === "gap" && node.source !== null &&
-    node.source.split("\n").every((line) => MODEL_QUOTE_BLANK.test(line));
-  let head = second;
-  while (head.parent && head.parent.kind === "quote" && head.parent.children[0] === head &&
-    head.parent.children.slice(1).every(blank)) head = head.parent;
-  const host = head.parent;
-  if (!host || host.kind !== "item" || !host.children || host.children[0] !== head || host.children.length < 2) return {};
-  if (host.children.slice(1).every(blank)) return {};
-  if (taken && modelFlatten({ blocks: host.children.slice(1) })
-    .every((node) => node.children || node.kind === "gap" || taken.has(node))) return {};
+  // The containers the paragraph's line opens, innermost first, up to the
+  // outermost item it opens (tasks/join-empties-line-opener.md). An item
+  // whose marker stands alone on its line holds that line first, so the
+  // climb stops below it.
+  const chain = [];
+  let outer = -1;
+  for (let node = second; node.parent && node.parent.children && node.parent.children[0] === node; node = node.parent) {
+    chain.push(node.parent);
+    if (node.parent.kind === "item") outer = chain.length - 1;
+  }
+  if (outer < 0) return {};
+  chain.length = outer + 1;
+  const host = chain[outer];
+  // Blank `>` lines are no content: a level holding only them carries
+  // nothing, and a quote's leading ones are dropped with the line before them.
+  const content = (blocks) => !blocks.every(modelQuoteBlankGap) && !(taken && modelFlatten({ blocks })
+    .every((node) => node.children || node.kind === "gap" || taken.has(node)));
+  // What each level holds besides the line: an item's other children, or a
+  // quote or list itself, the child the line opens taken out of it. What an
+  // item inside a quote of the chain holds goes one level out inside that
+  // quote, where the item stood, since a block cannot leave its quote; the
+  // quote then carries it.
+  const groups = [];
+  const forced = new Set();
+  chain.forEach((container, i) => {
+    const rest = container.children.slice(1);
+    let drop = 0;
+    // A quote's leading blank `>` lines follow the line and go with it, unless
+    // what the line opens in the quote is carried too, and they then part the
+    // two.
+    if (container.kind === "quote" && !forced.has(container)) while (drop < rest.length && modelQuoteBlankGap(rest[drop])) drop++;
+    const blocks = rest.slice(drop);
+    if (!content(blocks) && !forced.has(container)) return;
+    const quote = chain.slice(i + 1, outer).find((node) => node.kind === "quote") || null;
+    // The item whose column the blocks count from: the level's own, or the
+    // next one up — below the quote they go into, if any. A list or quote
+    // standing straight in that quote stays where it is.
+    const holder = container.kind === "item" ? container
+      : chain.slice(i + 1, quote ? chain.indexOf(quote) : chain.length).find((node) => node.kind === "item") || null;
+    if (quote) forced.add(quote);
+    const child = i ? chain[i - 1] : second;
+    groups.push({ container, holder, quote, child, blocks, lead: child.separator });
+  });
+  if (!groups.length) return {};
   const quotes = (node) => {
     const out = [];
     for (let n = node; n; n = n.parent) if (n.kind === "quote") out.push(n);
     return out;
   };
   const same = (a, b) => a.length === b.length && a.every((quote, i) => quote === b[i]);
-  const column = (item) => (item && item.kind === "item" ? modelIndentColumn(item.contentIndent ?? "") : 0);
   let into = first.parent || null;
   if (!same(quotes(host.parent), quotes(into))) {
     const list = host.parent;
     if (!list || list.children[0] !== host) return null;
     into = list.parent || null;
-    // The level out must not be one this item's line opens: an item the list
-    // opens (`- - b`), or a quote that opens an item, would be left with no
-    // line of its own.
-    if (into && into.kind === "item" && into.children[0] === list) return null;
-    if (into && into.kind === "quote" && into.parent && into.parent.kind === "item" && into.parent.children[0] === into) return null;
   }
   let before = null;
   for (let node = host; node; node = node.parent) {
     if ((node.parent || null) === into) { before = node; break; }
   }
-  const columns = column(into) - column(host);
-  // A code block in a quote with a tab in its indent is not moved
-  // (`modelMoveCodeTabbed`), so a join that would move one does nothing.
-  if (columns && modelMoveCodeTabbed(host.children.slice(1))) return null;
-  return { head, host, into, before, columns };
+  for (const group of groups) {
+    group.columns = group.holder ? (group.quote ? 0 : modelItemColumn(into)) - modelItemColumn(group.holder) : 0;
+    // A code block in a quote with a tab in its indent is not moved
+    // (`modelMoveCodeTabbed`), so a join that would move one does nothing;
+    // a quote carries what was moved into it along.
+    const moving = group.blocks.concat(...groups.filter((g) => g.quote === group.container).map((g) => g.blocks));
+    if ((group.columns || groups.some((g) => g.quote === group.container && g.columns)) && modelMoveCodeTabbed(moving)) return null;
+  }
+  return { host, into, before, groups };
 }
 
-// Move what the emptied item holds besides its head to where `modelJoinCarry`
-// said, and hand back the blocks that moved.
+// Move what the line's containers hold besides it to where `modelJoinCarry`
+// said, remove the outermost item the line opened, the paragraph with it, and
+// hand back the blocks that moved. A caller handed a carry with a `host` has
+// no paragraph left to remove.
 function modelCarryRest(doc, carry) {
   if (!carry || !carry.host) return [];
-  const { head, host } = carry;
-  const rest = host.children.splice(1);
-  const between = head.separator;
-  head.separator = "";
-  const leaves = modelFlatten({ blocks: rest }).filter((node) => !node.children);
-  const extras = new Map(leaves.map((leaf) => [leaf, modelBlockExtra(leaf)]));
+  const { host, groups } = carry;
+  const leaves = modelFlatten({ blocks: groups.flatMap((g) => g.blocks) }).filter((node) => !node.children);
+  const extras = new Map(leaves.map((leaf) => [leaf, modelCarryExtra(leaf)]));
+  // Into a quote of the chain first, innermost out, each landing right after
+  // the line's child of that quote, ahead of what the quote held. Each level
+  // gives up exactly the blocks `modelJoinCarry` named, by identity, since an
+  // inner level has already taken its own container out of the one above.
+  const into = new Map();
+  for (const group of groups) {
+    const { container } = group;
+    const out = new Set(group.blocks);
+    container.children = container.children.filter((node) => !out.has(node));
+    if (container.kind === "item") {
+      group.moved = group.blocks;
+    } else {
+      const moved = into.get(container) || [];
+      if (moved.length) {
+        moved[moved.length - 1].separator = group.blocks.length ? group.child.separator : "";
+        group.lead = groups.find((g) => g.quote === container).lead;
+      }
+      container.children = moved.concat(group.blocks);
+      for (const block of container.children) block.parent = container;
+      // A list that loses the line's item has a new head, written with the
+      // list's start, as any removal writes it.
+      if (container.kind === "list") modelRenumberHead(container, container.children[0]);
+      if (container.parent) container.parent.children = container.parent.children.filter((node) => node !== container);
+      group.moved = [container];
+    }
+    if (group.quote) {
+      const list = into.get(group.quote) || [];
+      if (list.length) list[list.length - 1].separator = group.lead;
+      list.push(...group.moved);
+      into.set(group.quote, list);
+    }
+  }
+  for (const group of groups) if (group.quote) for (const block of group.moved) modelShiftUnder(block, group.columns, extras);
+  const top = groups.filter((group) => !group.quote);
+  const rest = [];
+  for (const group of top) {
+    if (rest.length) rest[rest.length - 1].separator = group.lead;
+    rest.push(...group.moved);
+  }
+  const lead = top[0].lead;
   const siblings = carry.into ? carry.into.children : doc.blocks;
+  // A blank line after `above`, in the quote chain of where the rest lands.
+  const blank = (above) => {
+    if (above.separator.split("\n").length >= 3) return;
+    let depth = 0;
+    for (let node = carry.into; node; node = node.parent) if (node.kind === "quote") depth++;
+    let leaf = above;
+    while (leaf.children && leaf.children.length) leaf = leaf.children[leaf.children.length - 1];
+    const chain = depth && leaf.quotePrefixes && leaf.quotePrefixes.length ? leaf.quotePrefixes[leaf.quotePrefixes.length - 1] : "";
+    above.separator = "\n" + modelQuotePrefix(chain, depth).replace(/[ \t]+$/, "") + "\n";
+  };
   if (carry.before) {
     // What it held lands ahead of that child, its last block taking the
-    // separator from inside the emptied item, between its head and the rest.
-    siblings.splice(siblings.indexOf(carry.before), 0, ...rest);
-    rest[rest.length - 1].separator = between;
+    // separator from inside the emptied item, between its line and the rest.
+    const at = siblings.indexOf(carry.before);
+    siblings.splice(at, 0, ...rest);
+    rest[rest.length - 1].separator = lead;
   } else {
-    if (siblings.length) siblings[siblings.length - 1].separator = between;
+    if (siblings.length) siblings[siblings.length - 1].separator = lead;
     siblings.push(...rest);
   }
   for (const block of rest) block.parent = carry.into;
-  for (const block of rest) modelShiftUnder(block, carry.columns, extras);
+  // What lands under a block it did not stand under before may read as part
+  // of it, and then takes a blank line: a paragraph or indented code under a
+  // paragraph, as its lazy continuation (a quote's paragraph included); a
+  // quote under a quote, as more of it; and a numbered list that does not
+  // start at 1 under a paragraph, as its text.
+  const above = siblings[siblings.indexOf(rest[0]) - 1];
+  if (above) {
+    let leaf = above;
+    while (leaf.children && leaf.children.length) leaf = leaf.children[leaf.children.length - 1];
+    const prose = leaf.kind === "paragraph";
+    const first = rest[0];
+    if ((prose && (first.kind === "paragraph" || first.kind === "code_block")) ||
+      (above.kind === "quote" && first.kind === "quote")) blank(above);
+  }
+  for (const block of rest) {
+    const prior = siblings[siblings.indexOf(block) - 1];
+    if (prior && prior.kind === "paragraph" && modelListOrdered(block) && modelOrderedStart(block.tokens[0]) !== 1) blank(prior);
+  }
+  for (const group of top) for (const block of group.moved) modelShiftUnder(block, group.columns, extras);
   for (const block of rest) if (block.children) modelTouch(block);
-  modelTouch(host);
   if (carry.into) modelTouch(carry.into);
-  return rest;
+  modelPruneBlock(doc, host);
+  // What landed in a quote of the chain may stand beside a list of its kind
+  // there too, so it is handed back with the rest to be joined.
+  return rest.concat(groups.filter((group) => group.quote).flatMap((group) => group.moved));
+}
+
+// `modelBlockExtra`, for a leaf further down an item opened on a container's
+// line (`- - b`), whose recorded indent is the line's first item's: the
+// leaf's own indent counts from the item's real column (`modelItemColumn`).
+// Other edits still read the recorded one (tasks/item-column-opened-on-line.md).
+function modelCarryExtra(leaf) {
+  const item = leaf.parent && leaf.parent.kind === "item" ? leaf.parent : null;
+  if (!item || leaf.kind === "heading" || typeof leaf.leadingAffix !== "string" || item.children[0] === leaf) return modelBlockExtra(leaf);
+  const column = modelItemColumn(item);
+  if (column === modelIndentColumn(item.contentIndent ?? "")) return modelBlockExtra(leaf);
+  const affix = leaf.leadingAffix;
+  let at = 0;
+  while (at < affix.length && /[ \t]/.test(affix[at]) && modelIndentColumn(affix.slice(0, at + 1)) <= column) at++;
+  return modelIndentColumn(affix.slice(0, at)) === column ? affix.slice(at) : modelBlockExtra(leaf);
 }
 
 // A list carried in beside a list it would read as one with joins it.

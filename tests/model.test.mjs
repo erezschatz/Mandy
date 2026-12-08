@@ -7695,10 +7695,55 @@ export default function run(check) {
         // The quote on the other side: the item behind one the text above
         // is not in sends its list one level out the same way.
         ["its nested list, in a quote the item above is not in", "- a\n\n> - b\n>   - c\n", "- ab\n\n> - c\n"],
-        // An item opened by its own list's item: what the inner item holds
-        // goes under the outer one, or one level out of it.
-        ["its nested list, its item opening an item", "- a\n- - b\n    - c\n", "- ab\n    - c\n"],
-        ["its nested list, its item opening an item, a paragraph above", "p\n\n- - b\n    - c\n", "pb\n\n  - c\n"],
+        // A line that opens more than one container: what each holds besides
+        // the line goes under the item the text joined, or one level out of
+        // the outermost, and that item goes (tasks/join-empties-line-opener.md).
+        ["its nested list, its item opening an item", "- a\n- - b\n    - c\n", "- ab\n  - c\n"],
+        ["its nested list, its item opening an item, a paragraph above", "p\n\n- - b\n    - c\n", "pb\n\n- c\n"],
+        ["the rest of the list its line opens", "- a\n- - b\n  - c\n", "- ab\n  - c\n"],
+        ["the rest of the quote its line opens, holding a list", "- a\n- > b\n  > - c\n", "- ab\n  > - c\n"],
+        ["the rest of the quote its line opens, after a blank `>` line", "- a\n- > b\n  >\n  > more\n", "- ab\n  > more\n"],
+        ["its nested list and the rest of the list its line opens", "- a\n- - b\n    - c\n  - d\n", "- ab\n  - c\n  - d\n"],
+        ["its nested list, its line opening three items", "- a\n- - - b\n    - c\n  - d\n", "- ab\n  - c\n  - d\n"],
+        ["the rest of the list its line opens, a paragraph above", "p\n\n- - b\n  - c\n", "pb\n\n- c\n"],
+        ["the rest of the list its line opens, an item after it", "- a\n- - b\n  - c\n- d\n", "- ab\n  - c\n- d\n"],
+        ["its nested list, its item opening an item, a quote above", "> q\n\n- - b\n    - c\n", "> qb\n\n- c\n"],
+        ["its nested list, its item opening an item, in a quote the item above is not in", "- a\n\n> - - b\n>     - c\n", "- ab\n\n> - c\n"],
+        ["the rest of the list its line opens, in a quote", "> - a\n> - - b\n>   - c\n", "> - ab\n>   - c\n"],
+        // What an item inside a quote its line opens holds goes one level
+        // out inside that quote, where the item stood, and the quote carries it.
+        ["its nested list, inside a quote its line opens", "- a\n- > - b\n  >   - c\n", "- ab\n  > - c\n"],
+        ["the rest of a list in a quote its line opens, nesting kept", "- a\n- > - b\n  > - x\n  >   - y\n", "- ab\n  > - x\n  >   - y\n"],
+        ["the same after its nested list", "- a\n- > - b\n  >   - c\n  > - x\n  >   - y\n", "- ab\n  > - c\n  > - x\n  >   - y\n"],
+        ["the same in an item opening the quote", "- a\n- - > - b\n    > - x\n    >   - y\n", "- ab\n  > - x\n  >   - y\n"],
+        ["the same two quotes in", "- a\n- > > - b\n  > > - x\n  > >   - y\n", "- ab\n  > > - x\n  > >   - y\n"],
+        ["code under the rest of that list stays in it", "- a\n- > - b\n  > - x\n  >\n  >       code\n", "- ab\n  > - x\n  >\n  >       code\n"],
+        ["a paragraph under the rest of that list stays in it", "- a\n- > - b\n  > - x\n  >\n  >   para\n", "- ab\n  > - x\n  >\n  >   para\n"],
+        ["a blank line after a quote the line opens in a quote", "- a\n- > > b\n  > >\n  > > c\n  >\n  > d\n", "- ab\n  > > c\n  >\n  > d\n"],
+        ["the same with a list in it", "- a\n- > > - b\n  > >   - c\n  >\n  > d\n", "- ab\n  > > - c\n  >\n  > d\n"],
+        ["a paragraph in the inner item, at its own column", "- a\n- - b\n\n      para\n", "- ab\n\n    para\n"],
+        ["the same under a number", "- a\n- 1. b\n\n       para\n", "- ab\n\n    para\n"],
+        ["its nested list, inside a quote its line opens, a quote above", "> q\n\n- > - b\n  >   - c\n", "> qb\n\n> - c\n"],
+        ["its nested list, inside a quote in a quote its line opens", "- a\n- > > - b\n  > >   - c\n", "- ab\n  > > - c\n"],
+        ["its nested list and the rest of its list, inside a quote its line opens", "- a\n- > - b\n  >   - c\n  > - x\n  >\n  > p\n", "- ab\n  > - c\n  > - x\n  >\n  > p\n"],
+        // What the outer item holds after a carried list or quote is carried
+        // too, and nothing is left behind with the outer item.
+        ["the rest of its list and a paragraph after", "- a\n- - b\n  - c\n\n  para\n", "- ab\n  - c\n\n  para\n"],
+        ["the rest of its quote and a paragraph after", "- a\n- > b\n  >\n  > c\n\n  para\n", "- ab\n  > c\n\n  para\n"],
+        ["its nested list and more after it, in a quote the item above is not in", "- a\n\n> - - b\n>   - c\n>\n>   more\n", "- ab\n\n> - c\n>\n> more\n"],
+        // An item opened on its parent's line is measured off the line, however
+        // deep its parent stands.
+        ["its nested list, its item opening an item under a nested item", "- a\n  - x\n  - - b\n      - c\n", "- a\n  - xb\n    - c\n"],
+        ["its nested list, joining an item that opens an item", "- a\n  - - x\n  - - b\n    - c\n", "- a\n  - - xb\n      - c\n"],
+        ["its nested list, three items on its line under a nested item", "- a\n  - - - x\n  - - - b\n    - c\n", "- a\n  - - - xb\n        - c\n"],
+        ["its nested list, its item opening an item under a nested item in a quote", "> - a\n>   - x\n>   - - b\n>       - c\n", "> - a\n>   - xb\n>     - c\n"],
+        // A numbered list that loses the line's item is written from its start.
+        ["the rest of a numbered list its line opens", "- a\n- 1. b\n   2. c\n", "- ab\n   1. c\n"],
+        ["the rest of a numbered list its line opens, loose", "- a\n- 3. b\n\n  4. c\n", "- ab\n\n  3. c\n"],
+        // One level out, a blank line keeps it from reading as part of the
+        // block above.
+        ["a paragraph after, a paragraph above with no blank line", "p\n- - b\n\n  para\n", "pb\n\npara\n"],
+        ["the rest of its quote, in a quote the item above is not in", "> - a\n- > - b\n  >\n  > c\n", "> - ab\n\n> c\n"],
       ]) {
         let out = "";
         const kept = verdict(src, undefined, (doc) => {
@@ -7711,22 +7756,6 @@ export default function run(check) {
       // Across a quote the carried blocks would change their quote chain, and
       // an item that does not open its list has no place one level out, so
       // the join is refused, and decided before anything is cut.
-      // Nor may what it holds land in a quote that opens an item, which
-      // would leave that item a first child with no line of its own.
-      // Nor in an item its list opens, which it would leave the same way.
-      for (const [where, src] of [
-        ["a quote opening an item", "- a\n- > - b\n  >   - c\n"],
-        ["a quote opening an item", "> q\n\n- > - b\n  >   - c\n"],
-        ["an item its list opens", "> q\n\n- - b\n    - c\n"],
-        ["an item its list opens", "- a\n\n> - - b\n>     - c\n"],
-      ]) {
-        const doc = parse(src);
-        const leaves = modelFlatten(doc).filter((b) => b.inlines);
-        const at = leaves.findIndex((b) => modelInlineText(b.inlines) === "b");
-        const merged = modelMergeBlocks(doc, leaves[at - 1], leaves[at]);
-        check(`a join that would land a nested list in ${where} is refused, the file unchanged: ${JSON.stringify(src)}`,
-          merged === null && modelDocumentMarkdown(doc, md) === src);
-      }
       {
         const doc = parse("- > a\n- b\n  - c\n");
         const leaves = modelFlatten(doc).filter((b) => b.inlines);

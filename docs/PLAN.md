@@ -77,9 +77,10 @@ up yet rather than tasks.
 - [firefox-composition-undo](../tasks/firefox-composition-undo.md) — Firefox under Playwright does not undo a committed composition
 - [format-across-mark-end](../tasks/format-across-mark-end.md) — A mark applied from inside a word across another mark's end is not written
 - [format-bar-click-away](../tasks/format-bar-click-away.md) — Pressing a format button counts as clicking away · recorded, 1 box open
+- [item-column-opened-on-line](../tasks/item-column-opened-on-line.md) — Code that reads an item's indent as its column misplaces an item opened on its parent's line
 - [item-definition-lost](../tasks/item-definition-lost.md) — An item holding only a link reference definition loses it when renumbered
 - [item-opening-item-split](../tasks/item-opening-item-split.md) — A new item made inside an item that opens its parent is written with the parent's marker
-- [join-empties-line-opener](../tasks/join-empties-line-opener.md) — A join leaves an outer item with no line when the text opened it too
+- [join-empties-line-opener](../tasks/join-empties-line-opener.md) — A join leaves an outer item with no line when the text opened it too · done
 - [join-leaves-empty-item](../tasks/join-leaves-empty-item.md) — An item joined into the one above leaves its nested list behind a missing marker · done
 - [joined-literal-delimiters](../tasks/joined-literal-delimiters.md) — Delimiters that were text in two blocks pair when the blocks are joined · recorded, 2 boxes open
 - [leading-hard-break-dropped](../tasks/leading-hard-break-dropped.md) — A line break at the very start of a block is not kept by the file
@@ -99,6 +100,7 @@ up yet rather than tasks.
 - [quote-under-nested-item](../tasks/quote-under-nested-item.md) — A quote under a nested item cannot be saved once edited, and moves wrong · done
 - [raw-spelling-alt-and-label](../tasks/raw-spelling-alt-and-label.md) — An image's alt text with `&amp;`, and a reference label with `\]`, open · done
 - [relink-respells-entity-title](../tasks/relink-respells-entity-title.md) — Changing a link's address rewrites an entity in its title as the character
+- [removal-leaves-neighbours-touching](../tasks/removal-leaves-neighbours-touching.md) — Removing a list item can leave the blocks either side of it reading as one
 - [renumber-faults-before-quote-fix](../tasks/renumber-faults-before-quote-fix.md) — Five ways renumbering a list writes what does not read back
 - [safari-check-document](../tasks/safari-check-document.md) — The Safari checks, gathered for the pass before 1.0 · done
 - [struck-edge-space](../tasks/struck-edge-space.md) — A struck space at a strike's edge is written outside it

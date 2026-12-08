@@ -212,7 +212,14 @@ The decisions in its structure:
   the marker where there is no such line: deriving alone turns the marker
   `"-\t"` into the indent `" \t"` where the file continues under a bare `"\t"`
   — the same column, different bytes, and an edited item written back under an
-  indent its author never used.
+  indent its author never used. **An item opened on its parent item's line**
+  (`- - b`, `1. - b`, `- > - b`) is recorded with the marker and indent
+  of the line's first item, not its own; `modelItemColumn` reads its column
+  off the line instead — the opener its first leaf recorded
+  (`leadingAffix`), walked one container at a time, a quote starting a
+  frame of its own — and gives every item's column in the frame of its
+  innermost quote. Not every reader of an item's indent asks it yet
+  (tasks/item-column-opened-on-line.md).
 - **A blockquote's `> ` chain is recorded the same way, per line.**
   `modelQuotePrefix` fills `quotePrefixes`, one string per line of a block's
   source. Per line rather than per block, because a lazy continuation carries no
@@ -785,20 +792,29 @@ block with no inline tree:
   indents, and a list carried beside one it would read as one with joins
   it. An item whose first line is not its own cannot be written, since its
   marker goes with its paragraph, and what it held read back under the item
-  above; the user chose on 2026-12-08 that the screen draws it there too. A
+  above; the user chose on 2026-12-08 that the screen draws it there too.
+  **The climb reaches every container the paragraph's line opens**, up to
+  the outermost item on it (`- - b`, `- > b`, `- > - b`): an item on the way
+  is dissolved, its other children carried as they are; a quote or a list
+  on the way is carried whole with the child the line opens taken out of
+  it, a quote's leading blank `>` lines dropped; a level holding only blank
+  `>` lines carries nothing; and the outermost item is then removed whole
+  (tasks/join-empties-line-opener.md), each block shifted by the columns
+  between the joined item and the item it stood in (`modelItemColumn`). A
   quote chain is recorded, so nothing moves into or out of a quote: where
-  the text above and the emptied item are in different quotes, on either
+  the text above and the outermost item are in different quotes, on either
   side, what it holds goes one level out, where the item stood, when the
-  item opens its list and that level is not one the item's own line opens
-  — a quote opening an item, or an item its list opens — and otherwise the
-  join is refused; a
-  deletion across blocks runs on a fork first, so a refusal at any step
-  cuts nothing, and an item it takes whole, nested blocks and all, has
-  nothing to carry and refuses nothing. A quote holding only the paragraph and blank `>` lines
-  empties with it and is climbed through; blank `>` lines are not carried
-  when they are all the item holds. An item opened by the same line as the
-  paragraph's own item, `- - b` or `- > b` followed by more in the quote,
-  is not reached: tasks/join-empties-line-opener.md.
+  item opens its list, and otherwise the join is refused; what an item
+  inside a quote the line opens holds goes one level out inside that quote,
+  where the item stood, and the quote carries it. A list carried without
+  the line's item is written from its start, as any removal writes its new
+  head; and what lands under a block it did not stand under before takes a
+  blank line where it would otherwise read as part of it — a paragraph or
+  indented code under a paragraph, a quote under a quote, a numbered list
+  not starting at 1 under a paragraph. A deletion across blocks
+  runs on a fork first, so a refusal at any step cuts nothing, and an item
+  it takes whole, nested blocks and all, has nothing to carry and refuses
+  nothing.
 - **A fence and an indented code block are edited as source**, which is the
   second text space: offsets into the block's own body rather than into an
   inline tree. **Such a leaf keeps a `source`, and it is the new bytes**

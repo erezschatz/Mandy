@@ -2226,3 +2226,30 @@ code in a quote with a pad of four spaces or more, and moving such code
 properly is [code-tab-shifted-by-move.md](code-tab-shifted-by-move.md).
 
 Source: [tasks/quote-under-nested-item.md](../tasks/quote-under-nested-item.md)
+
+## D134 · 2026-12-08 · A join takes every container its line opens, and the outermost item goes
+
+**Decision** — When the paragraph a join takes away is on a line that opens
+more than one container, each gives up what it holds besides that line,
+carried under the item the text joined in file order — an item dissolved,
+a quote or a list carried whole without the line — and the outermost item
+the line opens is removed. Where the quote chains differ, the outermost
+item's level decides as join-leaves-empty-item's rule does, and its two
+refusals for a level the item's own line opens go, being unreachable. A
+block inside a quote the line opens is not carried out of it: what an item
+inside such a quote holds goes one level out inside the quote, where the
+item stood, as join-leaves-empty-item sends it one level out across
+differing quotes, and the quote carries it.
+**Rejected** — Leaving the outer item holding the rest, which cannot be
+written: its line went with the paragraph. Refusing every join from such a
+line, which keeps the file safe and makes Backspace do nothing on a shape
+people type; and, on the same ground, refusing the join of an item inside a
+quote the line opens (`- > - b`), which the first build did. Moving what an item inside a chain quote holds out of the
+quote by rewriting its chain, which the model does not do anywhere: a
+chain is recorded, not composed.
+**Why** — It is join-leaves-empty-item's decision, which the user made on
+2026-12-08, carried up the line: what the emptied item held goes under the
+item above, as in most editors, and nothing is left with no line of its
+own.
+
+Source: [tasks/join-empties-line-opener.md](../tasks/join-empties-line-opener.md)

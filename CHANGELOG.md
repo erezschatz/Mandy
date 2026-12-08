@@ -12816,7 +12816,7 @@ tasks/join-leaves-empty-item.md has the plan, the decision and the record.
 
 Also fills `86bba8a` into the previous entry's header.
 
-## 2026-12-08 — A quote under a nested item can be edited and moved
+## 2026-12-08 — 06a1c4e — A quote under a nested item can be edited and moved
 
 A blockquote under a nested list item, its `>` four or more columns in, was
 read without its quote markers: the parser recognised a `>` only as far in
@@ -12889,3 +12889,52 @@ plan, the decision and the record; it was found while planning
 tasks/join-empties-line-opener.md, which comes next on top of it.
 
 Also fills `0af712c` into the previous entry's header.
+
+## 2026-12-08 — Backspace on a line that opens an item inside an item leaves no empty bullet
+
+A line can open more than one container at once: `- - b` opens an item
+and, on the same line, a list and an item inside it; `- > b` opens an item
+and a quote in it. Backspace at the start of `b`, or a deletion running
+into it from above, joined `b`'s text into the item above and left the
+outer item behind with no line of its own — an empty bullet on screen,
+and in the file whatever the outer item still held read back somewhere
+else: `- a`, `- - b`, `  - c` was written `- ab`, `  - c`, which reads
+`c` under `ab` while the screen drew it under the empty bullet. Now every
+container the line opens gives up what it holds besides that line, in
+file order, and it goes under the item the text joined: an item's other
+paragraphs and lists as they are, a quote or a list whole without the
+line, and the outer item goes. So `- a`, `- - b`, `  - c` becomes `- ab`
+with `c` under it on screen and in the file alike, and `- a`, `- > b`,
+`  > - c` becomes `- ab` holding the quote with `- c` in it. Where the text
+above is in a quote the item is not, or the other way round, the joins
+that were refused because the outer item would be left empty now go
+through, what it held going one level out where the item stood; and what
+an item inside a quote the line opens holds (`- > - b`), which cannot leave
+the quote, goes one level out inside it, where the item stood, and the
+quote carries it, where that join was refused. What a line opening an
+item inside an item holds is now moved to the joined item's column rather
+than two columns past it, since such an item's column is counted from its
+line, which parse records with the line's first item's marker, so
+`modelItemColumn` reads it off the line itself; other code that reads such
+an item's indent as its column is tasks/item-column-opened-on-line.md. A
+numbered list carried without the line's item is written from its start,
+and what lands under a block it did not stand under before takes a blank
+line where it would otherwise read as part of it — `para` under `pb`, a
+quote under a quote.
+
+The `model` suite joins thirty-seven such shapes, each written and read
+back as drawn but for tightness; two of the checks join-leaves-empty-item
+had pinned are among them, now written at the joined item's column, and
+its four refusals of such lines now join. A sweep of 1300 joins the
+reader ran now reads back in 1130 where 596 did before, and none that read
+back before diverges; what still diverges is older, and removing an item
+that leaves the blocks either side reading as one is
+tasks/removal-leaves-neighbours-touching.md. Two
+Playwright checks, under Chromium, Firefox and WebKit, press Backspace at
+`b` in `- a`, `- - b`, `  - c` and delete a selection from `a` into `c` of
+`- a`, `- - b`, `  - c`, `  - d`, and reopen what was written; both fail
+on the code before. `docs/architecture/model.md` says how. `sw.js` goes to
+`v1.135`. tasks/join-empties-line-opener.md has the plan, the decision and
+the record.
+
+Also fills `06a1c4e` into the previous entry's header.

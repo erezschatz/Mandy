@@ -218,3 +218,52 @@ test("and from a nested item, its list comes up one level under the item above",
   await open(page, written);
   await expect(page.locator("#editor > ul > li > ul > li")).toHaveText("c");
 });
+
+// tasks/join-empties-line-opener.md: a line that opens an item inside an item
+// (`- - b`) leaves no empty bullet when its text is joined above: what the
+// outer item held goes under the item above with the rest.
+test("Backspace at an item its line opens inside another takes the rest under the item above", async ({ page }) => {
+  await open(page, "- a\n- - b\n  - c\n");
+  await caretAtStart(page, page.locator("#editor > ul > li").nth(1).locator("li").first());
+  await page.keyboard.press("Backspace");
+  await expect(page.locator("#editor > ul > li")).toHaveCount(1);
+  await expect(page.locator("#editor > ul > li > ul > li")).toHaveText("c");
+  const written = await markdown(page);
+  expect(written).toBe("- ab\n  - c\n");
+  await open(page, written);
+  await expect(page.locator("#editor > ul > li")).toHaveCount(1);
+  await expect(page.locator("#editor > ul > li > ul > li")).toHaveText("c");
+});
+
+test("and a selection deleted from the item above into that list keeps what is left of it", async ({ page }) => {
+  await open(page, "- a\n- - b\n  - c\n  - d\n");
+  await page.locator("#editor > ul > li").first().click();
+  await page.evaluate(() => {
+    const items = document.querySelectorAll("#editor li");
+    const text = (li) => [...li.childNodes].find((n) => n.nodeType === 3) || li.querySelector("p").firstChild;
+    getSelection().setBaseAndExtent(text(items[0]), 1, text(items[3]), 0);
+  });
+  await page.keyboard.press("Backspace");
+  await expect(page.locator("#editor > ul > li")).toHaveCount(1);
+  const written = await markdown(page);
+  expect(written).toBe("- ac\n  - d\n");
+  await open(page, written);
+  await expect(page.locator("#editor > ul > li")).toHaveCount(1);
+  await expect(page.locator("#editor > ul > li > ul > li")).toHaveText("d");
+});
+
+test("and a paragraph further down that item stays a paragraph when a selection takes its line", async ({ page }) => {
+  await open(page, "- a\n- - b\n\n      para\n");
+  await page.locator("#editor > ul > li").first().click();
+  await page.evaluate(() => {
+    const items = document.querySelectorAll("#editor li");
+    const text = (li) => [...li.childNodes].find((n) => n.nodeType === 3) || li.querySelector("p").firstChild;
+    getSelection().setBaseAndExtent(text(items[0]), 1, text(items[2]), 0);
+  });
+  await page.keyboard.press("Backspace");
+  const written = await markdown(page);
+  expect(written).toBe("- ab\n\n    para\n");
+  await open(page, written);
+  await expect(page.locator("#editor pre")).toHaveCount(0);
+  await expect(page.locator("#editor > ul > li > p").nth(1)).toHaveText("para");
+});
