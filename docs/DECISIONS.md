@@ -2116,3 +2116,30 @@ narrower guard is the one case where keeping the author's bytes would lose
 content.
 
 Source: [tasks/ordered-list-loses-first-item.md](../tasks/ordered-list-loses-first-item.md)
+
+## D129 · 2026-12-08 · A joined item's nested blocks go under the item the text joined
+
+**Decision** — When a join, or a deletion across blocks, takes the
+paragraph that opens an item holding more, what the item holds moves under
+the item the text joined, and the emptied item goes. Where the two sit in
+different quotes — the text above behind a quote the item is not in, or
+the item behind one the text is not in — what it holds goes one level out,
+where the item stood, if the item opens its list; it is refused before
+anything is cut when the item does not, and when that level out is one the
+item's own line opens: a quote opening an item, or an item its list
+opens.
+**Rejected** — Keeping the emptied item and writing its marker, `- ab`,
+`- - c`, which keeps every block at its depth but leaves a bullet holding
+nothing of its own, drawn as two bullets on one line; for the quote case,
+carrying the blocks anyway with their quote chain rewritten, which this
+file has no spelling for; and refusing every join across a quote, which
+the first version did and which made Backspace do nothing at the start of
+a list under a quote, a shape that is not rare.
+**Why** — Erez chose it on 2026-12-08, asked in terms of where `c` ends up
+after Backspace at the start of `b`: it is what most editors do, it leaves
+no empty bullet, and it is what the file already wrote, so only the tree
+and the screen change. One level out is where it already goes under a
+plain paragraph above the list, so the quote case lands where the same
+shape without the quote does.
+
+Source: [tasks/join-leaves-empty-item.md](../tasks/join-leaves-empty-item.md)

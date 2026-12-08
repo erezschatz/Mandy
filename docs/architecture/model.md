@@ -740,6 +740,31 @@ block with no inline tree:
   (`modelTouchItem`: a removal's heir, a renumbered head, a switched list
   and the items a join moves), since there is nothing to compose it
   from.
+- **A join leaves no item whose first paragraph it took.** When a paragraph
+  a join or a deletion takes away opens an item that holds more — a nested
+  list, a second paragraph — what it holds moves under the item the text
+  joined (`modelJoinCarry`, `modelCarryRest`, `modelJoinCarried`, from
+  `modelMergeBlocks` and from `modelInputDelete` for the paragraphs between
+  a deletion's ends): to the end of the container holding the first
+  paragraph, or ahead of the child holding the emptied item when that
+  container holds it, shifted by the columns between the two content
+  indents, and a list carried beside one it would read as one with joins
+  it. An item whose first line is not its own cannot be written, since its
+  marker goes with its paragraph, and what it held read back under the item
+  above; the user chose on 2026-12-08 that the screen draws it there too. A
+  quote chain is recorded, so nothing moves into or out of a quote: where
+  the text above and the emptied item are in different quotes, on either
+  side, what it holds goes one level out, where the item stood, when the
+  item opens its list and that level is not one the item's own line opens
+  — a quote opening an item, or an item its list opens — and otherwise the
+  join is refused; a
+  deletion across blocks runs on a fork first, so a refusal at any step
+  cuts nothing, and an item it takes whole, nested blocks and all, has
+  nothing to carry and refuses nothing. A quote holding only the paragraph and blank `>` lines
+  empties with it and is climbed through; blank `>` lines are not carried
+  when they are all the item holds. An item opened by the same line as the
+  paragraph's own item, `- - b` or `- > b` followed by more in the quote,
+  is not reached: tasks/join-empties-line-opener.md.
 - **A fence and an indented code block are edited as source**, which is the
   second text space: offsets into the block's own body rather than into an
   inline tree. **Such a leaf keeps a `source`, and it is the new bytes**

@@ -12734,7 +12734,7 @@ tasks/enter-in-loose-item.md has the plan and the record.
 
 Also fills `1477fdf` into the previous entry's header.
 
-## 2026-12-08 — A numbered list that loses its first item keeps its numbering
+## 2026-12-08 — `86bba8a` — A numbered list that loses its first item keeps its numbering
 
 Backspace at the start of a numbered list's first item joins it into the
 paragraph above, and the list on screen goes on from the same number; but
@@ -12783,3 +12783,35 @@ how. `sw.js` goes to `v1.132`. tasks/ordered-list-loses-first-item.md has
 the plan, the decisions and the record.
 
 Also fills `c2135b3` into the previous entry's header.
+
+## 2026-12-08 — Backspace at a list item holding a nested list takes the list under the item above
+
+Backspace at the start of a list item that holds a nested list joins its
+text into the item above, and the screen then drew an empty bullet holding
+only the nested list, two bullets on one line, while the file could not say
+that and wrote the nested items under the joined item instead, so they
+reopened a level up. Now the nested list goes under the item the text
+joined, on screen and in the file alike, as most editors do — the choice
+Erez made when asked. The same holds for anything else the item held after
+its text, such as a second paragraph, and for a selection deleted across
+items, including one that takes a whole item's text in passing; a list
+carried in beside one of its kind joins it. Under a paragraph or a quote
+above the list, or with the item in a quote the text above is not in,
+the nested list goes out to where the item stood. Where the item does not
+open its list, or where going out would leave an outer item with no line of
+its own, the key does nothing rather than write a quote the file did not
+have or an empty bullet. An
+item whose text line also opens an outer item, `- - b`, is still left as
+it was; tasks/join-empties-line-opener.md holds it.
+
+The `model` suite checks eighteen shapes, among them a numbered list, one
+in a quote, one under a plain paragraph and one under a quote, and the
+refused cases; the `write-fuzz` suite deletes ten selections across items
+through the input layer, among them three that take a whole item and its
+list, which delete as they did before; the `model-input` suite checks that a refused
+join changes nothing; the write fuzz's known entry for this is gone; two
+browser checks in `lists.spec.mjs` press Backspace there in the three
+engines. `docs/architecture/model.md` says how. `sw.js` goes to `v1.133`.
+tasks/join-leaves-empty-item.md has the plan, the decision and the record.
+
+Also fills `86bba8a` into the previous entry's header.

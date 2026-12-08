@@ -99,7 +99,7 @@ export default function run(check) {
     sniffTableConvention, formatMarkdownTable, modelCellBlocks,
     modelInsertTable, modelTableInsertRow, modelTableDeleteRow, modelTableInsertColumn, modelTableDeleteColumn,
     modelTableAlign, modelTableAlignment, modelTableDelete, modelTableRows, modelTableCellBeside, modelTableCellBelow,
-    modelDocumentMarkdown, modelGapIds, modelVerifyWrite,
+    modelDocumentMarkdown, modelGapIds, modelVerifyWrite, modelJoinCarry,
   } = loadSource(
     // markdown-style.js comes first because model.js calls into it: slice 3's
     // step 5 re-wraps an edited block with `wrapMarkdownLine` and reads
@@ -135,7 +135,7 @@ export default function run(check) {
       " sniffTableConvention, formatMarkdownTable, modelCellBlocks," +
       " modelInsertTable, modelTableInsertRow, modelTableDeleteRow, modelTableInsertColumn, modelTableDeleteColumn," +
       " modelTableAlign, modelTableAlignment, modelTableDelete, modelTableRows, modelTableCellBeside, modelTableCellBelow," +
-      " modelDocumentMarkdown, modelGapIds, modelVerifyWrite };",
+      " modelDocumentMarkdown, modelGapIds, modelVerifyWrite, modelJoinCarry };",
   );
 
   // The app's own parser configuration, not a bare one: `math` and
@@ -7659,6 +7659,82 @@ export default function run(check) {
         });
         check(`a bullet list switched to numbers and joined to the one above, written ${JSON.stringify(out)}, reads back as drawn (${shown(kept)})`,
           out === want && tightnessOnly(kept));
+      }
+      // An item joined into the block above leaves nothing behind
+      // (tasks/join-leaves-empty-item.md, decided by the user on 2026-12-08):
+      // what it held after its paragraph goes under the item the text joined,
+      // which is what the file already said.
+      const joinAt = (text) => (doc) => {
+        const leaves = modelFlatten(doc).filter((b) => b.inlines);
+        const at = leaves.findIndex((b) => modelInlineText(b.inlines) === text);
+        modelMergeBlocks(doc, leaves[at - 1], leaves[at]);
+      };
+      for (const [label, src, want] of [
+        ["its nested list, the item above its parent", "- a\n  - b\n    - c\n", "- ab\n  - c\n"],
+        ["its nested list, the item above its sibling", "- a\n- b\n  - c\n", "- ab\n  - c\n"],
+        ["its nested list, numbered", "1. a\n2. b\n   1. c\n", "1. ab\n   1. c\n"],
+        ["its nested list, in a quote", "> - a\n> - b\n>   - c\n", "> - ab\n>   - c\n"],
+        ["its nested list, joining the sublist it was in", "- a\n  - b\n    - c\n  - d\n", "- ab\n  - c\n  - d\n"],
+        ["its second paragraph", "- a\n- b\n\n  more\n", "- ab\n\n  more\n"],
+        ["its nested list, a paragraph above the list", "p\n\n- b\n  - c\n", "pb\n\n- c\n"],
+        ["its nested list of another kind", "- a\n- b\n  1. c\n", "- ab\n  1. c\n"],
+        ["its nested list, the text above in a nested item", "- a\n  - x\n- b\n  - c\n", "- a\n  - xb\n    - c\n"],
+        ["its nested list, an item after it", "- a\n- b\n  - c\n- d\n", "- ab\n  - c\n- d\n"],
+        // Under a plain paragraph its list goes one level out, and keeps the
+        // tight join to the item after it.
+        ["its nested list, a paragraph above and an item after", "p\n\n- b\n  - c\n- d\n", "pb\n\n- c\n- d\n"],
+        // An item opening with a quote that holds only the text empties when
+        // the quote does.
+        ["its text alone in a quote", "- a\n- > b\n  - c\n", "- ab\n  - c\n"],
+        // Behind a quote the list above is not in, its list goes one level
+        // out, where it stood, since no quote chain can change.
+        ["its nested list, a quote above the list", "> q\n\n- b\n  - c\n", "> qb\n\n- c\n"],
+        ["its nested list, a quote above the list, inside an item", "- x\n\n  > q\n\n  - b\n    - c\n", "- x\n\n  > qb\n\n  - c\n"],
+        // The quote's own blank `>` line is no content of it, so the quote
+        // empties with the text and is climbed through.
+        ["its text alone in a quote with its blank line", "- a\n- > b\n  >\n  - c\n", "- ab\n  - c\n"],
+        // The quote on the other side: the item behind one the text above
+        // is not in sends its list one level out the same way.
+        ["its nested list, in a quote the item above is not in", "- a\n\n> - b\n>   - c\n", "- ab\n\n> - c\n"],
+        // An item opened by its own list's item: what the inner item holds
+        // goes under the outer one, or one level out of it.
+        ["its nested list, its item opening an item", "- a\n- - b\n    - c\n", "- ab\n    - c\n"],
+        ["its nested list, its item opening an item, a paragraph above", "p\n\n- - b\n    - c\n", "pb\n\n  - c\n"],
+      ]) {
+        let out = "";
+        const kept = verdict(src, undefined, (doc) => {
+          joinAt("b")(doc);
+          out = modelDocumentMarkdown(doc, md);
+        });
+        check(`an item joined into the block above, with ${label}, written ${JSON.stringify(out)}, reads back as drawn (${shown(kept)})`,
+          out === want && tightnessOnly(kept));
+      }
+      // Across a quote the carried blocks would change their quote chain, and
+      // an item that does not open its list has no place one level out, so
+      // the join is refused, and decided before anything is cut.
+      // Nor may what it holds land in a quote that opens an item, which
+      // would leave that item a first child with no line of its own.
+      // Nor in an item its list opens, which it would leave the same way.
+      for (const [where, src] of [
+        ["a quote opening an item", "- a\n- > - b\n  >   - c\n"],
+        ["a quote opening an item", "> q\n\n- > - b\n  >   - c\n"],
+        ["an item its list opens", "> q\n\n- - b\n    - c\n"],
+        ["an item its list opens", "- a\n\n> - - b\n>     - c\n"],
+      ]) {
+        const doc = parse(src);
+        const leaves = modelFlatten(doc).filter((b) => b.inlines);
+        const at = leaves.findIndex((b) => modelInlineText(b.inlines) === "b");
+        const merged = modelMergeBlocks(doc, leaves[at - 1], leaves[at]);
+        check(`a join that would land a nested list in ${where} is refused, the file unchanged: ${JSON.stringify(src)}`,
+          merged === null && modelDocumentMarkdown(doc, md) === src);
+      }
+      {
+        const doc = parse("- > a\n- b\n  - c\n");
+        const leaves = modelFlatten(doc).filter((b) => b.inlines);
+        const refused = modelJoinCarry(leaves[0], leaves[1]) === null;
+        const merged = modelMergeBlocks(doc, leaves[0], leaves[1]);
+        check(`a join that would carry a nested list out of a quote is refused (${refused}, ${merged}), and the file is unchanged: ${JSON.stringify(modelDocumentMarkdown(doc, md))}`,
+          refused && merged === null && modelDocumentMarkdown(doc, md) === "- > a\n- b\n  - c\n");
       }
       // The write check tells a list drawn from 0 from one the file reads from 1.
       {

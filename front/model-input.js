@@ -241,11 +241,35 @@ function modelInputDelete(doc, span) {
   const first = flat.indexOf(from.block);
   const last = flat.indexOf(to.block);
   if (first < 0 || last < 0 || last < first) return null;
-
-  if (modelInlineSplice(from.block, from.offset, Number.MAX_SAFE_INTEGER, "") === null) return null;
-  if (modelInlineSplice(to.block, 0, to.offset, "") === null) return null;
-  for (const between of flat.slice(first + 1, last)) modelPruneBlock(doc, between);
-  const offset = modelMergeBlocks(doc, from.block, to.block);
+  // Every paragraph the deletion takes away may open an item that holds
+  // more, which goes under the item the text joined
+  // (tasks/join-leaves-empty-item.md). Where that can go depends on what the
+  // steps before it left, so the whole deletion runs on a fork first, and one
+  // whose carry is refused at any step cuts nothing. An item whose every
+  // block the deletion takes has nothing to carry.
+  const ids = flat.slice(first, last + 1).map((block) => block.id);
+  const remove = (d) => {
+    const [head, ...rest] = ids.map((id) => modelBlockById(d, id));
+    const tail = rest.pop();
+    if (modelInlineSplice(head, from.offset, Number.MAX_SAFE_INTEGER, "") === null) return null;
+    if (modelInlineSplice(tail, 0, to.offset, "") === null) return null;
+    // What the deletion takes whole, its own blocks between the two ends, is
+    // pruned rather than carried, and refuses nothing.
+    const taken = new Set(rest);
+    const moved = [];
+    for (const block of rest) {
+      const carry = modelJoinCarry(head, block, taken);
+      if (!carry) return null;
+      moved.push(...modelCarryRest(d, carry));
+      modelPruneBlock(d, block);
+    }
+    const offset = modelMergeBlocks(d, head, tail);
+    if (offset === null) return null;
+    modelJoinCarried(d, moved);
+    return offset;
+  };
+  if (remove(modelForkDocument(doc)) === null) return null;
+  const offset = remove(doc);
   return offset === null ? null : { block: from.block, offset, structural: true };
 }
 

@@ -8067,13 +8067,123 @@ function modelMergeBlocks(doc, first, second) {
   modelUnshare(first);
   modelUnshare(second);
   if (!first.inlines || !second.inlines) return null;
+  const carry = modelJoinCarry(first, second);
+  if (!carry) return null;
   const at = modelInlineText(first.inlines).length;
   for (const node of second.inlines) first.inlines.push(node);
   if (first.inline) first.inline.children = modelInlineTokens(first.inlines);
   modelHeadingOneLine(first);
   modelTouch(first);
+  const moved = modelCarryRest(doc, carry);
   modelPruneBlock(doc, second);
+  modelJoinCarried(doc, moved);
   return at;
+}
+
+/**
+ * Where a join puts what the item it empties holds besides the text
+ * (tasks/join-leaves-empty-item.md, decided by the user on 2026-12-08).
+ *
+ * When the paragraph a join takes away is all that opens an item — the item's
+ * first child, or alone in a quote that is — and the item holds more, a
+ * nested list or a second paragraph, the item would be left with no first
+ * line of its own, which cannot be written: its marker went with the text,
+ * and what it held read back under the item above. So what it holds goes
+ * **under the item the text joined**, as in most editors: to the end of the
+ * container holding `first`, or, when that container holds the emptied item,
+ * ahead of the child that holds it.
+ *
+ * Its quote chain is recorded, not composed, so it cannot move into or out of
+ * a quote. Where the two quote chains differ — the text above behind a quote
+ * the item is not in, or the item behind one the text is not in — what it
+ * holds goes one level out instead, where the item stood (which is where it
+ * goes under a plain paragraph above the list too), when the item opens its
+ * list and that level is not one the item's own line opens; otherwise the
+ * join is refused, the way a paragraph
+ * and a fence refuse one. A deletion across blocks runs on a fork first, so a
+ * refusal at any of its steps cuts nothing (`modelInputDelete`).
+ *
+ * A deletion that also takes everything the item holds besides the text
+ * passes those leaves as `taken`, and there is then nothing to carry and
+ * nothing to refuse.
+ *
+ * Hands back `{ head, host, into, before, columns }`, `{}` when there is
+ * nothing to carry, or null for a refusal.
+ */
+function modelJoinCarry(first, second, taken = null) {
+  // Inside a quote the tiler hands a list's trailing blank `>` line to its
+  // last item, and a quote keeps its own; neither is content, and
+  // `modelPruneBlock` already takes a container holding nothing else.
+  const blank = (node) => node.kind === "gap" && node.source !== null &&
+    node.source.split("\n").every((line) => MODEL_QUOTE_BLANK.test(line));
+  let head = second;
+  while (head.parent && head.parent.kind === "quote" && head.parent.children[0] === head &&
+    head.parent.children.slice(1).every(blank)) head = head.parent;
+  const host = head.parent;
+  if (!host || host.kind !== "item" || !host.children || host.children[0] !== head || host.children.length < 2) return {};
+  if (host.children.slice(1).every(blank)) return {};
+  if (taken && modelFlatten({ blocks: host.children.slice(1) })
+    .every((node) => node.children || node.kind === "gap" || taken.has(node))) return {};
+  const quotes = (node) => {
+    const out = [];
+    for (let n = node; n; n = n.parent) if (n.kind === "quote") out.push(n);
+    return out;
+  };
+  const same = (a, b) => a.length === b.length && a.every((quote, i) => quote === b[i]);
+  const column = (item) => (item && item.kind === "item" ? modelIndentColumn(item.contentIndent ?? "") : 0);
+  let into = first.parent || null;
+  if (!same(quotes(host.parent), quotes(into))) {
+    const list = host.parent;
+    if (!list || list.children[0] !== host) return null;
+    into = list.parent || null;
+    // The level out must not be one this item's line opens: an item the list
+    // opens (`- - b`), or a quote that opens an item, would be left with no
+    // line of its own.
+    if (into && into.kind === "item" && into.children[0] === list) return null;
+    if (into && into.kind === "quote" && into.parent && into.parent.kind === "item" && into.parent.children[0] === into) return null;
+  }
+  let before = null;
+  for (let node = host; node; node = node.parent) {
+    if ((node.parent || null) === into) { before = node; break; }
+  }
+  return { head, host, into, before, columns: column(into) - column(host) };
+}
+
+// Move what the emptied item holds besides its head to where `modelJoinCarry`
+// said, and hand back the blocks that moved.
+function modelCarryRest(doc, carry) {
+  if (!carry || !carry.host) return [];
+  const { head, host } = carry;
+  const rest = host.children.splice(1);
+  const between = head.separator;
+  head.separator = "";
+  const leaves = modelFlatten({ blocks: rest }).filter((node) => !node.children);
+  const extras = new Map(leaves.map((leaf) => [leaf, modelBlockExtra(leaf)]));
+  const siblings = carry.into ? carry.into.children : doc.blocks;
+  if (carry.before) {
+    // What it held lands ahead of that child, its last block taking the
+    // separator from inside the emptied item, between its head and the rest.
+    siblings.splice(siblings.indexOf(carry.before), 0, ...rest);
+    rest[rest.length - 1].separator = between;
+  } else {
+    if (siblings.length) siblings[siblings.length - 1].separator = between;
+    siblings.push(...rest);
+  }
+  for (const block of rest) block.parent = carry.into;
+  for (const block of rest) modelShiftUnder(block, carry.columns, extras);
+  for (const block of rest) if (block.children) modelTouch(block);
+  modelTouch(host);
+  if (carry.into) modelTouch(carry.into);
+  return rest;
+}
+
+// A list carried in beside a list it would read as one with joins it.
+function modelJoinCarried(doc, moved) {
+  for (const block of moved) {
+    if (block.kind === "list" && block.children && block.children.length && modelSiblings(doc, block).includes(block)) {
+      modelJoinAdjacentList(doc, block, null);
+    }
+  }
 }
 
 /**

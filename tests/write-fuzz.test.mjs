@@ -150,16 +150,6 @@ const KNOWN = [
     match: (r) => r.at !== null && (r.want.tag || "").endsWith("|code-span") && r.got.char === "`",
   },
   {
-    // An item joined into the one before, leaving its nested list in an item
-    // with no paragraph, which is written without its marker: the list reads
-    // back under another item, unless it is two lists merging (below).
-    task: "tasks/join-leaves-empty-item.md",
-    shifts: true,
-    pin: ["- a\n  - b\n    - c\n", [{ kind: "join", leaf: 0.4 }]],
-    match: (r, edit) => edit.kind === "join" && r.at === null && r.want.text === r.got.text &&
-      r.want.kind === r.got.kind && !listsMerged(r) && r.want.chain.replace(/ordered@\d+/g, "ordered") !== r.got.chain.replace(/ordered@\d+/g, "ordered"),
-  },
-  {
     // Two lists of one marker, written with only a blank line between once
     // the paragraph that parted them is joined away, read back as one list:
     // a leaf at the same depth, in an earlier top-level list.
@@ -520,6 +510,47 @@ export default function run(check) {
     const out = scope.modelDocumentMarkdown(scope.modelCurrentDocument(), shifted.md, 0);
     check(`Shift+Enter over two paragraphs after a heading deletes them and makes no break: ${JSON.stringify(out)}`,
       down.defaultPrevented && out === "# h\n");
+  }
+  // A selection deleted across list items, through the input layer: every
+  // item whose paragraph goes and that holds more has what it holds carried
+  // under the item the text joined (tasks/join-leaves-empty-item.md), so no
+  // bullet is left holding only a nested list; one that would cross a quote
+  // is refused, and nothing is cut.
+  for (const [label, src, fromText, fromAt, toText, toAt, want] of [
+    ["into the next item's text", "- ax\n- by\n  - c\n", "ax", 1, "by", 1, "- ay\n  - c\n"],
+    ["into the next item's nested list", "- a\n- b\n  - c\n  - d\n", "a", 1, "c", 1, "- a\n  - d\n"],
+    ["into a nested list whose item holds one of its own", "- a\n- b\n  - c\n    - e\n  - d\n", "a", 1, "c", 1, "- a\n  - e\n  - d\n"],
+    ["into a numbered nested list", "- a\n- b\n  1. c\n  2. d\n", "a", 1, "c", 0, "- ac\n  1. d\n"],
+    ["over an item to a later one", "- a\n- b\n  - c\n- d\n  - e\n", "a", 1, "d", 0, "- ad\n  - e\n"],
+    ["from behind a quote, refused", "- > a\n- b\n  - c\n- d\n", "a", 1, "b", 0, "- > a\n- b\n  - c\n- d\n"],
+    // The item the deletion ends in opens its list only once the one before
+    // it has gone, which the fork finds before anything is cut; the blank
+    // line before the list is the file's own.
+    ["from a quote over a whole item, to a later one", "> q\n\n- b\n  - c\n- d\n  - e\n", "q", 1, "d", 0, "> qd\n\n- e\n"],
+    // An item the deletion takes whole, its nested list too, has nothing to
+    // carry, so where that list could not have gone refuses nothing.
+    ["from behind a quote over a whole item and its list", "- > a\n- b\n  - c\n- d\n", "a", 1, "d", 0, "- > ad\n"],
+    ["over a whole item whose quote opens a list", "- a\n- > - d\n  >   - e\n- f\n", "a", 1, "f", 0, "- af\n"],
+    ["from a quote over a whole item its list opens", "> q\n\n- - b\n    - c\n- f\n", "q", 1, "f", 0, "> qf\n"],
+  ]) {
+    const p = page(src);
+    const { document, editor, scope } = p;
+    const leaves = scope.modelFlatten(scope.modelCurrentDocument()).filter((b) => b.inlines);
+    const find = (text) => leaves.find((b) => scope.modelInlineText(b.inlines) === text);
+    const a = scope.modelDomPosition(editor, find(fromText), fromAt);
+    const b = scope.modelDomPosition(editor, find(toText), toAt);
+    const r = document.createRange();
+    r.setStart(a.node, a.offset);
+    r.setEnd(b.node, b.offset);
+    document.selection.removeAllRanges();
+    document.selection.addRange(r.cloneRange());
+    document.dispatchEvent(new Event("selectionchange", {}));
+    editor.dispatchEvent(new InputEvent("beforeinput", { inputType: "deleteContentBackward", data: null, getTargetRanges: () => [r] }));
+    const doc = scope.modelCurrentDocument();
+    const out = scope.modelDocumentMarkdown(doc, p.md, 0);
+    const found = scope.modelVerifyWrite(doc, p.md, out);
+    check(`a selection deleted across list items, ${label}, written ${JSON.stringify(out)}, reads back as drawn (${JSON.stringify(found)})`,
+      out === want && found === null);
   }
   // Typed text holding a line ending lands as Paste without formatting lands
   // it, and the document is written and reads back as the tree

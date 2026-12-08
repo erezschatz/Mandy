@@ -29,7 +29,7 @@ export default async function run(check) {
     quote = null, quoteToggle = { block: {} }, settle = true,
     image = null, dialog = null, imageSet = { from: 0, to: 1 },
     below = null, cut = "from the model", tableResult = { at: { block: {}, offset: 0 } }, inserted = { table: {}, at: { block: {}, offset: 0 } },
-    lands = true, sourceText = "", rerenders = true,
+    lands = true, sourceText = "", rerenders = true, merges = 3,
   } = {}) => {
     const calls = {
       splice: [], rerender: [], render: [], announced: [], sourceSplice: [],
@@ -78,9 +78,12 @@ export default async function run(check) {
         },
         modelFlatten: () => doc.blocks || [],
         modelPruneBlock: (d, b) => calls.pruned.push(b),
+        modelJoinCarry: () => ({}),
+        modelCarryRest: () => [],
+        modelJoinCarried: () => {},
         modelMergeBlocks: (d, first, second) => {
           calls.merged.push({ first, second });
-          return 3;
+          return merges;
         },
         modelInsertParagraph: (d, b, offset) => {
           calls.split.push({ block: b, offset });
@@ -469,10 +472,14 @@ export default async function run(check) {
     const r = rig({ doc, range: [here(first, 4), here(second, 0)] });
     const e = event("deleteContentBackward", { targets: [{ startContainer: 1, startOffset: 0, endContainer: 2, endOffset: 4 }] });
     r.api.modelInputBeforeInput(e);
-    check("a deletion spanning two blocks merges them",
-      r.calls.merged.length === 1 && r.calls.merged[0].first === first && r.calls.merged[0].second === second);
+    // It runs twice, on a fork and then on the document, so that a step
+    // refused partway cuts nothing (tasks/join-leaves-empty-item.md); the
+    // fork here is the document itself, so each call is seen twice.
+    check("a deletion spanning two blocks merges them, on the fork and then the document",
+      r.calls.merged.length === 2 && r.calls.merged.every((m) => m.first === first && m.second === second));
     check("clearing what the range covered at each end first",
-      r.calls.splice.length === 2 && r.calls.splice[0].from === 4 && r.calls.splice[1].to === 0);
+      r.calls.splice.length === 4 && r.calls.splice[0].from === 4 && r.calls.splice[1].to === 0 &&
+        r.calls.splice[2].from === 4 && r.calls.splice[3].to === 0);
     check("and rendering the whole document, since a block has gone",
       r.calls.render.length === 1 && r.calls.rerender.length === 0);
     check("and it is still cancelled, so the engine does not do it too", e.prevented === 1);
@@ -490,6 +497,19 @@ export default async function run(check) {
     r.api.modelInputBeforeInput(e);
     check("a merge into a block with no inline tree is refused rather than approximated",
       r.calls.merged.length === 0 && r.calls.splice.length === 0 && r.calls.render.length === 0);
+  }
+
+  {
+    // A join whose item holds blocks that cannot be carried under the text
+    // above (tasks/join-leaves-empty-item.md) is refused before anything at
+    // either end is cut, so a refusal leaves the document as it was.
+    const first = { id: 13, inlines: [] };
+    const second = { id: 14, inlines: [] };
+    const r = rig({ doc: { blocks: [first, second] }, range: [here(first, 4), here(second, 0)], merges: null });
+    const e = event("deleteContentBackward", { targets: [{ startContainer: 1, startOffset: 0, endContainer: 2, endOffset: 4 }] });
+    r.api.modelInputBeforeInput(e);
+    check("a join the model refuses stops on the fork: the document is never cut, nor drawn",
+      r.calls.merged.length === 1 && r.calls.splice.length === 2 && r.calls.render.length === 0 && e.prevented === 1);
   }
 
   // --- slice 4: the structural types ---------------------------------------

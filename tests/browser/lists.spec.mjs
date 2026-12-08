@@ -186,3 +186,35 @@ test("Shift+Tab on a numbered list's first item leaves the rest numbered from th
   await expect(page.locator("#editor ol li")).toHaveText("b");
   expect(await page.locator("#editor ol").getAttribute("start")).toBeNull();
 });
+
+// tasks/join-leaves-empty-item.md: Backspace at the start of an item holding
+// a nested list joins its text into the item above, and the nested list goes
+// under that item, with no empty bullet left behind — on screen and in the
+// file alike.
+test("Backspace at an item holding a nested list takes the list under the item above", async ({ page }) => {
+  await open(page, "- a\n- b\n  - c\n");
+  // Clicked on its first line: the middle of the item is its nested list.
+  await page.locator("#editor > ul > li").nth(1).click({ position: { x: 4, y: 4 } });
+  await page.keyboard.press(LINE_START);
+  await page.keyboard.press("Backspace");
+  await expect(page.locator("#editor > ul > li")).toHaveCount(1);
+  await expect(page.locator("#editor > ul > li > ul > li")).toHaveText("c");
+  const written = await markdown(page);
+  expect(written).toBe("- ab\n  - c\n");
+  await open(page, written);
+  await expect(page.locator("#editor > ul > li")).toHaveCount(1);
+  await expect(page.locator("#editor > ul > li > ul > li")).toHaveText("c");
+});
+
+test("and from a nested item, its list comes up one level under the item above", async ({ page }) => {
+  await open(page, "- a\n  - b\n    - c\n");
+  await page.locator("#editor ul ul > li").first().click({ position: { x: 4, y: 4 } });
+  await page.keyboard.press(LINE_START);
+  await page.keyboard.press("Backspace");
+  await expect(page.locator("#editor > ul > li > ul > li")).toHaveText("c");
+  await expect(page.locator("#editor ul ul ul")).toHaveCount(0);
+  const written = await markdown(page);
+  expect(written).toBe("- ab\n  - c\n");
+  await open(page, written);
+  await expect(page.locator("#editor > ul > li > ul > li")).toHaveText("c");
+});
