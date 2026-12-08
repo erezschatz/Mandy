@@ -86,7 +86,8 @@ up yet rather than tasks.
 - [markdown-it-15-suite](../tasks/markdown-it-15-suite.md) — The model suite on markdown-it 15 · done
 - [marker-alone-item-emptied](../tasks/marker-alone-item-emptied.md) — An item written with its marker alone loses what follows when its first paragraph is emptied
 - [model-md-current-state](../tasks/model-md-current-state.md) — docs/architecture/model.md as a description of the running code · done
-- [ordered-list-loses-first-item](../tasks/ordered-list-loses-first-item.md) — An ordered list whose first item is joined away reads back starting later
+- [ordered-list-loses-first-item](../tasks/ordered-list-loses-first-item.md) — An ordered list whose first item is joined away reads back starting later · done
+- [outdent-into-other-kind-sublist](../tasks/outdent-into-other-kind-sublist.md) — An outdent puts numbered followers into the item's bullet sublist
 - [paragraph-joined-into-heading](../tasks/paragraph-joined-into-heading.md) — A paragraph joined into a heading splits it at its line breaks · done
 - [quote-opening-item-emptied](../tasks/quote-opening-item-emptied.md) — A quote that opens a list item loses the item once its first paragraph is empty · done
 - [raw-spelling-alt-and-label](../tasks/raw-spelling-alt-and-label.md) — An image's alt text with `&amp;`, and a reference label with `\]`, open · done

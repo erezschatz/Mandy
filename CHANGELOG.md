@@ -12703,7 +12703,7 @@ real input method in a code block in Chrome and Firefox. `sw.js` goes to
 
 Also fills `c0cde64` into the previous entry's header.
 
-## 2026-12-08 — Enter in a list item with two paragraphs keeps the second in the list
+## 2026-12-08 — `c2135b3` — Enter in a list item with two paragraphs keeps the second in the list
 
 In a list item holding two paragraphs, pressing Enter at the end of the first
 makes a new item holding the second, and the screen showed that; but the
@@ -12733,3 +12733,53 @@ the new item empty, typing into it, and inside a quote.
 tasks/enter-in-loose-item.md has the plan and the record.
 
 Also fills `1477fdf` into the previous entry's header.
+
+## 2026-12-08 — A numbered list that loses its first item keeps its numbering
+
+Backspace at the start of a numbered list's first item joins it into the
+paragraph above, and the list on screen goes on from the same number; but
+the file wrote the next item with its own number, `2.`, and markdown starts
+a list from its first number, so the list reopened starting at 2. Inside an
+item, straight after a paragraph, it was worse: only a list starting at 1
+may follow a paragraph without a blank line, so `2. b` reopened as text
+joined onto the paragraph and the list was gone. Now the item that heads
+the list after its first item goes is written with the list's start, 0
+included, and keeps its own indent and its `.` or `)`. The items after it
+keep the numbers they were written with, as they always have, since
+markdown reads none of them.
+
+The reviews found the same fault wherever an edit gives a list a new first
+item, and those are fixed by the same rule: deleting the first item with a
+selection; turning off numbering on an item, which wrote the rest of the
+list with its old numbers where the screen numbers it from the original
+list's start; and a new
+sublist, made by Tab or by Shift+Tab carrying an item's followers under it,
+which now starts at 1, where Shift+Tab under a list starting at 3 wrote a
+number no paragraph can be followed by. A number whose width changes,
+`10.` to `9.`, moves the item's content with it, including under a number
+written alone on its line. An empty item that comes to head a list is
+written as its number alone, where two of these paths, and the join on an
+empty second item before this change, stopped the document saving; so is
+one in a bullet list switched to numbers beside a numbered list, which
+stopped it too. The
+write check now tells a list drawn from 0
+from one the file reads from 1, which it took for the same. Enter on an
+empty item in the middle of a numbered list still reopens as one list,
+because the empty line between the two halves cannot be written; that is
+tasks/adjacent-lists-merge.md's. A list whose first item opens with a
+blank line, its number alone on its line or an empty item, cannot follow a
+paragraph in an item at any number, so where an edit leaves one there it
+still reopens as text — or, where it stopped the document saving before,
+now saves and reopens as text; those are tasks/marker-alone-item-emptied.md's. An outdent that puts
+numbered items into a bullet sublist is a new task,
+tasks/outdent-into-other-kind-sublist.md.
+
+The `model` suite checks each of these shapes, among them a list starting at
+3 and at 0, one in a quote, one numbered all `1.`, and an item written
+with its number alone on its line; the write fuzz's two known entries for
+this are gone; three browser checks in `lists.spec.mjs` press Backspace
+and Shift+Tab there in the three engines. `docs/architecture/model.md` says
+how. `sw.js` goes to `v1.132`. tasks/ordered-list-loses-first-item.md has
+the plan, the decisions and the record.
+
+Also fills `c2135b3` into the previous entry's header.

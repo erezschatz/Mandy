@@ -150,14 +150,6 @@ const KNOWN = [
     match: (r) => r.at !== null && (r.want.tag || "").endsWith("|code-span") && r.got.char === "`",
   },
   {
-    // A list's first item joined away: the next item's own number is written,
-    // and the list now reads as starting there.
-    task: "tasks/ordered-list-loses-first-item.md",
-    pin: ["p\n\n1. a\n2. b\n", [{ kind: "join", leaf: 0.4 }]],
-    match: (r, edit) => edit.kind === "join" && r.at === null && r.want.chain !== r.got.chain &&
-      r.want.chain.replace(/ordered@\d+/g, "ordered") === r.got.chain.replace(/ordered@\d+/g, "ordered"),
-  },
-  {
     // An item joined into the one before, leaving its nested list in an item
     // with no paragraph, which is written without its marker: the list reads
     // back under another item, unless it is two lists merging (below).
@@ -166,15 +158,6 @@ const KNOWN = [
     pin: ["- a\n  - b\n    - c\n", [{ kind: "join", leaf: 0.4 }]],
     match: (r, edit) => edit.kind === "join" && r.at === null && r.want.text === r.got.text &&
       r.want.kind === r.got.kind && !listsMerged(r) && r.want.chain.replace(/ordered@\d+/g, "ordered") !== r.got.chain.replace(/ordered@\d+/g, "ordered"),
-  },
-  {
-    // A list's first item joined away leaves one starting past 1, which
-    // cannot interrupt a paragraph, so straight after one it reads as text.
-    task: "tasks/ordered-list-loses-first-item.md",
-    shifts: true,
-    pin: ["- p\n  1. a\n  2. b\n", [{ kind: "join", leaf: 0.4 }]],
-    match: (r, edit) => edit.kind === "join" && r.want.chain === r.got.chain && r.got.text.startsWith(r.want.text) &&
-      /^ \d+[.)] /.test(r.got.text.slice(r.want.text.length)),
   },
   {
     // Two lists of one marker, written with only a blank line between once

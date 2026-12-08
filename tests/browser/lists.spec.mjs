@@ -151,3 +151,38 @@ test("Enter in a loose item inside a quote keeps the paragraph in the list", asy
   await expect(page.locator("#editor blockquote li")).toHaveCount(2);
   await expect(page.locator("#editor blockquote li").nth(1)).toHaveText("b");
 });
+
+// tasks/ordered-list-loses-first-item.md: Backspace at the start of an
+// ordered list's first item joins it into the paragraph above, and the item
+// that heads the list now is written with the list's start, so the list
+// reopens numbered as it is drawn, and inside an item reopens as a list.
+test("Backspace at a numbered list's first item keeps the list starting where it did", async ({ page }) => {
+  await open(page, "p\n\n1. a\n2. b\n");
+  await caretAtStart(page, page.locator("#editor li").first());
+  await page.keyboard.press("Backspace");
+  const written = await markdown(page);
+  expect(written).toBe("pa\n\n1. b\n");
+  await open(page, written);
+  await expect(page.locator("#editor ol li")).toHaveCount(1);
+  expect(await page.locator("#editor ol").getAttribute("start")).toBeNull();
+});
+
+test("and inside an item, the numbered list after the joined paragraph is still a list", async ({ page }) => {
+  await open(page, "- p\n  1. a\n  2. b\n");
+  await caretAtStart(page, page.locator("#editor ol li").first());
+  await page.keyboard.press("Backspace");
+  const written = await markdown(page);
+  expect(written).toBe("- pa\n  1. b\n");
+  await open(page, written);
+  await expect(page.locator("#editor ul > li > ol > li")).toHaveText("b");
+});
+
+test("Shift+Tab on a numbered list's first item leaves the rest numbered from the start", async ({ page }) => {
+  await open(page, "- x\n  1. a\n  2. b\n");
+  await caretAtStart(page, page.locator("#editor ol li").first());
+  await page.keyboard.press("Shift+Tab");
+  const written = await markdown(page);
+  await open(page, written);
+  await expect(page.locator("#editor ol li")).toHaveText("b");
+  expect(await page.locator("#editor ol").getAttribute("start")).toBeNull();
+});

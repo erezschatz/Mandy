@@ -7577,6 +7577,109 @@ export default function run(check) {
         const out = modelDocumentMarkdown(doc, md);
         check(`a blank quote line between two quoted paragraphs is still written: ${JSON.stringify(out)}`, out === "> az\n>\n> b\n");
       }
+      // An ordered list's first item taken out
+      // (tasks/ordered-list-loses-first-item.md): the item that heads the list
+      // now is written with the list's start, and the ones after it keep their
+      // numbers, so the file reads back as the list the tree holds.
+      const join = (doc) => {
+        const leaves = modelFlatten(doc).filter((b) => b.inlines);
+        modelMergeBlocks(doc, leaves[0], leaves[1]);
+      };
+      // Whether a list is tight after an edit is list-tightness-after-edit.md's.
+      const tightnessOnly = (kept) => !kept || [kept, ...(kept.rest || [])].every((r) => r.at === null && r.want && r.got &&
+        r.want.chain === r.got.chain && r.want.text === r.got.text && r.want.kind.replace(/:bare$/, "") === r.got.kind.replace(/:bare$/, ""));
+      const firstItem = (doc) => modelFlatten(doc).find((b) => b.kind === "item" && modelListOrdered(b.parent));
+      for (const [label, src, edit, want] of [
+        ["joined into the paragraph above", "p\n\n1. a\n2. b\n", join, "pa\n\n1. b\n"],
+        ["joined into a paragraph in an item, the list straight after it", "- p\n  1. a\n  2. b\n", join, "- pa\n  1. b\n"],
+        ["joined, the list starting at 3", "p\n\n3. a\n4. b\n5. c\n", join, "pa\n\n3. b\n5. c\n"],
+        ["joined, the new head's marker narrower", "p\n\n9. a\n10. b\n\n    c\n", join, "pa\n\n9. b\n\n   c\n"],
+        ["joined, every number written 1", "p\n\n1. a\n1. b\n1. c\n", join, "pa\n\n1. b\n1. c\n"],
+        ["joined, with `)`", "p\n\n1) a\n2) b\n", join, "pa\n\n1) b\n"],
+        ["joined, in a quote", "> p\n>\n> 1. a\n> 2. b\n", join, "> pa\n>\n> 1. b\n"],
+        ["joined, the new head's marker alone on its line", "p\n\n1. a\n2.\n   b\n", join, "pa\n\n1.\n   b\n"],
+        // A marker alone on its line stays at its column when it widens, and
+        // what is under it moves to the new width.
+        ["joined, the new head's marker alone on its line and widening", "p\n\n10. a\n2.\n   b\n", join, "pa\n\n10.\n    b\n"],
+        ["joined, the new head's marker alone and widening, a list under it", "p\n\n100. a\n2.\n   b\n   - s\n", join, "pa\n\n100.\n     b\n     - s\n"],
+        // 0 is a start like any other.
+        ["joined, the list starting at 0, every number 0", "p\n\n0. a\n0. b\n", join, "pa\n\n0. b\n"],
+        ["joined, the list starting at 0", "p\n\n0. a\n1. b\n", join, "pa\n\n0. b\n"],
+        ["taken out whole", "1. a\n2. b\n", (doc) => modelPruneBlock(doc, firstItem(doc)), "1. b\n"],
+        // Its followers go under it, into a new sublist straight after its
+        // paragraph, which starts at 1 as Tab's does.
+        ["outdented out of its list", "- x\n  1. a\n  2. b\n", (doc) => modelOutdentItem(doc, firstItem(doc)), "- x\n- a\n  1. b\n"],
+        ["outdented out of a list starting at 3", "- x\n\n  3. a\n  4. b\n", (doc) => modelOutdentItem(doc, firstItem(doc)), "- x\n- a\n  1. b\n"],
+        ["taken out of numbering", "p\n\n1. a\n2. b\n3. c\n", (doc) => modelUnwrapItems(doc, firstItem(doc).parent, [firstItem(doc)], md), "p\n\na\n\n1. b\n3. c\n"],
+      ]) {
+        let out = "";
+        const kept = verdict(src, undefined, (doc) => {
+          edit(doc);
+          out = modelDocumentMarkdown(doc, md);
+        });
+        check(`an ordered list's first item ${label}, written ${JSON.stringify(out)}, reads back as drawn (${shown(kept)})`,
+          out === want && tightnessOnly(kept));
+      }
+      // An empty item that becomes the head is a line holding its marker alone,
+      // written again from it; one that does not keeps its bytes.
+      for (const [label, src, edit, want] of [
+        ["joined away, an empty item after it", "p\n\n1. a\n2.\n3. c\n", join, "pa\n\n1.\n3. c\n"],
+        ["joined away from a list starting at 3, an empty item after it", "p\n\n3. a\n4.\n5. c\n", join, "pa\n\n3.\n5. c\n"],
+        ["joined away, an empty item after it already written with the start", "p\n\n1. a\n1.\n3. c\n", join, "pa\n\n1.\n3. c\n"],
+        ["joined away in a quote, an empty item after it", "> p\n>\n> 1. a\n> 2.\n> 3. c\n", join, "> pa\n>\n> 1.\n> 3. c\n"],
+        ["taken out of numbering, an empty item after it", "1. a\n2.\n3. c\n", (doc) => modelUnwrapItems(doc, firstItem(doc).parent, [firstItem(doc)], md), "a\n\n1.\n3. c\n"],
+        ["joined away, an empty item that is not the new head", "p\n\n1. a\n2. b\n3.\n", join, "pa\n\n1. b\n3.\n"],
+      ]) {
+        let out = "";
+        const kept = verdict(src, undefined, (doc) => {
+          edit(doc);
+          out = modelDocumentMarkdown(doc, md);
+        });
+        check(`an ordered list's first item ${label}, written ${JSON.stringify(out)}, reads back as drawn (${shown(kept)})`,
+          out === want && tightnessOnly(kept));
+      }
+      // Outdented with an empty item among its followers, the document still
+      // saves; that a sublist opening with an empty item cannot follow a
+      // paragraph is tasks/marker-alone-item-emptied.md's.
+      {
+        const doc = parse("- x\n  1. a\n  2.\n  3. c\n");
+        modelOutdentItem(doc, firstItem(doc));
+        let out = null;
+        try { out = modelDocumentMarkdown(doc, md); } catch (error) { out = error.message; }
+        check(`an outdent carrying an empty item into a new sublist is written: ${JSON.stringify(out)}`, out === "- x\n- a\n  1.\n  3. c\n");
+      }
+      // A list switched to numbers and joined to the numbered list above it
+      // touches its items through the same door, so an empty one still saves.
+      for (const [src, want] of [["1. x\n\n- a\n-\n", "1. x\n\n2. a\n3.\n"], ["1. x\n\n- a\n- b\n", "1. x\n\n2. a\n3. b\n"]]) {
+        let out = "";
+        const kept = verdict(src, undefined, (doc) => {
+          const list = doc.blocks[doc.blocks.length - 1];
+          if (modelSwitchList(doc, list, true, md)) modelJoinAdjacentList(doc, list, md, true);
+          out = modelDocumentMarkdown(doc, md);
+        });
+        check(`a bullet list switched to numbers and joined to the one above, written ${JSON.stringify(out)}, reads back as drawn (${shown(kept)})`,
+          out === want && tightnessOnly(kept));
+      }
+      // The write check tells a list drawn from 0 from one the file reads from 1.
+      {
+        const doc = modelParse("0. a\n", md);
+        const found = modelVerifyWrite(doc, md, "1. a\n");
+        check(`a list drawn from 0 and written from 1 is a divergence (${shown(found)})`, !!found);
+      }
+      // Any other edit that gives a list a new head writes it the same way.
+      const nth = (doc, n) => modelFlatten(doc).filter((b) => b.kind === "item" && modelListOrdered(b.parent))[n];
+      for (const [label, src, edit, want] of [
+        ["a middle item taken out of numbering", "1. a\n2. b\n3. c\n", (doc) => modelUnwrapItems(doc, nth(doc, 1).parent, [nth(doc, 1)], md), "1. a\n\nb\n\n1. c\n"],
+        ["an item indented into a new sublist, from a list starting at 3", "3. a\n4. b\n5. c\n", (doc) => modelIndentItem(doc, nth(doc, 1)), "3. a\n   1. b\n5. c\n"],
+        ["a middle item taken out, the head untouched", "p\n\n1. a\n2. b\n3. c\n", (doc) => modelPruneBlock(doc, nth(doc, 1)), "p\n\n1. a\n3. c\n"],
+      ]) {
+        let out = "";
+        const kept = verdict(src, undefined, (doc) => {
+          edit(doc);
+          out = modelDocumentMarkdown(doc, md);
+        });
+        check(`${label}, written ${JSON.stringify(out)}, reads back as drawn (${shown(kept)})`, out === want && tightnessOnly(kept));
+      }
     }
 
     // The empty paragraphs the file cannot hold are not compared (the task's

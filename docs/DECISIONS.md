@@ -2058,3 +2058,61 @@ with its marker alone on its line is
 [marker-alone-item-emptied.md](marker-alone-item-emptied.md)'s.
 
 Source: [tasks/enter-in-loose-item.md](../tasks/enter-in-loose-item.md)
+
+## D126 · 2026-12-08 · The new head of a list takes its start; its siblings keep their numbers
+
+**Decision** — When an ordered list's first item goes, the item that heads
+the list now is written with the start the list was read with, and only
+that item changes.
+**Rejected** — Renumbering every item after it, which writes tidy numbers
+but re-emits every sibling of the edit, against `modelNextMarker`'s rule and
+D1, for numbers markdown does not read; and dropping the list's start to
+match the file, which renumbers what the reader sees on screen to suit the
+bytes.
+**Why** — The screen numbers the list from its start, and the file numbers
+it from its first marker, so making the first marker the start is the one
+byte change that makes the two agree. It is also the one that keeps a list
+after a paragraph in an item a list, since only a `1.` interrupts a
+paragraph and a list that opened there opened at 1.
+
+Source: [tasks/ordered-list-loses-first-item.md](../tasks/ordered-list-loses-first-item.md)
+
+## D127 · 2026-12-08 · A new sublist starts at 1; a list cut from another keeps the start it is drawn with
+
+**Decision** — Every edit that gives an ordered list a new head writes that
+head with the list's start, and a new sublist made under an item — by Tab,
+or by Shift+Tab carrying an item's followers under it — starts at 1, on its
+own copy of the open token. A list cut off the rest of one, by turning off
+numbering on an item or by Enter on an empty one, keeps the start the
+screen already drew it with, which is the original list's start, since it
+is cut from that list's tokens.
+**Rejected** — Keeping a new sublist's inherited start, which after the
+item's paragraph reads back as that paragraph's text unless it is 1; and
+continuing a cut list's numbering from the items before the cut, which
+would change what the screen draws today. That is a question about what
+the list should show, not about the file agreeing with it, and is left.
+**Why** — The design reader found Shift+Tab on `3. a` under a paragraph
+writing a number no paragraph can be followed by, and probing found the
+cut lists writing their old numbers against a start of 1, Tab's new
+sublist written `1.` over a start of 3, and the numbering toggle on a first
+item writing `2.` — all one fault, a head whose written number is not its
+list's start. One rule, in `modelRenumberHead`, answers all of them; Tab
+already started a new sublist's numbers again at one.
+
+Source: [tasks/ordered-list-loses-first-item.md](../tasks/ordered-list-loses-first-item.md)
+
+## D128 · 2026-12-08 · A renumbered item keeps an author's wider indent only while it still continues the item
+
+**Decision** — `modelRenumberItem` keeps an item's content indent where it
+was written wider than the marker, and follows the new width when the
+indent was the marker's width or would now be narrower than the marker.
+This changes `modelJoinAdjacentList`, whose renumbering always reset the
+indent to the marker's width.
+**Rejected** — Always resetting it, which rewrites an indent the author
+chose; always keeping it, which leaves continuation lines short of a wider
+marker and outside the item.
+**Why** — It is `modelNextMarker`'s rule for the same question, and the
+narrower guard is the one case where keeping the author's bytes would lose
+content.
+
+Source: [tasks/ordered-list-loses-first-item.md](../tasks/ordered-list-loses-first-item.md)

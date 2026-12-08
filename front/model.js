@@ -4178,7 +4178,7 @@ function modelWriteRecords(doc) {
   const attrs = (block) => {
     const open = block.tokens && block.tokens[0];
     if (block.kind === "list") {
-      return open && open.type === "ordered_list_open" ? `:ordered@${open.attrGet("start") || 1}` : ":bullet";
+      return open && open.type === "ordered_list_open" ? `:ordered@${modelOrderedStart(open)}` : ":bullet";
     }
     if (block.kind === "cell") return (block.header ? ":th" : ":td") + (block.align ? `@${block.align}` : "");
     if (block.kind === "heading") return `:${open ? open.tag : "?"}`;
@@ -6402,6 +6402,85 @@ function modelListsJoin(a, b) {
   return key(a) === key(b);
 }
 
+// Give an item a new marker. Where its content indent was the marker's width,
+// it follows the new width, and everything under it moves by the columns the
+// width moved: `9.` becoming `10.` takes the continuation lines one column
+// right, or they stop continuing it. An indent written wider than its marker
+// is the author's and stays, as `modelNextMarker` keeps it, while it is still
+// wide enough to continue the item.
+function modelRenumberItem(item, marker) {
+  const was = item.marker || "";
+  if (marker === was) return;
+  const follows = item.contentIndent === null || item.contentIndent.length === was.length ||
+    item.contentIndent.length < marker.length;
+  const columns = follows ? marker.length - was.length : 0;
+  // The marker is written in the first leaf's affix, so every leaf is
+  // re-affixed even when nothing moves.
+  const leaves = modelFlatten({ blocks: item.children || [] }).filter((node) => !node.children);
+  const extras = new Map(leaves.map((leaf) => [leaf, modelBlockExtra(leaf)]));
+  const lead = /^[ \t]*/.exec(was)[0];
+  item.marker = marker;
+  if (follows) item.contentIndent = lead + " ".repeat(marker.length - lead.length);
+  // An item written with its marker alone on its line holds that line as a
+  // gap block, so the marker is in the gap's bytes rather than an affix; that
+  // line is rewritten in place, and only what is under it moves.
+  const head = item.children && item.children[0];
+  const alone = was.trimEnd();
+  const markerLine = !!head && head.kind === "gap" && head.source != null && !!alone && head.source.trimEnd().endsWith(alone);
+  for (const child of item.children || []) {
+    if (markerLine && child === head) continue;
+    modelShiftUnder(child, columns, extras);
+  }
+  if (markerLine) {
+    const bytes = head.source.trimEnd();
+    const source = bytes.slice(0, bytes.length - alone.length) + marker.trimEnd() + head.source.slice(bytes.length);
+    modelTouch(head);
+    head.source = source;
+  }
+}
+
+// The number an ordered list's open token says it starts at. markdown-it sets
+// the attribute only when it is not 1, and 0 is a start like any other.
+function modelOrderedStart(open) {
+  const start = open.attrGet("start");
+  return start === null || start === undefined ? 1 : Number(start);
+}
+
+// Touch an item. One with no children is a line holding its marker alone and
+// has nothing for the emitter to compose it from, so its line is written
+// again from its quote chain and marker.
+function modelTouchItem(item) {
+  modelTouch(item);
+  if (!item.children || !item.children.length) {
+    item.source = ((item.quotePrefixes && item.quotePrefixes[0]) || "") + (item.marker || "").replace(/[ \t]+$/, "");
+  }
+}
+
+// Write `item` with the start of the ordered `list` it now heads, keeping its
+// own indent, delimiter and pad. The screen numbers a list from its start and
+// the file from its first marker, so every edit that gives a list a new head
+// comes through here (tasks/ordered-list-loses-first-item.md).
+function modelRenumberHead(list, item) {
+  if (!modelListOrdered(list) || !list.children || list.children[0] !== item) return;
+  const digits = MODEL_ORDERED_MARKER.exec(item.marker || "");
+  const start = modelOrderedStart(list.tokens[0]);
+  if (!digits || Number(digits[2]) === start) return;
+  modelRenumberItem(item, digits[1] + String(start) + digits[3]);
+  modelTouchItem(item);
+}
+
+// Make a new ordered list start at 1, on its own copy of the open token. A
+// sublist made under an item follows the item's paragraph on the next line,
+// and only a list starting at 1 may: any other number reads as that
+// paragraph's text.
+function modelRestartList(list) {
+  if (!modelListOrdered(list)) return;
+  const open = modelCloneToken(list.tokens[0]);
+  if (Array.isArray(open.attrs)) open.attrs = open.attrs.filter(([name]) => name !== "start");
+  if (open.attrs && !open.attrs.length) open.attrs = null;
+  list.tokens = [open, ...list.tokens.slice(1)];
+}
+
 // Join a list to the list just before it and the one just after it, where they
 // would read as one, and hand back the list that holds the items.
 //
@@ -6475,19 +6554,12 @@ function modelJoinAdjacentList(doc, list, md, keep = false) {
       const style = modelListStyle(doc, true);
       moved.forEach((item, i) => {
         const lead = /^[ \t]*/.exec(item.marker || "")[0];
-        const marker = lead + modelListMarker(style, true, offset + i);
-        if (marker === item.marker) return;
-        const leaves = modelFlatten({ blocks: item.children || [] }).filter((node) => !node.children);
-        const extras = new Map(leaves.map((leaf) => [leaf, modelBlockExtra(leaf)]));
-        const columns = marker.length - (item.marker || "").length;
-        item.marker = marker;
-        item.contentIndent = lead + " ".repeat(marker.length - lead.length);
-        for (const child of item.children || []) modelShiftUnder(child, columns, extras);
+        modelRenumberItem(item, lead + modelListMarker(style, true, offset + i));
       });
     }
     // The items that moved, and the list itself; the ones it joined keep their
     // bytes.
-    for (const item of moved) modelTouch(item);
+    for (const item of moved) modelTouchItem(item);
     modelTouch(host);
   }
   return host;
@@ -6630,6 +6702,7 @@ function modelUnwrapItems(doc, list, items, md) {
     rest.separator = ending;
     rest.parent = list.parent;
     made.push(rest);
+    modelRenumberHead(rest, after[0]);
     modelTouch(rest);
   }
   siblings.splice(at, 1, ...made);
@@ -6685,10 +6758,7 @@ function modelSwitchList(doc, list, ordered, md, fallback) {
     item.contentIndent = lead + " ".repeat(marker.length - lead.length);
     item.tokens = [modelCloneToken(itemOpen), ...item.tokens.slice(1, -1), modelCloneToken(itemClose)];
     for (const child of item.children || []) modelShiftUnder(child, columns, extras);
-    if (!item.children) {
-      modelTouch(item);
-      item.source = ((item.quotePrefixes && item.quotePrefixes[0]) || "") + marker.replace(/[ \t]+$/, "");
-    } else modelTouch(item);
+    modelTouchItem(item);
   });
   modelTouch(list);
   return true;
@@ -7657,10 +7727,18 @@ function modelRemoveBlock(doc, block) {
   // A blank `>` line inherits nothing: it has no inline tree to take an
   // affix, and touching one leaves a block the emitter cannot write. (A fence
   // or a rule taking an item's marker is refused by the emitter, as before.)
-  if (heir && heir.kind !== "gap") {
+  if (heir && heir.kind === "item" && !(heir.children && heir.children.length)) {
+    modelTouchItem(heir);
+  } else if (heir && heir.kind !== "gap") {
     modelSetLeadingAffix(heir, extra);
     modelTouch(heir);
   }
+  // **An ordered list's new first item is written with the list's start.**
+  // The list keeps the start it was read with, and the screen draws it, but
+  // the file numbers the list off its first marker, which was the second
+  // item's. Only that item changes: CommonMark reads no number after the
+  // first, and siblings are never renumbered (`modelNextMarker`).
+  if (heir && heir.kind === "item" && block.kind === "item") modelRenumberHead(block.parent, heir);
   if (block.parent) modelTouch(block.parent);
   block.parent = null;
   return true;
@@ -8226,7 +8304,8 @@ function modelAdoptItems(doc, item, items) {
   let sub = item.children && item.children.length
     ? item.children[item.children.length - 1]
     : null;
-  if (!sub || sub.kind !== "list") {
+  const fresh = !sub || sub.kind !== "list";
+  if (fresh) {
     sub = modelContainerLike(doc, items[0].parent || item);
     sub.marker = null;
     sub.contentIndent = null;
@@ -8250,6 +8329,14 @@ function modelAdoptItems(doc, item, items) {
     }
   }
   sub.children[sub.children.length - 1].separator = "";
+  // A new sublist starts at 1, as Tab's does, and its head is written so: an
+  // outdented item's followers would otherwise open at the number they were
+  // written with, which after the item's paragraph reads as its text unless
+  // it is 1.
+  if (fresh) {
+    modelRestartList(sub);
+    modelRenumberHead(sub, items[0]);
+  }
   modelTouch(sub);
   return sub;
 }
@@ -8281,6 +8368,7 @@ function modelIndentItem(doc, item) {
     sub = modelContainerLike(doc, list);
     sub.marker = null;
     sub.contentIndent = null;
+    modelRestartList(sub);
     modelAppendChild(doc, owner, sub, "\n");
   }
 
@@ -8375,6 +8463,7 @@ function modelLiftItem(doc, item, md, before = false) {
     modelSetLeadingAffix(followers[0], extras[0]);
     modelTouch(followers[0]);
     modelInsertBlockAfter(doc, paragraph, rest);
+    modelRenumberHead(rest, followers[0]);
     modelTouch(rest);
   }
   if (!list.children.length) modelPruneBlock(doc, list);

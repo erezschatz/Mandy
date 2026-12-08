@@ -719,6 +719,27 @@ block with no inline tree:
   continuation indent beneath the item it moves — and a follower that comes
   across with it does not move at all, because it goes out one level and down
   one level at the same moment. Tabs stay tabs, as in `modelItemPrefix`.
+- **An ordered list's numbers are written as read, except its first.** A
+  new item takes the next number after the one above it, and siblings are
+  never renumbered (`modelNextMarker`): CommonMark reads no number after the
+  first. But the first is the list's start, and the screen numbers the list
+  from its start, so every edit that gives a list a new head writes that
+  head with the start (`modelRenumberHead`, the start read by
+  `modelOrderedStart`, 0 included), keeping its indent, delimiter and pad:
+  the head joined away, deleted or pruned (`modelRemoveBlock`), and a list
+  cut in two by turning off numbering on an item or by Enter on an empty
+  one, whose second half keeps the start the screen draws. **A new sublist
+  starts at 1** (`modelRestartList`), whether Tab made it or an outdent
+  carried an item's followers into it: it follows the item's paragraph on
+  the next line, and only a `1.` may. A marker whose width changes moves
+  its content indent and everything under it (`modelRenumberItem`), unless
+  that indent was written wider than the marker and still is; an item
+  whose marker stands alone on its line holds that line as a `gap`, which
+  is rewritten in place, and an empty item is that line alone, written
+  again from its quote chain and marker whenever the list code touches it
+  (`modelTouchItem`: a removal's heir, a renumbered head, a switched list
+  and the items a join moves), since there is nothing to compose it
+  from.
 - **A fence and an indented code block are edited as source**, which is the
   second text space: offsets into the block's own body rather than into an
   inline tree. **Such a leaf keeps a `source`, and it is the new bytes**
