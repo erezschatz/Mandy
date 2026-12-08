@@ -262,7 +262,7 @@ function modelInputDelete(doc, span) {
       if (!carry) return null;
       moved.push(...modelCarryRest(d, carry));
       // A carry removes the item the paragraph opened, the paragraph with it.
-      if (!carry.host) modelPruneBlock(d, block);
+      if (!carry.host) modelPruneJoining(d, block, tail);
     }
     const offset = modelMergeBlocks(d, head, tail);
     if (offset === null) return null;

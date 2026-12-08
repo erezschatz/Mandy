@@ -7753,6 +7753,54 @@ export default function run(check) {
         check(`an item joined into the block above, with ${label}, written ${JSON.stringify(out)}, reads back as drawn (${shown(kept)})`,
           out === want && tightnessOnly(kept));
       }
+      // Two lists of a kind parted only by the paragraph a join takes away
+      // would reopen as one list, so the join merges them in the tree and
+      // the screen draws that list (tasks/adjacent-lists-merge.md). The
+      // joined list is as loose as either was; lists that would not read as
+      // one, or that something else still parts, stay apart.
+      for (const [label, src, want, spacing] of [
+        ["two bullet lists", "- a\n\np\n\n- b\n", "- ap\n- b\n"],
+        ["two bullet lists of two items", "- a\n- x\n\np\n\n- b\n- y\n", "- a\n- xp\n- b\n- y\n"],
+        // Both lists are the author's, and markdown reads no number after a
+        // list's first, so the second keeps its own.
+        ["two numbered lists, the second's numbers kept", "1. a\n2. x\n\np\n\n5. b\n", "1. a\n2. xp\n5. b\n"],
+        ["two numbered lists of two items", "1. a\n2. x\n\np\n\n1. b\n2. y\n", "1. a\n2. xp\n1. b\n2. y\n"],
+        ["a tight list and one of fences parted by blank lines", "- a\n\np\n\n- ```\n  c\n  ```\n\n- ```\n  d\n  ```\n", "- ap\n\n- ```\n  c\n  ```\n\n- ```\n  d\n  ```\n"],
+        ["two numbered lists written all 1", "1. a\n\np\n\n1. b\n", "1. ap\n1. b\n"],
+        ["a loose list and a tight one", "- a\n\np\n\n- b\n\n- y\n", "- ap\n\n- b\n\n- y\n"],
+        ["a list loose inside its item", "- a\n\n  - x\n\np\n\n- b\n", "- a\n\n  - xp\n\n- b\n"],
+        ["two lists in a quote", "> - a\n>\n> p\n>\n> - b\n", "> - ap\n> - b\n"],
+        // Whether the item holding them is spaced is list-tightness-after-edit's.
+        ["two lists in an item", "- o\n  - a\n\n  p\n\n  - b\n", "- o\n  - ap\n  - b\n", true],
+        // An empty paragraph, an extra blank line in the file, parts nothing.
+        ["two bullet lists, an extra blank line after", "- a\n\np\n\n\n- b\n", "- ap\n- b\n"],
+        ["two lists in a quote, an extra blank line after", "> - a\n>\n> p\n>\n>\n> - b\n", "> - ap\n> - b\n"],
+        ["numbered lists not starting at 1, the second's numbers kept", "3. a\n\np\n\n7. b\n8. c\n", "3. ap\n7. b\n8. c\n"],
+        // A second list written further in moves out to the first's column,
+        // or it would nest under the first's last item.
+        ["a second list written further in", "- a\n\np\n\n   - b\n", "- ap\n- b\n"],
+        ["a second list written further in, with a paragraph in its item", "- a\n\np\n\n   - b\n\n     more\n", "- ap\n\n- b\n\n  more\n"],
+        ["a first list written further in, the second kept", "  - a\n\np\n\n- b\n", "  - ap\n- b\n"],
+        ["two lists of another bullet, apart", "- a\n\np\n\n* b\n", "- ap\n\n* b\n"],
+        ["two lists parted by one more paragraph, apart", "- a\n\np\n\nq\n\n- b\n", "- ap\n\nq\n\n- b\n"],
+        ["a second list as far in as the first list's nested one", "- a\n  - x\n\np\n\n  - b\n", "- a\n  - xp\n- b\n"],
+        // Inside a quote the blank `>` line between the lists is the deepest
+        // last item's.
+        ["two lists in a quote, the first ending in a nested list", "> - a\n>   - x\n>\n> p\n>\n> - b\n", "> - a\n>   - xp\n> - b\n"],
+        ["two lists in a quote, the first ending two lists deep", "> - a\n>   - x\n>     - y\n>\n> p\n>\n> - b\n", "> - a\n>   - x\n>     - yp\n> - b\n"],
+        ["two lists in a quote, the first's last item holding a paragraph", "> - a\n>\n>   y\n>\n> p\n>\n> - b\n", "> - a\n>\n>   yp\n>\n> - b\n"],
+        // Whether the second nests is the first list's last item's business.
+        ["a second list as far in as the first's last item", "  - a\n- x\n\np\n\n  - b\n", "  - a\n- xp\n- b\n"],
+        ["a second list one column in, beside the first", "- a\n\np\n\n - b\n", "- ap\n - b\n"],
+      ]) {
+        let out = "";
+        const kept = verdict(src, undefined, (doc) => {
+          joinAt("p")(doc);
+          out = modelDocumentMarkdown(doc, md);
+        });
+        check(`a paragraph between ${label} joined into the item above, written ${JSON.stringify(out)}, reads back as drawn (${shown(kept)})`,
+          out === want && (spacing ? tightnessOnly(kept) : kept === null));
+      }
       // Across a quote the carried blocks would change their quote chain, and
       // an item that does not open its list has no place one level out, so
       // the join is refused, and decided before anything is cut.

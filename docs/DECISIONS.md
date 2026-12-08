@@ -2253,3 +2253,64 @@ item above, as in most editors, and nothing is left with no line of its
 own.
 
 Source: [tasks/join-empties-line-opener.md](../tasks/join-empties-line-opener.md)
+
+## D135 · 2026-12-08 · Two lists a removal leaves side by side are merged into one
+
+**Decision** — A join or a deletion across blocks that takes away the only
+block between two lists that would read as one — empty paragraphs and blank
+`>` lines aside — merges them in the tree, with the separator the lists' own
+items use, loose where either was; the screen draws one list.
+**Rejected** — Writing the second list so it reads back as its own (another
+bullet character, or an HTML comment between them), which writes bytes nobody
+typed into the user's file and keeps two lists the screen shows side by side
+with nothing between; and keeping the paragraph's blank line between the two
+lists, which makes a joined pair of tight lists loose.
+**Why** — It is what TODO 1.12 decided on 2026-11-19 for a list made beside
+a list of its kind across an empty paragraph, and what the file says anyway:
+markdown parts two such lists only with something that is not a blank line.
+
+Source: [tasks/adjacent-lists-merge.md](../tasks/adjacent-lists-merge.md)
+
+## D136 · 2026-12-08 · The second list of a join keeps the numbers it was written with
+
+**Decision** — The items the merge moves keep their bytes, numbers included,
+and only a second list written as far in as the first list's last item's
+content is moved out to that item's column, since it would otherwise read
+back nested under it.
+**Rejected** — Renumbering the moved items on from the first list, which
+`modelJoinAdjacentList` does for a list just made, and which here rewrote
+lines the author wrote — `3. a` and `7. b` joined wrote `2. b`.
+**Why** — Markdown reads no number after a list's first, so the screen's
+numbering holds either way, and no other removal renumbers siblings
+(`modelNextMarker`); the author's numbers are theirs (D1).
+
+Source: [tasks/adjacent-lists-merge.md](../tasks/adjacent-lists-merge.md)
+
+## D137 · 2026-12-08 · Whether the joined list is loose is read off the two lists
+
+**Decision** — The merge judges each list loose by its separators — a blank
+line between two items, or two blocks in one — or by a paragraph drawn
+spaced, and draws every item spaced when either is.
+**Rejected** — Asking the parser, as list commands do through
+`modelSettleLists`, which needs the markdown-it instance a join does not
+hold and refuses the edit on any shape it reads differently.
+**Why** — The separators are what the parser keys tightness on, so the two
+agree; a flip the merge does not cause, the holding item's spacing, stays
+list-tightness-after-edit.md's.
+
+Source: [tasks/adjacent-lists-merge.md](../tasks/adjacent-lists-merge.md)
+
+## D138 · 2026-12-08 · Other edits that leave two lists touching are their own task
+
+**Decision** — This task merges what a join, a deletion across blocks and the
+item a carry empties leave; a move or an outdent, an emptied paragraph, a
+table deleted, a fence unfenced, an item lifted and a quote unwrapped are
+tasks/lists-left-touching.md.
+**Rejected** — A pass after every edit that joins lists around the edited
+block, which the design reader proposed and which reaches every command in
+the file at once.
+**Why** — Each of those predates this change and has its own place to join
+from; the join's own paths are the box, and a pass after every edit wants
+its own plan.
+
+Source: [tasks/adjacent-lists-merge.md](../tasks/adjacent-lists-merge.md)

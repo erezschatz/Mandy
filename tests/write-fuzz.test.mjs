@@ -71,10 +71,6 @@ const autolinked = (leaf) => {
   try { address = decodeURI(address); } catch { /* left as it is */ }
   return address !== "" && leaf.text.includes(address);
 };
-// A leaf at the same depth that now reads in an earlier top-level list.
-const listsMerged = (r) => topList(r.got) < topList(r.want) &&
-  r.want.chain.replace(/#\d+|@\d+/g, "") === r.got.chain.replace(/#\d+|@\d+/g, "");
-const topList = (leaf) => Number((leaf.chain.match(/^list#(\d+)/) || [0, Infinity])[1]);
 const KNOWN = [
   {
     // A run of spaces the re-wrap breaks at is written as one.
@@ -148,15 +144,6 @@ const KNOWN = [
     task: "tasks/touching-code-spans.md",
     pin: ["a `xx` b `yy` c\n", [{ kind: "delete", leaf: 0, from: 0.26, span: 0.45 }]],
     match: (r) => r.at !== null && (r.want.tag || "").endsWith("|code-span") && r.got.char === "`",
-  },
-  {
-    // Two lists of one marker, written with only a blank line between once
-    // the paragraph that parted them is joined away, read back as one list:
-    // a leaf at the same depth, in an earlier top-level list.
-    task: "tasks/adjacent-lists-merge.md",
-    shifts: true,
-    pin: ["- a\n\np\n\n- b\n", [{ kind: "join", leaf: 0.5 }]],
-    match: (r, edit) => edit.kind === "join" && r.at === null && r.want.text === r.got.text && listsMerged(r),
   },
   {
     // A delimiter that was text in each of two blocks, joined into one, pairs.

@@ -58,7 +58,7 @@ up yet rather than tasks.
 - [6.7-file-handler](../tasks/6.7-file-handler.md) — 6.7 — Register Mandy as a file handler
 - [6.8-check-pages-under-machine](../tasks/6.8-check-pages-under-machine.md) — 6.8 — The check pages run under a machine · recorded, 3 boxes open
 - [6.9-the-recorded-firefox-failure](../tasks/6.9-the-recorded-firefox-failure.md) — 6.9 — "The one recorded Firefox failure" names no test
-- [adjacent-lists-merge](../tasks/adjacent-lists-merge.md) — Two lists parted by a paragraph merge when the paragraph is joined away
+- [adjacent-lists-merge](../tasks/adjacent-lists-merge.md) — Two lists parted by a paragraph merge when the paragraph is joined away · done
 - [adopt-unities](../tasks/adopt-unities.md) — Adopt the Unities · done
 - [autolink-edited-keeps-address](../tasks/autolink-edited-keeps-address.md) — An edited autolink keeps its old address
 - [autolink-literal-text](../tasks/autolink-literal-text.md) — Text inside an autolink is read and written literally · done
@@ -75,6 +75,7 @@ up yet rather than tasks.
 - [entities-open](../tasks/entities-open.md) — A file holding an HTML entity opens · done
 - [export-equations](../tasks/export-equations.md) — Equations in the PDF and Word exports · done
 - [firefox-composition-undo](../tasks/firefox-composition-undo.md) — Firefox under Playwright does not undo a committed composition
+- [firefox-range-ends-at-editor](../tasks/firefox-range-ends-at-editor.md) — In Firefox, a selection ending at the end of a paragraph before a list deletes nothing
 - [format-across-mark-end](../tasks/format-across-mark-end.md) — A mark applied from inside a word across another mark's end is not written
 - [format-bar-click-away](../tasks/format-bar-click-away.md) — Pressing a format button counts as clicking away · recorded, 1 box open
 - [item-column-opened-on-line](../tasks/item-column-opened-on-line.md) — Code that reads an item's indent as its column misplaces an item opened on its parent's line
@@ -85,6 +86,7 @@ up yet rather than tasks.
 - [joined-literal-delimiters](../tasks/joined-literal-delimiters.md) — Delimiters that were text in two blocks pair when the blocks are joined · recorded, 2 boxes open
 - [leading-hard-break-dropped](../tasks/leading-hard-break-dropped.md) — A line break at the very start of a block is not kept by the file
 - [list-tightness-after-edit](../tasks/list-tightness-after-edit.md) — A list drawn tight or loose reopens the other way after some edits
+- [lists-left-touching](../tasks/lists-left-touching.md) — Edits other than a join leave two lists of a kind touching
 - [mark-edge-punctuation](../tasks/mark-edge-punctuation.md) — Punctuation at a mark's edge against a letter outside it loses the mark · recorded, 2 boxes open
 - [markdown-it-15-app](../tasks/markdown-it-15-app.md) — The app on markdown-it 15 · recorded, 2 boxes open
 - [markdown-it-15-suite](../tasks/markdown-it-15-suite.md) — The model suite on markdown-it 15 · done

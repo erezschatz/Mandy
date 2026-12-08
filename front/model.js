@@ -6640,27 +6640,12 @@ function modelJoinAdjacentList(doc, list, md, keep = false) {
   const before = at > 0 ? siblings[at - 1] : null;
   if (modelListsJoin(before, list)) {
     offset = before.children.length;
-    const between = keep ? before.separator : modelSiblingSeparator(doc, before.children[0]) ?? "\n";
-    before.children[before.children.length - 1].separator = between;
-    for (const item of list.children) {
-      item.parent = before;
-      before.children.push(item);
-    }
-    before.separator = list.separator;
-    siblings.splice(at, 1);
+    modelAppendList(doc, before, list, keep ? before.separator : modelSiblingSeparator(doc, before.children[0]) ?? "\n");
     host = before;
   }
-  const index = siblings.indexOf(host);
-  const after = siblings[index + 1];
+  const after = siblings[siblings.indexOf(host) + 1];
   if (modelListsJoin(host, after)) {
-    const between = keep ? host.separator : modelSiblingSeparator(doc, host.children[0]) ?? "\n";
-    host.children[host.children.length - 1].separator = between;
-    for (const item of after.children) {
-      item.parent = host;
-      host.children.push(item);
-    }
-    host.separator = after.separator;
-    siblings.splice(index + 1, 1);
+    modelAppendList(doc, host, after, keep ? host.separator : modelSiblingSeparator(doc, host.children[0]) ?? "\n");
   }
   if (host !== list || host.children.length !== moved.length) {
     // Numbering carries on from a list this one joined the end of, unless the
@@ -6680,6 +6665,20 @@ function modelJoinAdjacentList(doc, list, md, keep = false) {
     modelTouch(host);
   }
   return host;
+}
+
+// Move every item of `after` onto the end of `before`, the list just before
+// it, `between` written between the two runs, and take `after` out. The items
+// keep their bytes: they stand at the same depth they stood.
+function modelAppendList(doc, before, after, between) {
+  const siblings = modelSiblings(doc, after);
+  before.children[before.children.length - 1].separator = between;
+  for (const item of after.children) {
+    item.parent = before;
+    before.children.push(item);
+  }
+  before.separator = after.separator;
+  siblings.splice(siblings.indexOf(after), 1);
 }
 
 /**
@@ -7998,6 +7997,99 @@ function modelPruneBlock(doc, block) {
 }
 
 /**
+ * `modelPruneBlock` for a removal an edit makes, which then joins two lists
+ * the removal left side by side where they would read as one
+ * (tasks/adjacent-lists-merge.md).
+ *
+ * Markdown keeps two lists of a kind apart only with something between them
+ * that is not a blank line, so a paragraph joined away from between them
+ * leaves a file that reopens as one list whatever the screen drew. The join
+ * merges them instead, as a list made beside one joins it
+ * (`modelJoinAdjacentList`) — but both lists are the author's, so no item is
+ * renumbered or rewritten: markdown reads no number after a list's first.
+ * The blocks either side are noted at every level the removal climbs, since
+ * it takes the containers it empties with it. The joins, moves and
+ * deletions that go through here are the ones this task fixed; other edits
+ * that leave two such lists touching are tasks/lists-left-touching.md.
+ */
+function modelPruneJoining(doc, block, keep = null) {
+  // A blank `>` line inside a quote is a block of its own, and an empty
+  // paragraph writes a blank line; neither parts two lists. `keep` is an
+  // empty block the edit still needs, a deletion's last block, which parts
+  // them until that edit removes it in turn.
+  const parts = (node) => node === keep || !(modelQuoteBlankGap(node) ||
+    (node.kind === "paragraph" && !node.children && node.inlines && modelIsEmptyBlock(node)));
+  const near = (kin, at, step) => {
+    for (let i = at + step; i >= 0 && i < kin.length; i += step) if (parts(kin[i])) return kin[i];
+    return null;
+  };
+  // The levels the removal reaches: the block, and each container it empties.
+  const sides = [];
+  for (let node = block; node; node = node.parent) {
+    const kin = modelSiblings(doc, node);
+    const at = kin.indexOf(node);
+    const pair = [near(kin, at, -1), near(kin, at, 1)];
+    if (modelListsJoin(...pair)) sides.push(pair);
+    if (!node.parent || !node.parent.children.every((child) => child === node || modelQuoteBlankGap(child))) break;
+  }
+  if (!modelPruneBlock(doc, block)) return false;
+  const blank = (separator) => separator !== null && separator.split("\n").length >= 3;
+  // A list is loose when a blank line parts two of its items or two blocks
+  // in one, which is what the parser keys on; a paragraph drawn spaced says
+  // so too.
+  const loose = (list) => list.children.some((item, i) =>
+    (i < list.children.length - 1 && blank(item.separator)) ||
+    (item.children || []).some((child, j) => (j < item.children.length - 1 && blank(child.separator)) ||
+      (child.kind === "paragraph" && child.tokens.some((token) => token.type === "paragraph_open" && !token.hidden))));
+  for (const [before, after] of sides) {
+    const kin = modelSiblings(doc, after);
+    const i = kin.indexOf(before);
+    const j = kin.indexOf(after);
+    if (i < 0 || j <= i || kin.slice(i + 1, j).some(parts)) continue;
+    // A second list written as far in as the first's last item's content
+    // would read back nested under it, so it moves out to that item's
+    // column; one written less far in reads back beside it, and keeps its
+    // bytes. One whose move would shift a tabbed code block in a quote is
+    // not moved or joined (`modelMoveCodeTabbed`), and reads back as one
+    // list as before (tasks/lists-left-touching.md).
+    const tail = before.children[before.children.length - 1];
+    const columns = modelMarkerColumn(after.children[0].marker) >= modelItemColumn(tail)
+      ? modelMarkerColumn(tail.marker) - modelMarkerColumn(after.children[0].marker) : 0;
+    if (columns && modelMoveCodeTabbed([after])) continue;
+    kin.splice(i + 1, j - i - 1);
+    if (columns) {
+      const leaves = modelFlatten({ blocks: [after] }).filter((node) => !node.children);
+      const extras = new Map(leaves.map((leaf) => [leaf, modelBlockExtra(leaf)]));
+      modelShiftUnder(after, columns, extras);
+    }
+    // Inside a quote the blank `>` line after a list is its deepest last
+    // item's, and it is the one between the two lists: it goes, and the join
+    // writes what goes between items.
+    const last = before.children[before.children.length - 1];
+    for (let item = last; item && item.children; ) {
+      while (item.children.length > 1 && modelQuoteBlankGap(item.children[item.children.length - 1])) {
+        item.children.pop();
+        item.children[item.children.length - 1].separator = "";
+        modelTouch(item);
+      }
+      const end = item.children[item.children.length - 1];
+      item = end && end.kind === "list" ? end.children[end.children.length - 1] : null;
+    }
+    // The joined list is as loose as either was, since one loose item makes
+    // the whole list loose: the join then writes a blank line between them,
+    // and every item is drawn with its space.
+    const spaced = loose(before) || loose(after);
+    const mine = modelSiblingSeparator(doc, before.children[0]);
+    const theirs = modelSiblingSeparator(doc, after.children[0]);
+    modelAppendList(doc, before, after, !spaced ? mine ?? theirs ?? "\n"
+      : blank(mine) ? mine : blank(theirs) ? theirs : modelBlankSeparator(last));
+    if (spaced) for (const item of before.children) for (const child of item.children || []) modelSetParagraphHidden(child, false);
+    modelTouch(before);
+  }
+  return true;
+}
+
+/**
  * Split an inline tree at `offset` into the part before and the part after,
  * with every mark the split landed inside reopened on the far side.
  *
@@ -8287,7 +8379,7 @@ function modelMergeBlocks(doc, first, second) {
   modelHeadingOneLine(first);
   modelTouch(first);
   const moved = modelCarryRest(doc, carry);
-  if (!carry.host) modelPruneBlock(doc, second);
+  if (!carry.host) modelPruneJoining(doc, second);
   modelJoinCarried(doc, moved);
   return at;
 }
@@ -8497,7 +8589,7 @@ function modelCarryRest(doc, carry) {
   for (const group of top) for (const block of group.moved) modelShiftUnder(block, group.columns, extras);
   for (const block of rest) if (block.children) modelTouch(block);
   if (carry.into) modelTouch(carry.into);
-  modelPruneBlock(doc, host);
+  modelPruneJoining(doc, host);
   // What landed in a quote of the chain may stand beside a list of its kind
   // there too, so it is handed back with the rest to be joined.
   return rest.concat(groups.filter((group) => group.quote).flatMap((group) => group.moved));

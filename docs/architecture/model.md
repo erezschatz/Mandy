@@ -811,7 +811,9 @@ block with no inline tree:
   head; and what lands under a block it did not stand under before takes a
   blank line where it would otherwise read as part of it — a paragraph or
   indented code under a paragraph, a quote under a quote, a numbered list
-  not starting at 1 under a paragraph. A deletion across blocks
+  not starting at 1 under a paragraph. Two lists of a kind that a removal
+  leaves side by side are merged (`modelPruneJoining`), since the file would
+  reopen them as one. A deletion across blocks
   runs on a fork first, so a refusal at any step cuts nothing, and an item
   it takes whole, nested blocks and all, has nothing to carry and refuses
   nothing.

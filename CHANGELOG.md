@@ -12890,7 +12890,7 @@ tasks/join-empties-line-opener.md, which comes next on top of it.
 
 Also fills `0af712c` into the previous entry's header.
 
-## 2026-12-08 — Backspace on a line that opens an item inside an item leaves no empty bullet
+## 2026-12-08 — bfa8145 — Backspace on a line that opens an item inside an item leaves no empty bullet
 
 A line can open more than one container at once: `- - b` opens an item
 and, on the same line, a list and an item inside it; `- > b` opens an item
@@ -12938,3 +12938,30 @@ on the code before. `docs/architecture/model.md` says how. `sw.js` goes to
 the record.
 
 Also fills `06a1c4e` into the previous entry's header.
+
+## 2026-12-08 — Joining away the paragraph between two lists of a kind leaves one list
+
+Two lists with the same bullet, or both numbered, parted only by a paragraph:
+Backspace at the start of the paragraph joined it into the first list's last
+item and kept two lists on screen, while the file, with only a blank line
+between them, reopened as one loose list. The join now merges them in the tree
+(`modelPruneJoining`), the way a list made beside a list of its kind already
+joins it, so the screen draws the list the file holds. The same goes for a
+selection deletion that takes the paragraph and for the item a join empties
+and removes, at any depth, in an item or in a quote, with extra blank lines
+between. The joined list is as loose as either list was; the second keeps the
+numbers it was written with, which markdown does not read; a second list
+written far enough in to nest under the first's last item moves out to that
+item's column; lists of another bullet,
+or parted by anything else, stay apart. `modelAppendList` is now the one way
+items move onto the list before them, `modelJoinAdjacentList`'s too.
+
+The `model` suite joins each such shape the reviews named, written and read
+back as drawn; Playwright checks Backspace and selection deletions in the
+three engines, and the write fuzz's known entry for this comes off. Other edits that
+leave two such lists touching — a move or an outdent, a table deleted, a fence
+unfenced, a lifted item, an unwrapped quote — are tasks/lists-left-touching.md;
+Firefox's range for a selection ending at a paragraph's end before a list,
+which deletes nothing, is tasks/firefox-range-ends-at-editor.md; and whether
+the item holding two such lists is drawn spaced after the join is
+tasks/list-tightness-after-edit.md's.

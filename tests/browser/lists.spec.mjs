@@ -267,3 +267,73 @@ test("and a paragraph further down that item stays a paragraph when a selection 
   await expect(page.locator("#editor pre")).toHaveCount(0);
   await expect(page.locator("#editor > ul > li > p").nth(1)).toHaveText("para");
 });
+
+// tasks/adjacent-lists-merge.md: two lists of a kind parted only by a
+// paragraph would reopen as one list once the paragraph is joined away, so
+// the join merges them and the screen draws the one list the file holds.
+test("Backspace at a paragraph between two lists of a kind leaves one list", async ({ page }) => {
+  await open(page, "- a\n\np\n\n- b\n");
+  await caretAtStart(page, page.locator("#editor > p"));
+  await page.keyboard.press("Backspace");
+  await expect(page.locator("#editor > ul")).toHaveCount(1);
+  await expect(page.locator("#editor > ul > li")).toHaveText(["ap", "b"]);
+  const written = await markdown(page);
+  expect(written).toBe("- ap\n- b\n");
+  await open(page, written);
+  await expect(page.locator("#editor > ul")).toHaveCount(1);
+  await expect(page.locator("#editor > ul > li")).toHaveText(["ap", "b"]);
+});
+
+test("and a selection deleted from the first list into the second leaves one list", async ({ page }) => {
+  await open(page, "- a\n- x\n\np\n\n- b\n- y\n");
+  await page.locator("#editor li").first().click();
+  await page.evaluate(() => {
+    const items = document.querySelectorAll("#editor li");
+    const text = (li) => [...li.childNodes].find((n) => n.nodeType === 3) || li.querySelector("p").firstChild;
+    getSelection().setBaseAndExtent(text(items[1]), 1, text(items[2]), 0);
+  });
+  await page.keyboard.press("Backspace");
+  await expect(page.locator("#editor > ul")).toHaveCount(1);
+  const written = await markdown(page);
+  expect(written).toBe("- a\n- xb\n- y\n");
+  await open(page, written);
+  await expect(page.locator("#editor > ul > li")).toHaveText(["a", "xb", "y"]);
+});
+
+test("and a selection that takes a list whole between two others joins them tight", async ({ page }) => {
+  await open(page, "- a\n\np\n\n- b\n\nqr\n\n- c\n");
+  await page.locator("#editor li").first().click();
+  await page.evaluate(() => {
+    const a = document.querySelector("#editor li");
+    const q = document.querySelectorAll("#editor > p")[1];
+    const text = (el) => [...el.childNodes].find((n) => n.nodeType === 3) || el.querySelector("p").firstChild;
+    getSelection().setBaseAndExtent(text(a), 1, text(q), 1);
+  });
+  await page.keyboard.press("Backspace");
+  await expect(page.locator("#editor > ul")).toHaveCount(1);
+  const written = await markdown(page);
+  expect(written).toBe("- ar\n- c\n");
+  await open(page, written);
+  await expect(page.locator("#editor > ul > li")).toHaveText(["ar", "c"]);
+});
+
+// The paragraph the selection ends in is emptied and stays until the join
+// that removes it. Firefox ends this range after the paragraph, at the
+// editor, which the input layer cannot map (tasks/firefox-range-ends-at-editor.md).
+test("and one that empties the paragraph it ends in joins them too", async ({ page, browserName }) => {
+  test.skip(browserName === "firefox", "tasks/firefox-range-ends-at-editor.md");
+  await open(page, "- a\n\np\n\n- b\n\nq\n\n- c\n");
+  await page.locator("#editor li").first().click();
+  await page.evaluate(() => {
+    const a = document.querySelector("#editor li");
+    const q = document.querySelectorAll("#editor > p")[1];
+    const text = (el) => [...el.childNodes].find((n) => n.nodeType === 3) || el.querySelector("p").firstChild;
+    getSelection().setBaseAndExtent(text(a), 1, text(q), 1);
+  });
+  await page.keyboard.press("Backspace");
+  await expect(page.locator("#editor > ul")).toHaveCount(1);
+  const written = await markdown(page);
+  expect(written).toBe("- a\n- c\n");
+  await open(page, written);
+  await expect(page.locator("#editor > ul > li")).toHaveText(["a", "c"]);
+});
