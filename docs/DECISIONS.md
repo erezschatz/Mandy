@@ -1952,3 +1952,11 @@ Source: [tasks/paragraph-joined-into-heading.md](../tasks/paragraph-joined-into-
 **Why** — it is what the command did before this change, and a heading made from a paragraph is one line in either spelling; changing it is another question from this task's.
 
 Source: [tasks/paragraph-joined-into-heading.md](../tasks/paragraph-joined-into-heading.md)
+
+## D120 · 2026-12-08 · The empty paragraph that opens an item through a quote writes its line
+
+**Decision** — an empty paragraph writes nothing, except one whose first line is the line a quote opens its item on, which writes the bare `- >`, the marker and the quote's `>`.
+**Rejected** — moving the marker onto the first line the item writes, which a gap block's own bytes write before the paragraph after it, so it would have had to be done after the item was assembled, rewriting bytes another function wrote; dropping the empty paragraph from the model, which takes away the caret's place; writing the bare `- >` without the quoted blank line after it, `- >` then `  > one`, which reopens the same and would need the joiner to tell this paragraph's separator from every other empty paragraph's.
+**Why** — an item's own empty first paragraph is already written as its bare marker for the same reason, so this is that rule one level in, and the file then reads back with the quote inside its item. The blank line after it is the separator any written paragraph in a quote has, kept so the joiner keeps one rule.
+
+Source: [tasks/quote-opening-item-emptied.md](../tasks/quote-opening-item-emptied.md)

@@ -232,7 +232,10 @@ The decisions in its structure:
   it would copy that. `modelItemQuoteOpening` records `  > ` there instead, and
   `modelOpeningChain` has the emitter write the item's marker in place of the
   indent on the line the item opens on, as an item's own marker is written by
-  whichever block comes first.
+  whichever block comes first. An empty paragraph writes nothing, except the
+  one on that line, which writes the bare `- >`: it is the item's first line,
+  as an item's own empty first paragraph is its bare `-`, and without it the
+  marker went with it and the quote reopened outside the list.
 - **A heading's spelling is recorded too, and it is the model's one suffix.**
   `level` says nothing about how the heading was written — `# T`, `# T #` and
   `T` over `=====` are all level 1, and `======` and `===` are the same heading

@@ -12568,7 +12568,7 @@ file. Four decisions are entered.
 
 Also fills `ef22363` into the previous entry's header.
 
-## 2026-12-07 — A heading stays on one line
+## 2026-12-07 — 7011dbf — A heading stays on one line
 
 A paragraph joined onto the heading above it with Backspace brought its line
 breaks along. The heading looked whole on screen, but the file wrote it over
@@ -12604,3 +12604,20 @@ line break held apart, such as `![a\` over `b]`, can read as a link once the
 break in a heading is a space. Each has its own task file.
 
 Also fills `70c8c60` into the previous entry's header.
+
+## 2026-12-08 — A list item opening with a quote keeps its bullet when the quote's first line is emptied
+
+A list item whose first line is a quote, `- > one`, writes its bullet on the
+quote's first line. When that first paragraph was emptied — Enter at its
+start, or its text deleted — the file wrote nothing for it, since an empty
+paragraph writes nothing, and the bullet went with it: the quote reopened
+outside the list, a quote of its own. Now that empty paragraph writes its
+line, `- >`, as an item's own empty first paragraph writes its bare `-`, and
+the quote reopens inside its item. Any other empty paragraph still writes
+nothing. The `model` suite and three browser checks in all three engines cover
+it, and the fuzz's known entry for it is gone. The review found that a quote
+whose only paragraph is emptied is not written at all, as before this change,
+and an item nested in an item that opens such a quote goes with it; that has
+its own task file.
+
+Also fills `7011dbf` into the previous entry's header.

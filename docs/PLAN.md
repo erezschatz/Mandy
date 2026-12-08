@@ -68,6 +68,7 @@ up yet rather than tasks.
 - [code-span-typed-over](../tasks/code-span-typed-over.md) — Text typed over a code span stays code · done
 - [digit-after-equation](../tasks/digit-after-equation.md) — A digit typed straight after an equation keeps the equation · done
 - [dragged-block-start](../tasks/dragged-block-start.md) — A dragged piece of a line lands as the text it was · recorded, 1 box open
+- [emptied-quote-not-written](../tasks/emptied-quote-not-written.md) — A quote whose only paragraph is emptied is not written
 - [enter-in-loose-item](../tasks/enter-in-loose-item.md) — Enter in a loose item moves its next paragraph out of the list
 - [entities-open](../tasks/entities-open.md) — A file holding an HTML entity opens · done
 - [export-equations](../tasks/export-equations.md) — Equations in the PDF and Word exports · done
@@ -82,7 +83,7 @@ up yet rather than tasks.
 - [model-md-current-state](../tasks/model-md-current-state.md) — docs/architecture/model.md as a description of the running code · done
 - [ordered-list-loses-first-item](../tasks/ordered-list-loses-first-item.md) — An ordered list whose first item is joined away reads back starting later
 - [paragraph-joined-into-heading](../tasks/paragraph-joined-into-heading.md) — A paragraph joined into a heading splits it at its line breaks · done
-- [quote-opening-item-emptied](../tasks/quote-opening-item-emptied.md) — A quote that opens a list item loses the item once its first paragraph is empty
+- [quote-opening-item-emptied](../tasks/quote-opening-item-emptied.md) — A quote that opens a list item loses the item once its first paragraph is empty · done
 - [raw-spelling-alt-and-label](../tasks/raw-spelling-alt-and-label.md) — An image's alt text with `&amp;`, and a reference label with `\]`, open · done
 - [struck-edge-space](../tasks/struck-edge-space.md) — A struck space at a strike's edge is written outside it
 - [touching-code-spans](../tasks/touching-code-spans.md) — Two code spans left touching are written as one

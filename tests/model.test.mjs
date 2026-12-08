@@ -5260,6 +5260,36 @@ export default function run(check) {
       check(`Enter in a quote opening an item makes a second paragraph in the quote (${JSON.stringify(got)})`, got === want);
     }
 
+    // tasks/quote-opening-item-emptied.md: an empty paragraph writes nothing,
+    // so a quote whose first paragraph is empty lost the item's marker with it
+    // and read back outside the list. The empty paragraph that opens the item
+    // writes its line, the marker's, as an item's own first paragraph does.
+    for (const [label, src, act, want] of [
+      ["Enter at the start", "- > one\n", (doc) => modelInsertParagraph(doc, textLeaves(doc)[0], 0, md), "- >\n  >\n  > one\n"],
+      ["Enter at the start of a quote in a quoted item", "> - > one\n", (doc) => modelInsertParagraph(doc, textLeaves(doc)[0], 0, md), "> - >\n>   >\n>   > one\n"],
+      ["Enter at the start of a two-paragraph item", "- > one\n  > two\n\n  more\n", (doc) => modelInsertParagraph(doc, textLeaves(doc)[0], 0, md), "- >\n  >\n  > one\n  > two\n\n  more\n"],
+      ["its only text deleted", "- > o\n  >\n  > ne\n", (doc) => modelInlineSplice(textLeaves(doc)[0], 0, 1, ""), "- >\n  >\n  > ne\n"],
+    ]) {
+      const doc = parse(src);
+      act(doc);
+      const got = emit(doc);
+      const found = modelVerifyWrite(doc, md, got);
+      check(`a quote opening an item with its first paragraph emptied by ${label} keeps the item's marker (${JSON.stringify(got)}, ${found ? JSON.stringify(found).slice(0, 200) : "reads back"})`,
+        got === want && found === null);
+    }
+    {
+      // Only the paragraph that opens the item: one later in the quote, or in a
+      // quote that opens nothing, still writes nothing.
+      const later = parse("- > one\n  >\n  > two\n");
+      modelInlineSplice(textLeaves(later)[1], 0, 3, "");
+      const plain = parse("> one\n");
+      modelInsertParagraph(plain, textLeaves(plain)[0], 0, md);
+      // The quoted blank line before the emptied paragraph is the gap block
+      // it followed, written as before this change.
+      check(`an empty paragraph elsewhere still writes nothing (${JSON.stringify(emit(later))}, ${JSON.stringify(emit(plain))})`,
+        emit(later) === "- > one\n  >\n" && emit(plain) === "> one\n");
+    }
+
     // What is recorded, and the shape that is left as it was.
     const recorded = textLeaves(parse("- > one\n"))[0];
     check(`the first line records the chain its continuation lines carry (${JSON.stringify(recorded.quotePrefixes)}, ${JSON.stringify(recorded.leadingAffix)})`,

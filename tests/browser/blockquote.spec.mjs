@@ -125,3 +125,32 @@ test("Enter in a quote opening a list item makes a second paragraph in the quote
   await expect(opening(page)).toHaveText(["one", "two"]);
   expect(await markdown(page)).toBe("- > one\n  >\n  > two\n- next\n");
 });
+
+// tasks/quote-opening-item-emptied.md: with the quote's first paragraph empty,
+// the item's marker is still written, on that paragraph's line.
+test("Enter at the start of a quote opening a list item keeps the item", async ({ page }) => {
+  await open(page, "- > one\n- next\n");
+  await opening(page).click();
+  await page.keyboard.press(LINE_START);
+  await page.keyboard.press("Enter");
+  await expect(opening(page)).toHaveCount(2);
+  expect(await markdown(page)).toBe("- >\n  >\n  > one\n- next\n");
+});
+
+test("emptying the first paragraph of a quote opening a list item keeps the item", async ({ page }) => {
+  await open(page, "- > o\n  >\n  > ne\n- next\n");
+  await opening(page).first().click();
+  await page.keyboard.press(LINE_END);
+  await page.keyboard.press("Backspace");
+  expect(await markdown(page)).toBe("- >\n  >\n  > ne\n- next\n");
+});
+
+test("Backspace at the start of a reopened quote that opens a list item with a blank line keeps the item", async ({ page }) => {
+  await open(page, "- >\n  >\n  > one\n- next\n");
+  await opening(page).first().click();
+  await page.keyboard.press(LINE_START);
+  await page.keyboard.press("Backspace");
+  await expect(page.locator("#editor li")).toHaveCount(2);
+  await expect(page.locator("#editor li").first().locator("blockquote")).toContainText("one");
+  expect(await markdown(page)).toBe("- >\n  >\n  > one\n- next\n");
+});

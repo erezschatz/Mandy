@@ -2893,9 +2893,16 @@ function modelEmitLeaf(block, md, doc, width = 0) {
   // it decides there whether one is a gap to be written as a blank line — and
   // every container but a quote already gave it: composed, one inside a
   // quote came out as a bare `>`, so Enter in a quote put a quoted blank line
-  // into the file for every paragraph nobody had typed into yet. The one
-  // exception is an item's first paragraph, whose marker is the item.
-  if (block.kind === "paragraph" && content === "" && !(item && item.first)) return "";
+  // into the file for every paragraph nobody had typed into yet. The two
+  // exceptions are an item's first paragraph, whose marker is the item, and
+  // the paragraph a quote opens its item on, whose first line carries that
+  // marker (tasks/quote-opening-item-emptied.md): written as nothing, it took
+  // the marker with it and the quote reopened outside the list.
+  const chain = block.quotePrefixes;
+  const last = chain && chain.length ? chain[chain.length - 1] : "";
+  const recorded = chain ? chain[0] ?? last : null;
+  const opening = recorded === null ? null : modelOpeningChain(block, recorded);
+  if (block.kind === "paragraph" && content === "" && !(item && item.first) && opening === recorded) return "";
 
   // What the item puts back on the first line, and what every line after it
   // carries instead.
@@ -2915,8 +2922,6 @@ function modelEmitLeaf(block, md, doc, width = 0) {
     extra = block.leadingAffix.slice(opener.length);
   }
 
-  const chain = block.quotePrefixes;
-  const last = chain && chain.length ? chain[chain.length - 1] : "";
   const lines = content.split("\n");
   const out = [];
 
@@ -2924,7 +2929,7 @@ function modelEmitLeaf(block, md, doc, width = 0) {
     // The chain the line continues under, and on the line a quote opens its
     // item on, the one with the item's marker in it (TODO 1.18).
     const quote = chain ? chain[i] ?? last : "";
-    const first = (i === 0 && chain ? modelOpeningChain(block, quote) : quote) + (i === 0 ? opener + extra : indent);
+    const first = (i === 0 && chain ? opening : quote) + (i === 0 ? opener + extra : indent);
     // **An affix with nothing behind it loses its trailing whitespace**, which
     // is the heading rule two paragraphs up read one level out: a spelling is
     // put back when content needs it and taken off when the content goes. An

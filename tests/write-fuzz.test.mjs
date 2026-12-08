@@ -202,19 +202,6 @@ const KNOWN = [
     match: (r, edit) => edit.kind === "enter" && r.got.kind === "empty" && r.want.kind === "paragraph" && r.want.chain.includes("item#"),
   },
   {
-    // A quote that opens a list item, its first paragraph emptied — by Enter
-    // at its start, or by deleting what was in it: the item's marker is not
-    // written, and the quote reads back outside the list.
-    task: "tasks/quote-opening-item-emptied.md",
-    shifts: true,
-    pins: [
-      ["- > one\n", [{ kind: "enter", leaf: 0, from: 0 }]],
-      ["- > o\n  >\n  > ne\n", [{ kind: "delete", leaf: 0, from: 0.99, span: 0 }]],
-    ],
-    match: (r) => r.at === null && r.want.text === r.got.text &&
-      /^list#\d+[^>]*> item#\d+ > quote#/.test(r.want.chain) && /^quote#/.test(r.got.chain),
-  },
-  {
     // A paragraph whose tightness alone differs.
     task: "tasks/list-tightness-after-edit.md",
     match: (r) => r.at === null && r.want.chain === r.got.chain && r.want.text === r.got.text &&
