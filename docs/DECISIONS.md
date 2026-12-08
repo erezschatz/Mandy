@@ -2037,3 +2037,24 @@ composition is the one edit the engine writes before the model is asked, so
 it is the one place a refusal needs a redraw.
 
 Source: [tasks/composition-in-code-block.md](../tasks/composition-in-code-block.md)
+
+## D125 · 2026-12-08 · The writer joins what follows a bare marker; Enter is unchanged
+
+**Decision** — Enter at the end of a loose item's first paragraph goes on
+making a new item that holds the rest, and the writer joins what follows the
+new item's bare `-` by one line ending, so the file holds what the screen
+shows.
+**Rejected** — Making Enter there add a paragraph inside the same item, as
+Enter in a quote does, which avoids the unwritable shape by changing what
+the key does in one place only; and writing a blank line between the items
+to keep the list loose, which is the tightness task's question for every
+edit, not this one's.
+**Why** — Enter splits an item at the caret everywhere else, and the screen
+already showed the result; the fault was only that the file could not say
+it. Fixing the writer keeps one rule for Enter and fixes the shape for any
+edit that leaves an item's first paragraph empty with blocks behind it, in a
+quote or not, where the item opens on its marker's line. An item written
+with its marker alone on its line is
+[marker-alone-item-emptied.md](marker-alone-item-emptied.md)'s.
+
+Source: [tasks/enter-in-loose-item.md](../tasks/enter-in-loose-item.md)

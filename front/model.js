@@ -3175,6 +3175,22 @@ function modelDocumentMarkdown(doc, md, width = 0) {
   return modelSerialise(doc, (block) => modelEmitLeaf(block, md, doc, width));
 }
 
+// An item's first paragraph written as the item's marker and nothing after
+// it: an empty one, or one holding only a Shift+Enter's break, which the
+// emitter drops. Judged on what was written, not on the paragraph's text, so
+// it cannot disagree with `modelEmitLeaf`: a link with no text, `[](x)`, has
+// no text and is not bare. A paragraph whose text is `-` or `1.` is written
+// escaped, so a marker alone is only ever a marker. An item that opens its
+// parent item carries every enclosing marker and quote on that line: `- -`,
+// `1. -`, `- > -`.
+const MODEL_BARE_MARKER = /^[ \t]*(?:(?:>|[-+*]|\d{1,9}[.)])[ \t]*)*(?:[-+*]|\d{1,9}[.)])[ \t]*$/;
+
+function modelIsBareMarker(block, bytes) {
+  if (block.kind !== "paragraph" || !block.inlines) return false;
+  const item = modelItemAffix(block);
+  return !!item && item.first && MODEL_BARE_MARKER.test(bytes);
+}
+
 /**
  * A run of blocks and the separators between them, which is both what a
  * document is and what a container is — the tiling invariant read backwards, in
@@ -3236,9 +3252,22 @@ function modelJoinBlocks(blocks, emit, leading, gaps = false, found = null) {
   let pending = false;
   let loose = false;
   let gap = "";
+  let bareMarker = false;
   const blankLines = (bytes) => bytes.split("\n").every((line) => MODEL_QUOTE_BLANK.test(line));
   for (const block of blocks) {
-    const bytes = modelEmitBlock(block, emit);
+    let bytes = modelEmitBlock(block, emit);
+    // Inside a quote the blank `>` lines between an item's blocks are a block
+    // of their own, or lead the next one — a reference definition is a `gap`
+    // block too — so after a bare marker they are dropped as a blank separator
+    // is (below), or they end the item all the same. What else the block
+    // holds is written.
+    if (bareMarker && block.kind === "gap") {
+      const lines = bytes.split("\n");
+      let lead = 0;
+      while (lead < lines.length && MODEL_QUOTE_BLANK.test(lines[lead])) lead++;
+      if (lead === lines.length) continue;
+      bytes = lines.slice(lead).join("\n");
+    }
     if (bytes === "") {
       if (gaps && wrote && block.kind === "paragraph") {
         const own = block.separator;
@@ -3279,7 +3308,15 @@ function modelJoinBlocks(blocks, emit, leading, gaps = false, found = null) {
       const after = loose && !(block.kind === "gap" && MODEL_QUOTE_BLANK.test(bytes.split("\n")[0])) ? chain + "\n" : "";
       separator = (blank ? before : before + chain + "\n") + gap + after;
     }
+    // **A block after an item's empty first paragraph follows it on the next
+    // line** (tasks/enter-in-loose-item.md). That paragraph writes the bare
+    // marker, and a marker alone on its line followed by a blank line is an
+    // item that ends there, so what Enter moved into the item behind it —
+    // the rest of a loose item — reopened outside the list. Joined by one
+    // line ending, `-` then `  b` is one item holding `b`.
+    if (bareMarker) separator = "\n";
     out += separator + bytes;
+    bareMarker = modelIsBareMarker(block, bytes);
     separator = block.separator;
     before = block.separator;
     // A block whose last line is a blank `>` line has written the blank line

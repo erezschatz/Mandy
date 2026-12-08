@@ -236,6 +236,19 @@ The decisions in its structure:
   one on that line, which writes the bare `- >`: it is the item's first line,
   as an item's own empty first paragraph is its bare `-`, and without it the
   marker went with it and the quote reopened outside the list.
+  **What follows a bare `-` in its item is joined to it by one line ending**
+  (`modelIsBareMarker`, in `modelJoinBlocks`): a marker alone on its line
+  then a blank line is an item that ends there, so Enter at the end of a
+  loose item's first paragraph, which makes a new item holding the empty
+  paragraph and the rest, wrote the rest outside the list. `-` then `  b` is
+  one item holding `b`. Inside a quote the blank `>` lines there are a `gap`
+  block of their own or lead the next one, a reference definition being a
+  `gap` too, so after a bare marker a gap's leading blank `>` lines are
+  dropped and the rest of it is written. A bare marker is judged on what was
+  written — the item's first block whose bytes are list markers and quotes
+  alone, as many as an item opening its parent item carries (`- -`) — so
+  it is exactly what the emitter wrote bare: an empty paragraph, or one
+  holding only a dropped break, and not a link with no text.
 - **A heading's spelling is recorded too, and it is the model's one suffix.**
   `level` says nothing about how the heading was written — `# T`, `# T #` and
   `T` over `=====` are all level 1, and `======` and `===` are the same heading

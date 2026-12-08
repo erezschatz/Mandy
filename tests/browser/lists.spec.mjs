@@ -107,3 +107,47 @@ test("typing into a heading that opens a list item still saves", async ({ page }
   await expect(page.locator("#editor li")).toHaveCount(3);
   await expect(page.locator("#editor li h1")).toHaveCount(1);
 });
+
+// tasks/enter-in-loose-item.md: Enter at the end of a loose item's first
+// paragraph makes a new item holding the rest. Its empty first paragraph is
+// written as the bare marker with the rest on the next line, so the rest
+// reopens in that item rather than outside the list; and once typed into,
+// the item is written as any other.
+test("Enter in a loose item before its second paragraph keeps the paragraph in the list", async ({ page }) => {
+  await open(page, "- a\n\n  b\n");
+  await page.locator("#editor li p").first().click();
+  await page.keyboard.press(LINE_END);
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#editor li")).toHaveCount(2);
+  const written = await markdown(page);
+  expect(written).toBe("- a\n-\n  b\n");
+  await open(page, written);
+  await expect(page.locator("#editor li")).toHaveCount(2);
+  await expect(page.locator("#editor li").nth(1)).toHaveText("b");
+});
+
+test("and text typed into the new item lands before the paragraph, in the same item", async ({ page }) => {
+  await open(page, "- a\n\n  b\n");
+  await page.locator("#editor li p").first().click();
+  await page.keyboard.press(LINE_END);
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("new");
+  const written = await markdown(page);
+  expect(written).toBe("- a\n- new\n\n  b\n");
+  await open(page, written);
+  await expect(page.locator("#editor li")).toHaveCount(2);
+  await expect(page.locator("#editor li").nth(1)).toContainText("new");
+  await expect(page.locator("#editor li").nth(1)).toContainText("b");
+});
+
+test("Enter in a loose item inside a quote keeps the paragraph in the list", async ({ page }) => {
+  await open(page, "> - a\n>\n>   b\n");
+  await page.locator("#editor blockquote li p").first().click();
+  await page.keyboard.press(LINE_END);
+  await page.keyboard.press("Enter");
+  const written = await markdown(page);
+  expect(written).toBe("> - a\n> -\n>   b\n");
+  await open(page, written);
+  await expect(page.locator("#editor blockquote li")).toHaveCount(2);
+  await expect(page.locator("#editor blockquote li").nth(1)).toHaveText("b");
+});

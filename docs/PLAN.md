@@ -70,12 +70,13 @@ up yet rather than tasks.
 - [digit-after-equation](../tasks/digit-after-equation.md) — A digit typed straight after an equation keeps the equation · done
 - [dragged-block-start](../tasks/dragged-block-start.md) — A dragged piece of a line lands as the text it was · recorded, 1 box open
 - [emptied-quote-not-written](../tasks/emptied-quote-not-written.md) — A quote whose only paragraph is emptied is not written
-- [enter-in-loose-item](../tasks/enter-in-loose-item.md) — Enter in a loose item moves its next paragraph out of the list
+- [enter-in-loose-item](../tasks/enter-in-loose-item.md) — Enter in a loose item moves its next paragraph out of the list · recorded, 1 box open
 - [entities-open](../tasks/entities-open.md) — A file holding an HTML entity opens · done
 - [export-equations](../tasks/export-equations.md) — Equations in the PDF and Word exports · done
 - [firefox-composition-undo](../tasks/firefox-composition-undo.md) — Firefox under Playwright does not undo a committed composition
 - [format-across-mark-end](../tasks/format-across-mark-end.md) — A mark applied from inside a word across another mark's end is not written
 - [format-bar-click-away](../tasks/format-bar-click-away.md) — Pressing a format button counts as clicking away · recorded, 1 box open
+- [item-opening-item-split](../tasks/item-opening-item-split.md) — A new item made inside an item that opens its parent is written with the parent's marker
 - [join-leaves-empty-item](../tasks/join-leaves-empty-item.md) — An item joined into the one above leaves its nested list behind a missing marker
 - [joined-literal-delimiters](../tasks/joined-literal-delimiters.md) — Delimiters that were text in two blocks pair when the blocks are joined · recorded, 2 boxes open
 - [leading-hard-break-dropped](../tasks/leading-hard-break-dropped.md) — A line break at the very start of a block is not kept by the file
@@ -83,6 +84,7 @@ up yet rather than tasks.
 - [mark-edge-punctuation](../tasks/mark-edge-punctuation.md) — Punctuation at a mark's edge against a letter outside it loses the mark · recorded, 2 boxes open
 - [markdown-it-15-app](../tasks/markdown-it-15-app.md) — The app on markdown-it 15 · recorded, 2 boxes open
 - [markdown-it-15-suite](../tasks/markdown-it-15-suite.md) — The model suite on markdown-it 15 · done
+- [marker-alone-item-emptied](../tasks/marker-alone-item-emptied.md) — An item written with its marker alone loses what follows when its first paragraph is emptied
 - [model-md-current-state](../tasks/model-md-current-state.md) — docs/architecture/model.md as a description of the running code · done
 - [ordered-list-loses-first-item](../tasks/ordered-list-loses-first-item.md) — An ordered list whose first item is joined away reads back starting later
 - [paragraph-joined-into-heading](../tasks/paragraph-joined-into-heading.md) — A paragraph joined into a heading splits it at its line breaks · done

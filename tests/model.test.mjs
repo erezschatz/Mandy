@@ -7494,18 +7494,89 @@ export default function run(check) {
         !!same && same.at === 0 && same.want.kind === "paragraph" && same.got.kind === "paragraph:bare");
       const flip = verdict("- a\n- b\n", "- a\n\n- b\n");
       check(`a tightness flip alone reports no place in the content (${shown(flip)})`, !!flip && flip.at === null && flip.rest.length === 1 && flip.rest[0].at === null);
-      // Enter at the end of a loose item's first paragraph writes an empty
-      // item and a blank line, and the item's second paragraph falls out of
-      // the list on reopening (tasks/enter-in-loose-item.md, not fixed yet).
-      // The first difference is the tightness flip; the loss is past it. This
-      // check fails once the fix lands, and comes off with it.
-      let out = "";
-      const lost = verdict("- a\n\n  b\n", undefined, (doc) => {
-        modelInsertParagraph(doc, doc.blocks[0].children[0].children[0], 1, md);
-        out = modelDocumentMarkdown(doc, md);
-      });
-      check(`Enter in a loose item before its second paragraph, written ${JSON.stringify(out)}, is reported past the first difference, until its fix lands (${shown(lost)})`,
-        !!lost && lost.rest.some((r) => r.want && r.want.text === "b" && (!r.got || r.got.kind !== "paragraph" || r.got.chain !== r.want.chain)));
+      // Enter at the end of a loose item's first paragraph
+      // (tasks/enter-in-loose-item.md): the new item's empty first paragraph
+      // is written as its bare marker and what follows in the item joins it
+      // on the next line, so every leaf reads back in the item it is drawn in.
+      // The list reads back tight, which tasks/list-tightness-after-edit.md
+      // owns: every difference left is a paragraph whose tightness alone
+      // differs.
+      for (const [label, src, written, broken, at] of [
+        ["a paragraph", "- a\n\n  b\n", "- a\n-\n  b\n"],
+        ["a paragraph, with an item after it", "- a\n\n  b\n- c\n", "- a\n-\n  b\n- c\n"],
+        ["a nested list", "- a\n\n  - x\n", "- a\n-\n  - x\n"],
+        ["a fence", "- a\n\n  ```\n  f\n  ```\n", "- a\n-\n  ```\n  f\n  ```\n"],
+        // Inside a quote the blank `>` line is a block of its own.
+        ["a paragraph, in a quote", "> - a\n>\n>   b\n", "> - a\n> -\n>   b\n"],
+        ["two paragraphs, in a quote", "> - a\n>\n>   b\n>\n>   c\n", "> - a\n> -\n>   b\n>\n>   c\n"],
+        // A Shift+Enter in the new item: its break is dropped when written, so
+        // it is still the bare marker.
+        ["a paragraph, with a break typed into the new item", "- a\n\n  b\n", "- a\n-\n  b\n", true],
+        ["a paragraph, in an ordered list in a quote", "> 1. a\n>\n>    b\n", "> 1. a\n> 2.\n>    b\n"],
+        ["a nested list, in a quote", "> - a\n>\n>   - x\n", "> - a\n> -\n>   - x\n"],
+        ["a fence, in a quote", "> - a\n>\n>   ```\n>   f\n>   ```\n", "> - a\n> -\n>   ```\n>   f\n>   ```\n"],
+        // A nested loose item, the Enter in its first paragraph.
+        ["a paragraph, in a nested item", "- x\n  - a\n\n    b\n", "- x\n  - a\n  -\n    b\n", false, 1],
+        // A reference definition is a `gap` block like a blank `>` line, and
+        // is written, so the link after it still resolves.
+        ["a definition and a paragraph", "- a\n\n  [r]: /u\n\n  b [r]\n", "- a\n-\n  [r]: /u\n\n  b [r]\n"],
+        ["a definition and a paragraph, in a quote", "> - a\n>\n>   [r]: /u\n>\n>   b [r]\n", "> - a\n> -\n>   [r]: /u\n>\n>   b [r]\n"],
+      ]) {
+        let out = "";
+        const kept = verdict(src, undefined, (doc) => {
+          const lead = modelFlatten(doc).filter((b) => b.inlines)[at || 0];
+          const landed = modelInsertParagraph(doc, lead, 1, md);
+          if (broken) modelInsertBreak(landed.block, landed.offset, "\\");
+          out = modelDocumentMarkdown(doc, md);
+        });
+        const all = kept ? [kept, ...(kept.rest || [])] : [];
+        const tightnessOnly = all.every((r) => r.at === null && r.want && r.got && r.want.chain === r.got.chain &&
+          r.want.text === r.got.text && r.want.kind.replace(/:bare$/, "") === r.got.kind.replace(/:bare$/, ""));
+        check(`Enter in a loose item before ${label}, written ${JSON.stringify(out)}, reads back with every leaf in its item (${shown(kept)})`,
+          out === written && tightnessOnly);
+      }
+      // An item that opens its parent item writes every enclosing marker on
+      // its first line, `- -`, `1. -`, `- > -`, and is a bare marker all the
+      // same; one holding text is not.
+      for (const [label, src, edit, want] of [
+        ["`- -` emptied", "- - a\n\n    b\n", (doc, leaves) => modelInlineSplice(leaves[0], 0, 1, ""), "- -\n    b\n"],
+        ["`1. -` emptied", "1. - a\n\n     b\n", (doc, leaves) => modelInlineSplice(leaves[0], 0, 1, ""), "1. -\n     b\n"],
+        // Emptied rather than split: Enter there writes the new inner item with
+        // the outer marker, tasks/item-opening-item-split.md, not this one's.
+        ["`- > -` emptied", "- > - a\n  >\n  >   b\n", (doc, leaves) => modelInlineSplice(leaves[0], 0, 1, ""), "- > -\n  >   b\n"],
+        ["`- -` holding text, its second paragraph edited", "- - a\n\n    b\n", (doc, leaves) => modelInlineSplice(leaves[1], 0, 0, "z"), "- - a\n\n    zb\n"],
+      ]) {
+        let out = "";
+        const kept = verdict(src, undefined, (doc) => {
+          edit(doc, modelFlatten(doc).filter((b) => b.inlines));
+          out = modelDocumentMarkdown(doc, md);
+        });
+        const all = kept ? [kept, ...(kept.rest || [])] : [];
+        const tightnessOnly = all.every((r) => r.at === null && r.want && r.got && r.want.chain === r.got.chain &&
+          r.want.text === r.got.text && r.want.kind.replace(/:bare$/, "") === r.got.kind.replace(/:bare$/, ""));
+        check(`an item opening its parent item, ${label}, written ${JSON.stringify(out)}, reads back with every leaf in its item (${shown(kept)})`,
+          out === want && tightnessOnly);
+      }
+
+      // An item opening with a link that has no text writes the link, so it
+      // is no bare marker, and the blank line after it stays: the item keeps
+      // two paragraphs, in a quote or not.
+      for (const [src, want] of [["- [](x)\n\n  b\n", "- [](x)\n\n  zb\n"], ["> - [](x)\n>\n>   b\n", "> - [](x)\n>\n>   zb\n"]]) {
+        const doc = modelParse(src, md);
+        const last = modelFlatten(doc).filter((b) => b.inlines).pop();
+        modelInlineSplice(last, 0, 0, "z");
+        const out = modelDocumentMarkdown(doc, md);
+        check(`an item opening with a link with no text keeps the blank line after it: ${JSON.stringify(out)}`, out === want);
+      }
+      // A blank `>` line between two paragraphs of a quote, with no list, is
+      // still written when the quote is: only a bare marker drops one.
+      {
+        const doc = modelParse("> a\n>\n> b\n", md);
+        const lead = modelFlatten(doc).find((b) => b.inlines);
+        modelInlineSplice(lead, 1, 1, "z");
+        const out = modelDocumentMarkdown(doc, md);
+        check(`a blank quote line between two quoted paragraphs is still written: ${JSON.stringify(out)}`, out === "> az\n>\n> b\n");
+      }
     }
 
     // The empty paragraphs the file cannot hold are not compared (the task's

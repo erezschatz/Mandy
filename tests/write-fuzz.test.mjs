@@ -229,14 +229,6 @@ const KNOWN = [
       /s/.test((r.want.tag || "").split("|")[0]) && !/s/.test((r.got.tag || "").split("|")[0]),
   },
   {
-    // Enter in a loose item: the paragraph after it leaves the list, and the
-    // item reads back empty.
-    task: "tasks/enter-in-loose-item.md",
-    shifts: true,
-    pin: ["- a\n\n  b\n", [{ kind: "enter", leaf: 0, from: 0.99 }]],
-    match: (r, edit) => edit.kind === "enter" && r.got.kind === "empty" && r.want.kind === "paragraph" && r.want.chain.includes("item#"),
-  },
-  {
     // A paragraph whose tightness alone differs.
     task: "tasks/list-tightness-after-edit.md",
     match: (r) => r.at === null && r.want.chain === r.got.chain && r.want.text === r.got.text &&

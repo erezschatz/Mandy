@@ -12678,7 +12678,7 @@ tasks/typed-newline-throws.md has the plan, the decision and the record.
 
 Also fills `f37531a` into the previous entry's header.
 
-## 2026-12-08 — Text an input method composes in a code block is saved
+## 2026-12-08 — `1477fdf` — Text an input method composes in a code block is saved
 
 Text composed by an input method inside a code block — Japanese, Chinese or
 Korean, or a dead key where the browser composes one — showed on screen and
@@ -12702,3 +12702,34 @@ real input method in a code block in Chrome and Firefox. `sw.js` goes to
 `v1.130`. tasks/composition-in-code-block.md has the plan and the record.
 
 Also fills `c0cde64` into the previous entry's header.
+
+## 2026-12-08 — Enter in a list item with two paragraphs keeps the second in the list
+
+In a list item holding two paragraphs, pressing Enter at the end of the first
+makes a new item holding the second, and the screen showed that; but the
+file wrote the new item as a bare `-`, a blank line and then the paragraph,
+and markdown ends an item that starts with a blank line, so the paragraph
+reopened outside the list. The new item is now written as `-` with what
+follows it on the next line, which reads back as the item holding it — a
+paragraph, a nested list or a code block alike, in a list inside a quote too,
+when the new item holds only a Shift+Enter, and for an item emptied where it
+opens its parent item (`- -`). Enter in such an item meets an older fault,
+the new item written with its parent's marker, which has its own task file,
+tasks/item-opening-item-split.md. An item written with its marker alone
+on its line, its text on the next, still loses what follows when its text is
+deleted, as it did before; that is tasks/marker-alone-item-emptied.md's. The
+empty line the caret was on is not kept by the file, as no empty paragraph
+is. The list may reopen
+tight where it was loose; that is tasks/list-tightness-after-edit.md's, which
+owns every such change.
+
+The `model` suite's check that pinned the fault is now its acceptance, for
+thirteen shapes, a reference definition behind the new item among them, and
+it checks that an item opening with a link with no text keeps the blank line
+after it; the write fuzz's known entry for it is gone; and three browser
+checks in `lists.spec.mjs` press Enter there in the three engines, leaving
+the new item empty, typing into it, and inside a quote.
+`docs/architecture/model.md` says how. `sw.js` goes to `v1.131`.
+tasks/enter-in-loose-item.md has the plan and the record.
+
+Also fills `1477fdf` into the previous entry's header.
