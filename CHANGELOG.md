@@ -12605,7 +12605,7 @@ break in a heading is a space. Each has its own task file.
 
 Also fills `70c8c60` into the previous entry's header.
 
-## 2026-12-08 — A list item opening with a quote keeps its bullet when the quote's first line is emptied
+## 2026-12-08 — 39080bb — A list item opening with a quote keeps its bullet when the quote's first line is emptied
 
 A list item whose first line is a quote, `- > one`, writes its bullet on the
 quote's first line. When that first paragraph was emptied — Enter at its
@@ -12621,3 +12621,19 @@ and an item nested in an item that opens such a quote goes with it; that has
 its own task file.
 
 Also fills `7011dbf` into the previous entry's header.
+
+## 2026-12-08 — The Safari checks gathered for the pass before 1.0
+
+Real Safari is not run by hand until the rewrite's last stage, before 1.0, as
+decided on 2026-10-17; but the last two fixes each ended by asking for a
+Safari run at once, in their own task files. Those checks now live in
+`tests/fixtures/safari-check.md`, a protocol in the form `hand-check.md` uses:
+the heading kept on one line and Shift+Enter in each kind of block, an input
+method's committing key, and a quote that opens a list item with its first
+line emptied. A change that needs Safari as shipped adds its check there
+from now on. `docs/REWRITE.md`'s stage 5 and `docs/architecture/tests.md`
+point to it. The one hand check owed outside both documents, opening and
+pasting an image whose alt text holds `&amp;` and a label holding `\]`, is
+now `hand-check.md`'s section 7.
+
+Also fills `39080bb` into the previous entry's header.

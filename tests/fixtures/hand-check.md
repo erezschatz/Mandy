@@ -179,6 +179,31 @@ vanishes and nothing becomes a heading. The file holds that line with no
 backslash in front of the `#` or the `:`, and the `p` line as `p` alone, with
 no backslash or spaces after it.*
 
+## 7. An entity in an image's alt text, and an escaped bracket in a label
+
+Closes the hand half of tasks/raw-spelling-alt-and-label.md, whose record
+left it to a real browser without a box. Any browser; say which. Opening this
+file is the first half: before `f91db21` a file holding either line below
+did not open. Start from a fresh copy: **File → Reload from disk, and
+discard.**
+
+An image whose alt holds an entity: ![a &amp; b](u), and a link whose label
+holds an escaped bracket: [z][a\]b] x.
+
+[a\]b]: /u
+
+*The paragraph above shows a broken-image placeholder, then a link `z`.*
+**Hover the link.** *It points at `/u`.*
+
+**Open this file in a text editor, select the paragraph above with its
+definition line, and copy it. Back in Mandy, click at the end of this
+paragraph, press Enter, and choose Insert → Paste markdown.** *The pasted
+paragraph shows the same placeholder and link, and the console stays empty.*
+
+**File → Save As… to the scratch file, and run the `diff`.** *The only added
+lines are the pasted paragraph and its definition, spelled as copied, with
+`&amp;` and `a\]b` as they were.*
+
 ## What to send back
 
 For each section: the browser and its version, and whether every italic line

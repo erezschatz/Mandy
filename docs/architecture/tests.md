@@ -373,6 +373,13 @@ shipped, quotes and blank lines through a real clipboard, a screen reader
 hearing a repeated message, and a document in daily use — and each section
 names the task file whose open box it closes.
 
+[tests/fixtures/safari-check.md](../../tests/fixtures/safari-check.md) is its
+twin for Safari as shipped, which is not run by hand until stage 5 of the
+rewrite ([docs/REWRITE.md](../REWRITE.md)). A change whose real verification
+only the shipping Safari can give — its own input methods, its own keyboard
+handling — adds a section there, naming its task file, instead of asking for
+the run when it lands; stage 5's pass runs the whole file.
+
 [front/input-check.html](../../front/input-check.html) is TODO 3.1's, and it is the
 one the rewrite's riskiest stage is measured by: does an engine send a
 `beforeinput` for each thing a keystroke means, is it cancelable, what does

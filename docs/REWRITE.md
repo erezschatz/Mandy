@@ -6239,6 +6239,12 @@ table's. Each line says where it stands — *done and tested*, *done, untested*,
     in Safari stand. A step whose hand run named Safari before this date is
     complete without it.
 
+    **What the pass runs is collected as it is asked for**, in
+    [tests/fixtures/safari-check.md](../tests/fixtures/safari-check.md),
+    started 2026-12-08: a change whose real verification is Safari as shipped
+    adds its check there, in the protocol form `hand-check.md` uses, rather
+    than asking for it at the time.
+
 ## What is accepted
 
 - **The core is owned forever.** execCommand gave IME, mobile keyboards and
