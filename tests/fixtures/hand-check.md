@@ -226,6 +226,27 @@ or `insertParagraph null`, and nothing red.*
 **File → Save As… to the scratch file, and run the `diff`.** *It saves with no
 error, and the only added lines hold `one` and `two`.*
 
+## 9. An input method in a code block
+
+Closes the hand half of tasks/composition-in-code-block.md: Playwright drives
+a composition through Chromium's DevTools protocol, not a real input method.
+Needs a Japanese input method (System Settings → Keyboard → Input Sources),
+or any other that composes. Run it in Chrome and Firefox; Safari's run waits
+for tests/fixtures/safari-check.md.
+
+```
+code here
+```
+
+**Click at the end of `code here` in the block above, switch to the
+Japanese input method, type `kana`, press Space to convert, and press Enter
+to commit.** *The block shows a converted word after `code here`, and the
+console stays empty.*
+
+**Switch back, File → Save As… to the scratch file, and run the `diff`.**
+*The only changed line is `code here`, now followed by that word, inside the
+fence.*
+
 ## What to send back
 
 For each section: the browser and its version, and whether every italic line

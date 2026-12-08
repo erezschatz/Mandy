@@ -2020,3 +2020,20 @@ an input nobody has yet been seen to send; the hand run in section 8 is what
 would show whether it is wanted.
 
 Source: [tasks/typed-newline-throws.md](../tasks/typed-newline-throws.md)
+
+## D124 · 2026-12-08 · A refused composition is taken off the screen
+
+**Decision** — When the model refuses a composition's edit,
+`modelInputCompositionEnd` draws the block again as the model holds it,
+removing the composed text, and announces nothing.
+**Rejected** — Returning as before, which leaves the composed text on screen
+over a model that does not hold it, so the document looks saved with text a
+save drops.
+**Why** — It was this task's fault in another block: the code block's
+refusal was exactly that silent loss. The rule that a refused edit leaves
+model and screen agreeing was set by
+[typed-newline-throws.md](typed-newline-throws.md) for typed lines, and a
+composition is the one edit the engine writes before the model is asked, so
+it is the one place a refusal needs a redraw.
+
+Source: [tasks/composition-in-code-block.md](../tasks/composition-in-code-block.md)

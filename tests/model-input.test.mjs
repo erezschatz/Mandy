@@ -29,7 +29,7 @@ export default async function run(check) {
     quote = null, quoteToggle = { block: {} }, settle = true,
     image = null, dialog = null, imageSet = { from: 0, to: 1 },
     below = null, cut = "from the model", tableResult = { at: { block: {}, offset: 0 } }, inserted = { table: {}, at: { block: {}, offset: 0 } },
-    lands = true,
+    lands = true, sourceText = "", rerenders = true,
   } = {}) => {
     const calls = {
       splice: [], rerender: [], render: [], announced: [], sourceSplice: [],
@@ -136,9 +136,10 @@ export default async function run(check) {
           calls.inserted.push({ block: b, offset, blocks });
           return lands ? { block: b, offset } : null;
         },
+        // A case whose block owns no element says `rerenders: false`.
         modelRerenderBlock: (root, b, parser, sel) => {
           calls.rerender.push({ block: b, selection: sel });
-          return editor;
+          return rerenders ? editor : null;
         },
         modelRender: (root, d, parser, sel) => calls.render.push({ doc: d, selection: sel }),
         modelDomBlockAt: () => range && range.shift(),
@@ -212,6 +213,8 @@ export default async function run(check) {
         modelElementFor: () => editor,
         modelDomText: () => domText,
         modelBlockText: () => blockText,
+        // A source-bearing block's body, which its `<pre>` draws.
+        modelSourceText: () => sourceText,
         // A drag records its source from the live selection, so a case that
         // drags has to have one. `collapsed: false` is the whole of what both
         // `modelInputDragStart` and `modelInputSpan` ask it.
@@ -909,6 +912,61 @@ export default async function run(check) {
       r.calls.splice.length === 1 && r.calls.splice[0].from === 3 &&
         r.calls.splice[0].to === 4 && r.calls.splice[0].text === "é");
     check("and joins the undo step before it", r.calls.joined === 1);
+  }
+
+  {
+    // A code block holds source and no inline tree, so its text is its body
+    // (tasks/composition-in-code-block.md): read as inline text it was "",
+    // the whole block looked composed, the splice refused, and the composed
+    // text never reached the model.
+    const target = { id: 8 };
+    const r = rig({ source: true, range: [here(target, 0), here(target, 0)], sourceText: "h x\n", blockText: "", domText: "h xab\n" });
+    r.api.modelInputCompositionStart();
+    r.api.modelInputCompositionEnd();
+    check(`a composition in a code block goes to its source, as the difference alone (${JSON.stringify(r.calls.sourceSplice[0])})`,
+      r.calls.sourceSplice.length === 1 && r.calls.sourceSplice[0].from === 3 && r.calls.sourceSplice[0].to === 3 &&
+        r.calls.sourceSplice[0].text === "ab" && r.calls.splice.length === 0 && r.calls.announced.length === 1);
+
+    const crs = { id: 9 };
+    const c = rig({ source: true, range: [here(crs, 0), here(crs, 0)], sourceText: "a\n", blockText: "", domText: "ax\r\ny\n" });
+    c.api.modelInputCompositionStart();
+    c.api.modelInputCompositionEnd();
+    check("and its CRs are made newlines, as typed text's are there",
+      c.calls.sourceSplice.length === 1 && c.calls.sourceSplice[0].text === "x\ny");
+
+    // Refused, the composed text is on screen with nothing under it: the
+    // block is drawn again as the model holds it, and nothing is announced.
+    const no = { id: 10 };
+    const n = rig({ splice: null, range: [here(no, 0), here(no, 0)] });
+    n.api.modelInputCompositionStart();
+    n.api.modelInputCompositionEnd();
+    check("a refused composition redraws its block and announces nothing",
+      n.calls.splice.length === 1 && n.calls.rerender.length === 1 && n.calls.announced.length === 0);
+    const bare = { id: 11 };
+    const b = rig({ splice: null, rerenders: false, range: [here(bare, 0), here(bare, 0)] });
+    b.api.modelInputCompositionStart();
+    b.api.modelInputCompositionEnd();
+    check("and one whose block owns no element redraws the document",
+      b.calls.rerender.length === 1 && b.calls.render.length === 1 && b.calls.announced.length === 0);
+
+    // A U+00A0 the code body holds is compared as itself, not taken for the
+    // start of the composition and written over with a space.
+    const nb = { id: 12 };
+    const t = rig({ source: true, range: [here(nb, 0), here(nb, 0)], sourceText: "a\u00A0b x\n", blockText: "", domText: "a\u00A0b xab\n" });
+    t.api.modelInputCompositionStart();
+    t.api.modelInputCompositionEnd();
+    check(`a composition after a U+00A0 in a code body touches only what it composed (${JSON.stringify(t.calls.sourceSplice[0])})`,
+      t.calls.sourceSplice.length === 1 && t.calls.sourceSplice[0].from === 5 && t.calls.sourceSplice[0].to === 5 &&
+        t.calls.sourceSplice[0].text === "ab");
+
+    // In a paragraph a held space is drawn as U+00A0 over the model's space,
+    // and is no difference.
+    const held = { id: 13 };
+    const h = rig({ range: [here(held, 0), here(held, 0)], blockText: "a b ", domText: "a b\u00A0X" });
+    h.api.modelInputCompositionStart();
+    h.api.modelInputCompositionEnd();
+    check(`a held space drawn as U+00A0 in a paragraph is not rewritten (${JSON.stringify(h.calls.splice[0])})`,
+      h.calls.splice.length === 1 && h.calls.splice[0].from === 4 && h.calls.splice[0].to === 4 && h.calls.splice[0].text === "X");
   }
 
   // --- slice 5: paste and drop ---------------------------------------------

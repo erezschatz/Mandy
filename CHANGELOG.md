@@ -12638,7 +12638,7 @@ now `hand-check.md`'s section 7.
 
 Also fills `39080bb` into the previous entry's header.
 
-## 2026-12-08 — Text arriving with a line ending in it is saved
+## 2026-12-08 — `c0cde64` — Text arriving with a line ending in it is saved
 
 Text that arrived as one insertion with a line ending inside it — from
 dictation or a text replacement, most likely, though neither is measured —
@@ -12677,3 +12677,28 @@ says so. Erez chose that. `sw.js` goes to `v1.129`.
 tasks/typed-newline-throws.md has the plan, the decision and the record.
 
 Also fills `f37531a` into the previous entry's header.
+
+## 2026-12-08 — Text an input method composes in a code block is saved
+
+Text composed by an input method inside a code block — Japanese, Chinese or
+Korean, or a dead key where the browser composes one — showed on screen and
+never reached the document, so a save wrote the block without it, in every
+browser. At a composition's end the editor compares what the block shows
+with what the document holds, and it read a code block's text as if it were
+a paragraph's, which a code block does not have; the whole block looked
+newly typed, and the edit was refused. It now reads the code block's own
+text, and the composed text goes in as typing in a code block already does.
+A composition the document refuses for any other reason is now taken off
+the screen too, rather than left showing text that will not be saved. And a
+non-breaking space already in the document, in a code block or a paragraph,
+is no longer turned into a plain space by a composition beside it.
+`docs/architecture/model.md` says how a composition reads a code block.
+
+The `model-input` suite checks it, a new browser spec,
+`code-block-composition.spec.mjs`, composes into a fenced and an indented
+code block in Chromium, and Firefox's code-block case in
+`typed-lines.spec.mjs` no longer fails. `hand-check.md` gains section 9, a
+real input method in a code block in Chrome and Firefox. `sw.js` goes to
+`v1.130`. tasks/composition-in-code-block.md has the plan and the record.
+
+Also fills `c0cde64` into the previous entry's header.

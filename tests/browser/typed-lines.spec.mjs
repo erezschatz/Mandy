@@ -26,18 +26,15 @@ async function listen(page) {
   });
 }
 
-for (const [where, src, locator, want, composed] of [
+for (const [where, src, locator, want] of [
   ["a paragraph", "h x\n", "#editor p", "h xone\ntwo\n"],
   ["a setext heading", "h x\n===\n", "#editor h1", "h xone\ntwo\n===\n"],
   ["an ATX heading, which stays one line", "# h x\n", "#editor h1", "# h xone two\n"],
-  // A composition in a code block never reaches the model, newline or not,
-  // in any engine: tasks/composition-in-code-block.md. Firefox delivers this
-  // insertion as one, so there it fails until that fix lands.
-  ["a fenced code block, as two lines of its body", "```\nh x\n```\n", "#editor pre", "```\nh xone\ntwo\n```\n",
-    "tasks/composition-in-code-block.md"],
+  // Firefox delivers this insertion as a composition, which in a code block
+  // reaches the model since tasks/composition-in-code-block.md.
+  ["a fenced code block, as two lines of its body", "```\nh x\n```\n", "#editor pre", "```\nh xone\ntwo\n```\n"],
 ]) {
-  test(`text inserted with a line ending into ${where} is saved`, async ({ page, browserName }, info) => {
-    test.fail(!!composed && browserName === "firefox", composed);
+  test(`text inserted with a line ending into ${where} is saved`, async ({ page }, info) => {
     await open(page, src);
     await page.locator(locator).first().click();
     await page.keyboard.press(LINE_END);

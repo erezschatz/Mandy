@@ -1530,20 +1530,31 @@ function modelInputCompositionEnd() {
 
   const el = modelElementFor(editor, block);
   if (!el) return;
-  // Read as the model holds it: the DOM builder draws a space that would
-  // collapse as U+00A0 (`modelHoldSpaces`), and diffing that against the
-  // model's plain space would rewrite text the composition never touched.
-  const now = modelDomText(el).replace(/\u00A0/g, " ");
-  const was = modelBlockText(block);
+  // A code block holds source and no inline tree, so its text is its body,
+  // which is what its `<pre>` draws (tasks/composition-in-code-block.md):
+  // read as inline text it was "", and the whole block looked composed.
+  const source = modelBearsSource(block);
+  const was = source ? modelSourceText(block) : modelBlockText(block);
+  const now = modelDomText(el);
   if (now === was) return;
 
+  // Compared with U+00A0 read as a space on both sides: the DOM builder draws
+  // a space that would collapse as U+00A0 (`modelHoldSpaces`), and comparing
+  // that with the model's plain space would rewrite text the composition
+  // never touched. Both sides are mapped, not the screen's alone, so a real
+  // U+00A0 the model holds — in a code body, which holds no spaces — matches
+  // itself rather than ending the common run there. The composed text is
+  // taken from the screen as drawn; the splices make a typed U+00A0 a space.
+  const nowKey = now.replace(/\u00A0/g, " ");
+  const wasKey = was.replace(/\u00A0/g, " ");
+  if (nowKey === wasKey) return;
   let head = 0;
-  while (head < now.length && head < was.length && now[head] === was[head]) head += 1;
+  while (head < nowKey.length && head < wasKey.length && nowKey[head] === wasKey[head]) head += 1;
   let tail = 0;
   while (
-    tail < now.length - head &&
-    tail < was.length - head &&
-    now[now.length - 1 - tail] === was[was.length - 1 - tail]
+    tail < nowKey.length - head &&
+    tail < wasKey.length - head &&
+    nowKey[nowKey.length - 1 - tail] === wasKey[wasKey.length - 1 - tail]
   ) tail += 1;
 
   const inserted = now.slice(head, now.length - tail);
@@ -1552,12 +1563,20 @@ function modelInputCompositionEnd() {
   // over a whole string inserted at once — lands as typed text holding one
   // does (tasks/typed-newline-throws.md): what it replaced goes, then the
   // lines land as Paste without formatting lands them.
-  if (/[\r\n]/.test(inserted) && !modelBearsSource(block)) {
+  if (/[\r\n]/.test(inserted) && !source) {
     modelInputLandLines(doc, block, head, was.length - tail, inserted, "insertCompositionText", rewrites);
     return;
   }
-  const offset = modelInlineSplice(block, head, was.length - tail, inserted);
-  if (offset === null) return;
+  const offset = source
+    ? modelSourceSplice(block, head, was.length - tail, inserted.replace(/\r\n?/g, "\n"), md)
+    : modelInlineSplice(block, head, was.length - tail, inserted);
+  // Refused: the composition's text is on screen with nothing under it, so the
+  // block is drawn again as the model holds it. Nothing changed, so nothing is
+  // announced.
+  if (offset === null) {
+    if (!modelRerenderBlock(editor, block, md, { block, offset: head })) modelRender(editor, doc, md, { block, offset: head });
+    return;
+  }
   modelRerenderBlock(editor, block, md, { block, offset });
   // A composition that replaced text the model already held is rewriting what
   // was just typed — the press-and-hold accent turning `e` into `é` — so it

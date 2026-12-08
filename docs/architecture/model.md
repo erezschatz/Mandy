@@ -655,7 +655,12 @@ owns the one text node under the caret and **nothing re-renders** — a render
 during composition takes that node away from the IME, which is how CJK input
 breaks outright. On `compositionend` the block's DOM text is diffed against the
 model's and the difference applied as one edit, which is also one undo step for
-one composed word.
+one composed word. In a code block the model's side is its source body,
+`modelSourceText`, which is what its `<pre>` draws, and the difference goes to
+`modelSourceSplice`; read as inline text, a code block's was `""`, and every
+composition in one was refused. A refused composition draws its block again
+as the model holds it, since the composed text is on screen with nothing
+under it, and announces nothing.
 
 ### Structure
 
