@@ -99,7 +99,7 @@ export default function run(check) {
     sniffTableConvention, formatMarkdownTable, modelCellBlocks,
     modelInsertTable, modelTableInsertRow, modelTableDeleteRow, modelTableInsertColumn, modelTableDeleteColumn,
     modelTableAlign, modelTableAlignment, modelTableDelete, modelTableRows, modelTableCellBeside, modelTableCellBelow,
-    modelDocumentMarkdown, modelGapIds, modelVerifyWrite, modelJoinCarry,
+    modelDocumentMarkdown, modelGapIds, modelVerifyWrite, modelJoinCarry, modelRemoveBlock,
   } = loadSource(
     // markdown-style.js comes first because model.js calls into it: slice 3's
     // step 5 re-wraps an edited block with `wrapMarkdownLine` and reads
@@ -135,7 +135,7 @@ export default function run(check) {
       " sniffTableConvention, formatMarkdownTable, modelCellBlocks," +
       " modelInsertTable, modelTableInsertRow, modelTableDeleteRow, modelTableInsertColumn, modelTableDeleteColumn," +
       " modelTableAlign, modelTableAlignment, modelTableDelete, modelTableRows, modelTableCellBeside, modelTableCellBelow," +
-      " modelDocumentMarkdown, modelGapIds, modelVerifyWrite, modelJoinCarry };",
+      " modelDocumentMarkdown, modelGapIds, modelVerifyWrite, modelJoinCarry, modelRemoveBlock };",
   );
 
   // The app's own parser configuration, not a bare one: `math` and
@@ -5143,15 +5143,14 @@ export default function run(check) {
       check(`${label} (${JSON.stringify(got)})`, got === want);
     }
 
-    // A landing whose chain was never recorded, a quote four columns in. An
-    // older fault this does not fix, and what is pinned is that it does not
-    // move it: with no `>` in the landing chain the item's indent is all that
-    // keeps a pasted list in the list, so it is still applied. The second, a
-    // quote opening an item, pinned the same way until TODO 1.18 recorded its
-    // chain: the fence now lands in the quote, behind its `>`.
+    // A quote four columns in, under a nested item, whose chain went
+    // unrecorded until tasks/quote-under-nested-item.md: the list lands in
+    // the quote, behind its `>`, as it does in a quote two columns in. The
+    // second, a quote opening an item, was pinned the same way until TODO
+    // 1.18 recorded its chain: the fence now lands in the quote too.
     const deep = paste("- a\n  - b\n\n    > one two\n", "x\n\n- p\n- q\n\ny", 2).markdown;
-    check(`a list pasted beside a quote with no recorded chain stays in its item (${JSON.stringify(deep)})`,
-      deep === "- a\n  - b\n\n    > onex\n\n    - p\n    - q\n\ny two\n");
+    check(`a list pasted into a quote four columns in lands in the quote (${JSON.stringify(deep)})`,
+      deep === "- a\n  - b\n\n    > onex\n    >\n    > - p\n    > - q\n    >\n    > y two\n");
     const opening = paste("- > one two\n", "A\n\n```\nf\n```\n\nC").markdown;
     check(`and a fence pasted into a quote opening an item (${JSON.stringify(opening)})`,
       opening === "- > oneA\n  >\n  > ```\n  > f\n  > ```\n  >\n  > C two\n");
@@ -7735,6 +7734,256 @@ export default function run(check) {
         const merged = modelMergeBlocks(doc, leaves[0], leaves[1]);
         check(`a join that would carry a nested list out of a quote is refused (${refused}, ${merged}), and the file is unchanged: ${JSON.stringify(modelDocumentMarkdown(doc, md))}`,
           refused && merged === null && modelDocumentMarkdown(doc, md) === "- > a\n- b\n  - c\n");
+      }
+      // A quote under a nested item stands four or more columns in, and its
+      // chain is read all the same (tasks/quote-under-nested-item.md): a
+      // character typed in it is written and reads back, where the write
+      // threw, and the file untouched is written back byte for byte.
+      for (const [label, src, text, want] of [
+        ["a list item", "- a\n  - b\n\n    > - x\n    >   - y\n", "y", "- a\n  - b\n\n    > - x\n    >   - yQ\n"],
+        ["a numbered item", "- a\n  - b\n\n    > 1. x\n    > 2. z\n", "z", "- a\n  - b\n\n    > 1. x\n    > 2. zQ\n"],
+        ["a heading", "- a\n  - b\n\n    > # x\n", "x", "- a\n  - b\n\n    > # xQ\n"],
+        ["a quote in it", "- a\n  - b\n\n    > > x\n", "x", "- a\n  - b\n\n    > > xQ\n"],
+        ["a paragraph of two lines", "- a\n  - b\n\n    > x\n    > z\n", "x\nz", "- a\n  - b\n\n    > xQ\n    > z\n"],
+        ["a list item under a numbered item", "1. a\n   1. b\n\n      > - x\n", "x", "1. a\n   1. b\n\n      > - xQ\n"],
+        ["a list item under an item its line opens", "- - b\n\n    > - x\n", "x", "- - b\n\n    > - xQ\n"],
+        // markdown-it continues an open quote on any line whose first
+        // non-blank is a `>`, however far in, and the chain is read there too.
+        ["a list item on a quote line further in than its first", "- a\n  - b\n\n    > - x\n        >   - y\n", "y", "- a\n  - b\n\n    > - x\n        >   - yQ\n"],
+        ["a list item on a quote line further in, at the top level", "> - x\n    >   - y\n", "y", "> - x\n    >   - yQ\n"],
+        ["a list in a quote in it", "- a\n  - b\n\n    > - x\n    >\n    >   > - y\n    >   >   - z\n", "z", "- a\n  - b\n\n    > - x\n    >\n    >   > - y\n    >   >   - zQ\n"],
+      ]) {
+        let out = "";
+        const untouched = modelDocumentMarkdown(parse(src), md);
+        const kept = verdict(src, undefined, (doc) => {
+          const leaf = modelFlatten(doc).filter((b) => b.inlines).find((b) => modelInlineText(b.inlines) === text);
+          modelInlineSplice(leaf, 1, 1, "Q");
+          try { out = modelDocumentMarkdown(doc, md); } catch (error) { out = error.message; }
+        });
+        check(`a character typed in ${label} in a quote under a nested item, written ${JSON.stringify(out)}, reads back as drawn (${shown(kept)}), and the file untouched is written as read`,
+          out === want && kept === null && untouched === src);
+      }
+      // A move carries a quote by its chain: the indent in front of its `>`
+      // moves, and the markers inside it, counted from its own column, stay.
+      // A fence under a quote the move is inside moves behind the `>`.
+      const moveAt = (fn) => (doc) => {
+        const leaf = modelFlatten(doc).filter((b) => b.inlines).find((b) => modelInlineText(b.inlines) === "b");
+        fn(doc, leaf.parent, md);
+      };
+      for (const [label, src, edit, want] of [
+        ["Tab on an item holding a quote", "- a\n- b\n\n  > x\n  > z\n", moveAt(modelIndentItem), "- a\n  - b\n\n    > x\n    > z\n"],
+        ["Tab on an item holding a quoted list", "- a\n- b\n\n  > - x\n  >   - y\n", moveAt(modelIndentItem), "- a\n  - b\n\n    > - x\n    >   - y\n"],
+        ["Shift+Tab on an item holding a quoted list", "- a\n  - b\n\n    > - x\n    >   - y\n", moveAt(modelOutdentItem), "- a\n- b\n\n  > - x\n  >   - y\n"],
+        ["Shift+Tab on an item holding a quote in a quote", "- a\n  - b\n\n    > > x\n    > > - y\n", moveAt(modelOutdentItem), "- a\n- b\n\n  > > x\n  > > - y\n"],
+        ["Tab on an item holding a quoted fence", "- a\n- b\n\n  > ```\n  > f\n  > ```\n", moveAt(modelIndentItem), "- a\n  - b\n\n    > ```\n    > f\n    > ```\n"],
+        ["Tab on an item holding a fence, in a quote", "> - a\n> - b\n>\n>   ```\n>   x\n>   ```\n", moveAt(modelIndentItem), "> - a\n>   - b\n>\n>     ```\n>     x\n>     ```\n"],
+        ["Shift+Tab on an item holding a fence, in a quote", "> - a\n>   - b\n>\n>     ```\n>     x\n>     ```\n", moveAt(modelOutdentItem), "> - a\n> - b\n>\n>   ```\n>   x\n>   ```\n"],
+        ["a join carrying a quoted list", "- a\n  - b\n\n    > - x\n    >   - y\n", joinAt("b"), "- ab\n  > - x\n  >   - y\n"],
+        ["a join carrying a quote out to the top level", "p\n\n- b\n\n  > x\n", joinAt("b"), "pb\n\n> x\n"],
+        ["a join carrying a quoted fence", "- a\n  - b\n\n    > ```\n    > f\n    > ```\n", joinAt("b"), "- ab\n  > ```\n  > f\n  > ```\n"],
+        // A tab in front of a quote or a marker takes a two-column move in
+        // spaces behind it: a whole tab moved it four, and it read as code.
+        ["Tab on an item holding a quote indented with a tab", "- a\n- b\n\n\t> x\n", moveAt(modelIndentItem), "- a\n  - b\n\n\t  > x\n"],
+        ["Tab on an item holding a quoted list indented with a tab", "- a\n- b\n\n\t> - x\n", moveAt(modelIndentItem), "- a\n  - b\n\n\t  > - x\n"],
+        // And back out by the same rule: the tabs that still fit, then
+        // spaces, so the quote lands at the item's content column.
+        ["Shift+Tab on an item holding a quote indented with a tab", "- a\n  - b\n\n\t> x\n", moveAt(modelOutdentItem), "- a\n- b\n\n  > x\n"],
+        ["Shift+Tab on an item holding a quote indented with a tab and spaces", "- a\n  - b\n\n\t  > x\n", moveAt(modelOutdentItem), "- a\n- b\n\n\t> x\n"],
+        ["Shift+Tab on an item holding a quoted list indented with a tab and spaces", "- a\n  - b\n\n\t  > - x\n", moveAt(modelOutdentItem), "- a\n- b\n\n\t> - x\n"],
+        ["Shift+Tab on a numbered item holding a quote indented with a tab", "1. a\n   1. b\n\n\t   > x\n", moveAt(modelOutdentItem), "1. a\n2. b\n\n\t> x\n"],
+        ["a join carrying a quote indented with a tab and spaces", "- a\n  - b\n\n\t  > x\n", joinAt("b"), "- ab\n\t> x\n"],
+        ["a join carrying a quote indented with a tab to the top level", "p\n\n- b\n\n\t> x\n", joinAt("b"), "pb\n\n  > x\n"],
+        // Behind an outer quote's `>` the stops still count from the line's
+        // start, and the same rebuild moves the quote.
+        ["in a quote, Shift+Tab on an item holding a tab-indented quote", "> - a\n>   - b\n>\n> \t\t> x\n", moveAt(modelOutdentItem), "> - a\n> - b\n>\n> \t  > x\n"],
+        ["in a quote, Shift+Tab on an item holding a tab-indented quoted list", "> - a\n>   - b\n>\n> \t\t> - x\n", moveAt(modelOutdentItem), "> - a\n> - b\n>\n> \t  > - x\n"],
+        ["in a quote, Shift+Tab on a numbered item holding a tab-indented quote", "> 1. a\n>    1. b\n>\n> \t\t > x\n", moveAt(modelOutdentItem), "> 1. a\n> 2. b\n>\n> \t  > x\n"],
+        ["in a quote, a join carrying a tab-indented quote", "> - a\n>   - b\n>\n> \t\t> x\n", joinAt("b"), "> - ab\n>\n> \t  > x\n"],
+        // A table is written from where it stands once moved.
+        ["Tab on an item holding a table", "- a\n- b\n\n  | x | y |\n  |---|---|\n  | 1 | 2 |\n", moveAt(modelIndentItem), "- a\n  - b\n\n    | x | y |\n    |---|---|\n    | 1 | 2 |\n"],
+        ["Tab on an item holding a quoted table", "- a\n- b\n\n  > | x | y |\n  > |---|---|\n  > | 1 | 2 |\n", moveAt(modelIndentItem), "- a\n  - b\n\n    > | x | y |\n    > |---|---|\n    > | 1 | 2 |\n"],
+        ["Shift+Tab on an item holding a table", "- a\n  - b\n\n    | x | y |\n    |---|---|\n    | 1 | 2 |\n", moveAt(modelOutdentItem), "- a\n- b\n\n  | x | y |\n  |---|---|\n  | 1 | 2 |\n"],
+        // Switching a list's kind and taking an item out of its list move
+        // what it holds through the same shift.
+        ["a list holding a quote switched to numbers", "- b\n\n  > x\n  > - y\n", (doc) => modelSwitchList(doc, doc.blocks[0], true, md), "1. b\n\n   > x\n   > - y\n"],
+        ["a list in a quote holding a fence switched to numbers", "> - b\n>\n>   ```\n>   f\n>   ```\n", (doc) => modelSwitchList(doc, doc.blocks[0].children[0], true, md), "> 1. b\n>\n>    ```\n>    f\n>    ```\n"],
+        ["an item holding a quote taken out of its list", "- b\n\n  > x\n  > - y\n", (doc) => modelUnwrapItems(doc, doc.blocks[0], [doc.blocks[0].children[0]], md), "b\n\n> x\n> - y\n"],
+      ]) {
+        let out = "";
+        const kept = verdict(src, undefined, (doc) => {
+          edit(doc);
+          try { out = modelDocumentMarkdown(doc, md); } catch (error) { out = error.message; }
+        });
+        check(`${label}, written ${JSON.stringify(out)}, reads back as drawn (${shown(kept)})`, out === want && tightnessOnly(kept));
+      }
+      // A move that would carry a code block in a quote whose lines hold a
+      // tab in their indent does nothing (modelMoveCodeTabbed, chosen by
+      // Erez on 2026-12-08): past its container's column the indent is the
+      // code's text, and where the parser puts that column behind a `>` no
+      // shift here reproduces in every shape.
+      for (const [label, src, edit] of [
+        ["Shift+Tab, a fence with a tab in its code", "> - a\n>   - b\n>     ```\n>     \tx\n>     ```\n", moveAt(modelOutdentItem)],
+        ["a join, a fence with a tab in its code", "> - a\n>   - b\n>     ```\n>     \tx\n>     ```\n", joinAt("b")],
+        ["Tab, a fence with a tab in its code", "> - a\n> - b\n>   ```\n>   \tx\n>   ```\n", moveAt(modelIndentItem)],
+        ["Shift+Tab, indented code with a tab in it", "> - a\n>   - b\n>\n>         \tcode\n", moveAt(modelOutdentItem)],
+        ["Shift+Tab, a fence whose code starts with a tab and `>`", "> - a\n>   - b\n>     ```\n>     \t> x\n>     ```\n", moveAt(modelOutdentItem)],
+        ["a join, a fence whose line's indent starts with a tab", "> - a\n>   - b\n>     ```\n> \t  \tx\n>     ```\n", joinAt("b")],
+        ["Tab, a fence whose line's indent is two tabs", "> - a\n> - b\n>   ```\n> \t\tx\n>   ```\n", moveAt(modelIndentItem)],
+        ["Shift+Tab, a fence behind a `>` and a tab", "> - a\n>   - b\n>\n>     ```\n>\t  \tx\n>     ```\n", moveAt(modelOutdentItem)],
+        ["Shift+Tab, a fence behind two `>`", "> > - a\n> >   - b\n> >\n> >     ```\n> > \t  \tx\n> >     ```\n", moveAt(modelOutdentItem)],
+        ["Tab, a fence in a quote indented with a tab", "> - a\n> - b\n>\n> \t> ```\n> \t> f\n> \t> ```\n", moveAt(modelIndentItem)],
+        ["a switch to numbers, a fence with a tab in its code", "> - b\n>   ```\n>   \tx\n>   ```\n", (doc) => modelSwitchList(doc, doc.blocks[0].children[0], true, md)],
+        ["taking the item out of its list, a fence with a tab in its code", "> - b\n>   ```\n>   \tx\n>   ```\n", (doc) => modelUnwrapItems(doc, doc.blocks[0].children[0], [doc.blocks[0].children[0].children[0]], md)],
+      ]) {
+        const doc = parse(src);
+        edit(doc);
+        const out = modelDocumentMarkdown(doc, md);
+        check(`in a quote, ${label}, does nothing: ${JSON.stringify(out)}`, out === src);
+      }
+      // A quoted fence with no tab in its indent still moves.
+      {
+        const doc = parse("> - a\n> - b\n>   ```\n>   x\n>   ```\n");
+        moveAt(modelIndentItem)(doc);
+        const out = modelDocumentMarkdown(doc, md);
+        check(`in a quote, Tab on an item holding a fence with no tab moves it: ${JSON.stringify(out)}`, out === "> - a\n>   - b\n>     ```\n>     x\n>     ```\n");
+      }
+      // A list's new head renumbered to a narrower number keeps the old width
+      // in its pad when it holds such a code block, so the code does not move
+      // (modelRenumberItem); with no tab, the code moves with the number.
+      {
+        const tabbed = "> > 9.\n> > 10. b\n> >\n> >     ```\n> > \t  \tx\n> >     ```\n";
+        for (const [label, src, edit, want] of [
+          ["Enter on an empty first item renumbering one holding a tabbed fence", tabbed,
+            (doc) => modelEmptyItemKey(doc, modelFlatten(doc).find((b) => b.kind === "item"), md, false),
+            "> > 9.  b\n> >\n> >     ```\n> > \t  \tx\n> >     ```\n"],
+          ["Backspace on an empty first item renumbering one holding a tabbed fence", tabbed,
+            (doc) => modelEmptyItemKey(doc, modelFlatten(doc).find((b) => b.kind === "item"), md, true),
+            "> > 9.  b\n> >\n> >     ```\n> > \t  \tx\n> >     ```\n"],
+          ["taking the first item out renumbering one holding a tabbed fence", "> > 9. a\n> > 10. b\n> >\n> >     ```\n> > \t  \tx\n> >     ```\n",
+            (doc) => { const item = modelFlatten(doc).find((b) => b.kind === "item"); modelUnwrapItems(doc, item.parent, [item], md); },
+            "> > a\n> >\n> > 9.  b\n> >\n> >     ```\n> > \t  \tx\n> >     ```\n"],
+          ["Enter on an empty first item renumbering one holding a fence with no tab", "> 9.\n> 10. b\n>\n>     ```\n>     x\n>     ```\n",
+            (doc) => modelEmptyItemKey(doc, modelFlatten(doc).find((b) => b.kind === "item"), md, false),
+            "> 9. b\n>\n>    ```\n>    x\n>    ```\n"],
+          // A wider number is not written: the list starts at the number
+          // kept, so the screen shows what the file reads back. The pad is
+          // spaces up to four and leading zeros past them, since five spaces
+          // read the item's text as code; a marker alone on its line keeps no
+          // pad, so it is zeros only. A list under a paragraph line still
+          // starts at 1.
+          ["Enter on an empty first item that would widen the number over a tabbed fence", "> > 10.\n> > 9. b\n> >\n> >    ```\n> > \t \tx\n> >    ```\n",
+            (doc) => modelEmptyItemKey(doc, modelFlatten(doc).find((b) => b.kind === "item"), md, false), "> > 9. b\n> >\n> >    ```\n> > \t \tx\n> >    ```\n"],
+          ["taking the first item out, widening the number over a tabbed fence", "> > 10. a\n> > 9. b\n> >\n> >    ```\n> > \t \tx\n> >    ```\n",
+            (doc) => { const item = modelFlatten(doc).find((b) => b.kind === "item"); modelUnwrapItems(doc, item.parent, [item], md); }, "> > a\n> >\n> > 9. b\n> >\n> >    ```\n> > \t \tx\n> >    ```\n"],
+          ["taking the first item out, the pad reaching five spaces over a tabbed fence, zeros instead", "> > 9. a\n> > 10.    b\n> >\n> >        ```\n> > \t     \tx\n> >        ```\n",
+            (doc) => { const item = modelFlatten(doc).find((b) => b.kind === "item"); modelUnwrapItems(doc, item.parent, [item], md); }, "> > a\n> >\n> > 09.    b\n> >\n> >        ```\n> > \t     \tx\n> >        ```\n"],
+          ["Enter on an empty first item, the pad reaching five spaces over a tabbed fence, zeros instead", "> > 9.\n> > 10.    b\n> >\n> >        ```\n> > \t     \tx\n> >        ```\n",
+            (doc) => modelEmptyItemKey(doc, modelFlatten(doc).find((b) => b.kind === "item"), md, false), "> > 09.    b\n> >\n> >        ```\n> > \t     \tx\n> >        ```\n"],
+          ["taking the first item out of `1.`, `100.   b` over a tabbed fence", "> > 1. a\n> > 100.   b\n> >\n> >        ```\n> > \t     \tx\n> >        ```\n",
+            (doc) => { const item = modelFlatten(doc).find((b) => b.kind === "item"); modelUnwrapItems(doc, item.parent, [item], md); }, "> > a\n> >\n> > 01.    b\n> >\n> >        ```\n> > \t     \tx\n> >        ```\n"],
+          ["taking the first item out of `1.`, `10000. b` over a tabbed fence", "> > 1. a\n> > 10000. b\n> >\n> >        ```\n> > \t     \tx\n> >        ```\n",
+            (doc) => { const item = modelFlatten(doc).find((b) => b.kind === "item"); modelUnwrapItems(doc, item.parent, [item], md); }, "> > a\n> >\n> > 01.    b\n> >\n> >        ```\n> > \t     \tx\n> >        ```\n"],
+          ["removing the first item of a list under a paragraph line, the pad reaching five spaces over a tabbed fence", "> > p\n> > 1. a\n> > 10.    b\n> >\n> >        ```\n> > \t     \tx\n> >        ```\n",
+            (doc) => modelRemoveBlock(doc, modelFlatten(doc).find((b) => b.kind === "item")), "> > p\n> > 01.    b\n> >\n> >        ```\n> > \t     \tx\n> >        ```\n"],
+          ["taking the first item out over a marker alone on its line above a tabbed fence", "> > 9. a\n> > 10.\n> >        ```\n> > \t     \tx\n> >        ```\n",
+            (doc) => { const item = modelFlatten(doc).find((b) => b.kind === "item"); modelUnwrapItems(doc, item.parent, [item], md); }, "> > a\n> >\n> > 09.\n> >        ```\n> > \t     \tx\n> >        ```\n"],
+          ["Enter on an empty first item over a marker alone on its line above a tabbed fence", "> > 9.\n> > 10.\n> >        ```\n> > \t     \tx\n> >        ```\n",
+            (doc) => modelEmptyItemKey(doc, modelFlatten(doc).find((b) => b.kind === "item"), md, false), "> > 09.\n> >        ```\n> > \t     \tx\n> >        ```\n"],
+          ["taking the first item out over a marker alone on its line above a fence with no tab", "> > 9. a\n> > 10.\n> >        ```\n> >        x\n> >        ```\n",
+            (doc) => { const item = modelFlatten(doc).find((b) => b.kind === "item"); modelUnwrapItems(doc, item.parent, [item], md); }, "> > a\n> >\n> > 9.\n> >       ```\n> >       x\n> >       ```\n"],
+          // A pad holding a tab reaches its column by tab stop, so a number
+          // narrowed over anything below the item's first line is kept.
+          ["taking the first item out over a tab pad above a tabbed fence", "> 1. a\n> 10.\tb\n>\n>       ```\n> \t  \tx\n>       ```\n",
+            (doc) => { const item = modelFlatten(doc).find((b) => b.kind === "item"); modelUnwrapItems(doc, item.parent, [item], md); }, "> a\n>\n> 10.\tb\n>\n>       ```\n> \t  \tx\n>       ```\n"],
+          ["taking the first item out over a tab pad above a fence with no tab", "> 1. a\n> 10.\tb\n>\n>       ```\n>       x\n>       ```\n",
+            (doc) => { const item = modelFlatten(doc).find((b) => b.kind === "item"); modelUnwrapItems(doc, item.parent, [item], md); }, "> a\n>\n> 10.\tb\n>\n>       ```\n>       x\n>       ```\n"],
+          ["taking the first item out over a tab pad above a paragraph, the same with the quote taken away", "1. a\n10.\tb\n\n    c\n",
+            (doc) => { const item = modelFlatten(doc).find((b) => b.kind === "item"); modelUnwrapItems(doc, item.parent, [item], md); }, "a\n\n10.\tb\n\n    c\n"],
+          ["taking the first item out over a tab pad opening a quote of two lines, the same with the quote taken away", "1. a\n10.\t> x\n    > y\n",
+            (doc) => { const item = modelFlatten(doc).find((b) => b.kind === "item"); modelUnwrapItems(doc, item.parent, [item], md); }, "a\n\n10.\t> x\n    > y\n"],
+          ["taking the first item out over a tab pad opening a sublist, the same with the quote taken away", "1. a\n10.\t- x\n    - y\n",
+            (doc) => { const item = modelFlatten(doc).find((b) => b.kind === "item"); modelUnwrapItems(doc, item.parent, [item], md); }, "a\n\n10.\t- x\n    - y\n"],
+          ["taking the first item out over a tab pad opening a fence, the same with the quote taken away", "1. a\n10.\t```\n    x\n    ```\n",
+            (doc) => { const item = modelFlatten(doc).find((b) => b.kind === "item"); modelUnwrapItems(doc, item.parent, [item], md); }, "a\n\n10.\t```\n    x\n    ```\n"],
+          ["taking the first item out over a tab pad opening indented code, the same with the quote taken away", "1. a\n10.\t    x\n        y\n",
+            (doc) => { const item = modelFlatten(doc).find((b) => b.kind === "item"); modelUnwrapItems(doc, item.parent, [item], md); }, "a\n\n10.\t    x\n        y\n"],
+          ["taking the first item out over a tab pad on a code span written over two lines, the same with the quote taken away", "1. a\n10.\tb `x\n    2. y` c\n",
+            (doc) => { const item = modelFlatten(doc).find((b) => b.kind === "item"); modelUnwrapItems(doc, item.parent, [item], md); }, "a\n\n10.\tb `x\n    2. y` c\n"],
+          ["taking the first item out over a tab pad on a link whose destination is on the next line, the same with the quote taken away", "1. a\n10.\t[b](\n    2. \"t\")\n",
+            (doc) => { const item = modelFlatten(doc).find((b) => b.kind === "item"); modelUnwrapItems(doc, item.parent, [item], md); }, "a\n\n10.\t[b](\n    2. \"t\")\n"],
+          ["taking the first item out over a tab pad on a link on one line, the same with the quote taken away", "1. a\n10.\t[b](u)\n",
+            (doc) => { const item = modelFlatten(doc).find((b) => b.kind === "item"); modelUnwrapItems(doc, item.parent, [item], md); }, "a\n\n1.\t[b](u)\n"],
+          ["taking the first item out over a tab pad on a link whose title continues on the next line, its address changed, the same with the quote taken away", "1. a\n10.\t[b](u \"t\n    2. y\")\n",
+            (doc) => {
+              const items = modelFlatten(doc).filter((b) => b.kind === "item");
+              modelSetLink(items[1].children[0], 0, 1, "v", md, {});
+              modelUnwrapItems(doc, items[0].parent, [items[0]], md);
+            }, "a\n\n10.\t[b](v \"t\n    2. y\")\n"],
+          ["Enter on an empty first item widening the number over a fence with no tab", "> > 10.\n> > 9. b\n> >\n> >    ```\n> >    x\n> >    ```\n",
+            (doc) => modelEmptyItemKey(doc, modelFlatten(doc).find((b) => b.kind === "item"), md, false), "> > 10. b\n> >\n> >     ```\n> >     x\n> >     ```\n"],
+          ["taking the first item out narrowing a padded number over a fence with no tab", "> > 9. a\n> > 10.    b\n> >\n> >        ```\n> >        x\n> >        ```\n",
+            (doc) => { const item = modelFlatten(doc).find((b) => b.kind === "item"); modelUnwrapItems(doc, item.parent, [item], md); }, "> > a\n> >\n> > 9.    b\n> >\n> >       ```\n> >       x\n> >       ```\n"],
+        ]) {
+          const doc = parse(src);
+          edit(doc);
+          const out = modelDocumentMarkdown(doc, md);
+          check(`in a quote, ${label}, written ${JSON.stringify(out)}, keeps the code`, out === want && modelVerifyWrite(doc, md, out) == null);
+        }
+      }
+      // Shift+Tab whose follower heads a new sublist under a paragraph line,
+      // its pad reaching five spaces over a tabbed quoted fence: written in
+      // zeros, starting at 1, the fence where it was.
+      {
+        const src = "- a\n  1. x\n  10.    y\n\n         > ```\n         > \tz\n         > ```\n";
+        const want = "- a\n- x\n  01.    y\n\n         > ```\n         > \tz\n         > ```\n";
+        let out = "";
+        const kept = verdict(src, undefined, (doc) => {
+          const leaf = modelFlatten(doc).filter((b) => b.inlines).find((b) => modelInlineText(b.inlines) === "x");
+          modelOutdentItem(doc, leaf.parent, md);
+          out = modelDocumentMarkdown(doc, md);
+        });
+        check(`Shift+Tab with a follower padded in zeros over a tabbed quoted fence, written ${JSON.stringify(out)}, reads back as drawn (${shown(kept)})`, out === want && tightnessOnly(kept));
+      }
+      // A join that carries a numbered list into the one beside it renumbers
+      // its items in the document's own pad; over a tabbed quoted fence the
+      // width is kept in spaces up to four and zeros past them, never past
+      // nine digits; with no tab the number narrows and the fence moves.
+      {
+        const fence = (col, tab) => [0, 1, 2].map((i) => " ".repeat(col) + "> " + (i === 1 ? (tab ? "\tz" : "    z") : "```") + "\n").join("");
+        const text = (doc, t) => modelFlatten(doc).filter((b) => b.inlines).find((b) => modelInlineText(b.inlines) === t);
+        for (const [label, marker, col, tab, written] of [
+          ["eight digits, a pad of three, a tabbed fence", "10000000.   ", 15, true, "0000002.    "],
+          ["nine digits, a pad of four, a tabbed fence", "100000000.    ", 17, true, "000000002.    "],
+          ["two digits, a pad of four, a tabbed fence", "10.    ", 10, true, "02.    "],
+        ]) {
+          const src = "1. a\n   1. p\n\n   s\n2. q\n\n   " + marker + "y\n\n" + fence(col, tab);
+          const want = "1. a\n   1. p\n   " + written + "y\n\n" + fence(col, tab);
+          let out = "";
+          const kept = verdict(src, undefined, (doc) => {
+            const from = text(doc, "s"), to = text(doc, "q");
+            modelInlineSplice(from, 0, 1e9, "");
+            modelInlineSplice(to, 0, 1e9, "");
+            modelMergeBlocks(doc, from, to);
+            out = modelDocumentMarkdown(doc, md);
+          });
+          check(`a join renumbering a carried item, ${label}, written ${JSON.stringify(out)}, reads back as drawn (${shown(kept)})`, out === want && tightnessOnly(kept));
+        }
+      }
+      // Tab and then Shift+Tab put a tab-indented quote back where it was,
+      // inside an outer quote and out; one holding a fence is not moved at
+      // all, by the rule above, and so comes back as it was too.
+      for (const src of [
+        "- a\n- b\n\n\t> x\n",
+        "> - a\n> - b\n>\n> \t> x\n",
+        "> - a\n> - b\n>\n>  \t> x\n",
+        "> - a\n> - b\n>\n> \t> ```\n> \t> f\n> \t> ```\n",
+      ]) {
+        const doc = parse(src);
+        moveAt(modelIndentItem)(doc);
+        const doc2 = parse(modelDocumentMarkdown(doc, md));
+        moveAt(modelOutdentItem)(doc2);
+        const out = modelDocumentMarkdown(doc2, md);
+        check(`Tab then Shift+Tab on an item holding a tab-indented quote writes it back: ${JSON.stringify(out)}`, out === src);
       }
       // The write check tells a list drawn from 0 from one the file reads from 1.
       {

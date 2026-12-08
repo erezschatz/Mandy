@@ -1702,10 +1702,12 @@ function modelInlineAt(nodes, offset) {
 // What a list item writes before its content: the indent it sits at, its marker,
 // and the pad after it — `"- "`, `"*   "`, `"  - "`, `"1.  "` — exactly as the
 // author wrote it.
-// One level of a blockquote's chain: up to three spaces of indent, the `>`,
-// and the one optional space or tab after it that CommonMark does not count as
-// content. A chain is this applied once per level of nesting.
-const MODEL_QUOTE_MARKER = /^ {0,3}>[ \t]?/;
+// One level of a blockquote's chain: any indent, the `>`, and the one optional
+// space or tab after it that CommonMark does not count as content. A chain is
+// this applied once per level of nesting, and only to lines the parser placed
+// inside the quote, where markdown-it continues it at any indent
+// (tasks/quote-under-nested-item.md).
+const MODEL_QUOTE_MARKER = /^[ \t]*>[ \t]?/;
 
 /**
  * The blockquote chain each line of a block carries, recorded at parse.
@@ -1743,6 +1745,10 @@ function modelQuotePrefix(line, depth) {
   let prefix = "";
   let rest = line;
   for (let level = 0; level < depth; level += 1) {
+    // Any indent in front of the `>` (tasks/quote-under-nested-item.md): this
+    // is asked only of lines markdown-it placed inside `depth` quotes, and it
+    // continues an open quote on any line whose first non-blank is a `>`,
+    // however far in — behind a nested item's indent above all.
     const match = MODEL_QUOTE_MARKER.exec(rest);
     if (!match) break;
     prefix += match[0];
@@ -2697,9 +2703,9 @@ function modelEscapeLineStarts(md, content) {
  * and a shape that grew one would otherwise have its marker written twice.
  *
  * **A quote between the two suppresses it entirely**, which is the one rule here
- * that is not arithmetic. `modelQuotePrefix` matches ` {0,3}>` from the raw
- * line's column 0, so for `  > quoted` inside a bullet it claims `"  > "` — the
- * item's own indent included. Adding the indent again on top of that writes
+ * that is not arithmetic. `modelQuotePrefix` matches whatever indent stands in
+ * front of the `>` from the raw line's column 0, so for `  > quoted` inside a
+ * bullet it claims `"  > "` — the item's own indent included. Adding the indent again on top of that writes
  * `  >   quoted`, the same column count and different bytes, which is the exact
  * failure 1b's step 5 had for a day with a tab. The reverse nesting is not
  * affected and must not be: in `> - item` the item sits at the quote's own
@@ -6408,11 +6414,48 @@ function modelListsJoin(a, b) {
 // right, or they stop continuing it. An indent written wider than its marker
 // is the author's and stays, as `modelNextMarker` keeps it, while it is still
 // wide enough to continue the item.
+//
+// What is under it does not move when it holds a code block in a quote with
+// a tab in its indent (`modelMoveCodeTabbed`): a narrower number keeps the
+// old width in its pad, up to four spaces, and past them in leading zeros,
+// which every parser reads as the same number — five spaces would read the
+// item's text as code, and a marker written alone on its line keeps no pad,
+// so there it is zeros only. A wider number, or one the zeros would take past
+// the nine digits a marker may have, is not written, the item keeping the one
+// it had, and this returns false so that a list's head can make the list
+// start at it (`modelRenumberHead`); so is a number whose pad holds a tab,
+// unless the item is one line of text. A list that may start only at 1, under a
+// paragraph line, never asks for a wider one.
 function modelRenumberItem(item, marker) {
   const was = item.marker || "";
-  if (marker === was) return;
-  const follows = item.contentIndent === null || item.contentIndent.length === was.length ||
-    item.contentIndent.length < marker.length;
+  if (marker === was) return true;
+  const widths = (to) => item.contentIndent === null || item.contentIndent.length === was.length ||
+    item.contentIndent.length < to.length;
+  // An item written with its marker alone on its line holds that line as a
+  // gap block, so the marker is in the gap's bytes rather than an affix; that
+  // line is rewritten in place, and only what is under it moves.
+  const head = item.children && item.children[0];
+  const alone = was.trimEnd();
+  const markerLine = !!head && head.kind === "gap" && head.source != null && !!alone && head.source.trimEnd().endsWith(alone);
+  // A pad holding a tab reaches its content column by tab stop, which a
+  // change in the number's width moves or not depending on where the line
+  // starts; what is under the item cannot be moved to match by counting
+  // characters, so the number is kept, as a wider one is below.
+  const kids = item.children || [];
+  const oneLine = !kids.length || (kids.length === 1 && kids[0].kind === "paragraph" && !!kids[0].inlines &&
+    !modelInlineSpansLines(kids[0].inlines));
+  if (/[.)][ \t]*\t/.test(was) && marker.length !== was.length && !oneLine) return false;
+  if (widths(marker) && marker.length !== was.length && modelMoveCodeTabbed(item.children || [])) {
+    if (marker.length > was.length) return false;
+    const parts = MODEL_ORDERED_MARKER.exec(marker);
+    const short = was.length - marker.length;
+    const pad = parts ? parts[3].length - 1 : 0;
+    const spaces = markerLine ? 0 : Math.min(short, Math.max(0, 4 - pad));
+    if (spaces < short && (!parts || parts[2].length + short - spaces > 9)) return false;
+    marker = spaces === short ? marker + " ".repeat(short)
+      : parts[1] + "0".repeat(short - spaces) + parts[2] + parts[3] + " ".repeat(spaces);
+  }
+  const follows = widths(marker);
   const columns = follows ? marker.length - was.length : 0;
   // The marker is written in the first leaf's affix, so every leaf is
   // re-affixed even when nothing moves.
@@ -6421,12 +6464,6 @@ function modelRenumberItem(item, marker) {
   const lead = /^[ \t]*/.exec(was)[0];
   item.marker = marker;
   if (follows) item.contentIndent = lead + " ".repeat(marker.length - lead.length);
-  // An item written with its marker alone on its line holds that line as a
-  // gap block, so the marker is in the gap's bytes rather than an affix; that
-  // line is rewritten in place, and only what is under it moves.
-  const head = item.children && item.children[0];
-  const alone = was.trimEnd();
-  const markerLine = !!head && head.kind === "gap" && head.source != null && !!alone && head.source.trimEnd().endsWith(alone);
   for (const child of item.children || []) {
     if (markerLine && child === head) continue;
     modelShiftUnder(child, columns, extras);
@@ -6437,6 +6474,26 @@ function modelRenumberItem(item, marker) {
     modelTouch(head);
     head.source = source;
   }
+  return true;
+}
+
+// Whether inline nodes are written over more than one line: a break, or a
+// line ending anywhere in what a node records of its bytes — a code span's
+// content, a link's destination or title — which the text on screen does not
+// show (`modelInlineText` reads a code span's line ending as a space and a
+// link's destination not at all). A string field holding one says so, or an
+// attribute of its token, which a rebuilt link or image writes its title from.
+function modelInlineSpansLines(nodes) {
+  for (const node of nodes || []) {
+    if (node.kind === "softbreak" || node.kind === "hardbreak") return true;
+    for (const value of Object.values(node)) if (typeof value === "string" && value.includes("\n")) return true;
+    // A link or image whose tail is rebuilt writes its title from its token.
+    for (const [, value] of (node.token && node.token.attrs) || []) {
+      if (typeof value === "string" && value.includes("\n")) return true;
+    }
+    if (node.children && modelInlineSpansLines(node.children)) return true;
+  }
+  return false;
 }
 
 // The number an ordered list's open token says it starts at. markdown-it sets
@@ -6465,8 +6522,17 @@ function modelRenumberHead(list, item) {
   const digits = MODEL_ORDERED_MARKER.exec(item.marker || "");
   const start = modelOrderedStart(list.tokens[0]);
   if (!digits || Number(digits[2]) === start) return;
-  modelRenumberItem(item, digits[1] + String(start) + digits[3]);
-  modelTouchItem(item);
+  if (modelRenumberItem(item, digits[1] + String(start) + digits[3])) {
+    modelTouchItem(item);
+    return;
+  }
+  // The number was kept: the list starts at it, so the screen shows the
+  // number the file reads back.
+  const open = modelCloneToken(list.tokens[0]);
+  if (Array.isArray(open.attrs)) open.attrs = open.attrs.filter(([name]) => name !== "start");
+  if (Number(digits[2]) !== 1) open.attrs = [...(open.attrs || []), ["start", String(Number(digits[2]))]];
+  if (open.attrs && !open.attrs.length) open.attrs = null;
+  list.tokens = [open, ...list.tokens.slice(1)];
 }
 
 // Make a new ordered list start at 1, on its own copy of the open token. A
@@ -6621,10 +6687,34 @@ function modelSettleLists(doc, block, md) {
 // each source leaf's lines, and each inline leaf re-affixed from where it now
 // sits. `extras` is each leaf's own indent beyond its opener, read before the
 // move, since afterwards its position no longer describes its bytes.
+//
+// **A quote the move carries moves by its chain** (tasks/quote-under-nested-item.md):
+// the indent in front of its `>` is in each line's recorded chain and in each
+// source line, and the items inside it count their markers from the quote's
+// own column, so those are left alone. A source line under a quote the
+// moved block is already inside moves behind that quote's chain.
 function modelShiftUnder(block, columns, extras) {
   const all = modelFlatten({ blocks: [block] });
+  let outer = 0;
+  for (let node = block.parent; node; node = node.parent) if (node.kind === "quote") outer += 1;
+  // Under a quote inside the moved block, which moves with its chain.
+  const quoted = (node) => {
+    for (let at = node.parent; at && node !== block; at = at.parent) {
+      if (at.kind === "quote") return true;
+      if (at === block) break;
+    }
+    return false;
+  };
   for (const node of all) {
-    if (node.kind !== "item" || !columns) continue;
+    if (!columns) break;
+    // A table writes each line's prefix as recorded until it has none, and
+    // then from where it stands, which is what a move needs.
+    if (node.kind === "table") node.tablePrefixes = null;
+    if (quoted(node)) {
+      if (node.quotePrefixes) node.quotePrefixes = node.quotePrefixes.map((prefix) => modelShiftAtLevel(prefix, outer, columns));
+      continue;
+    }
+    if (node.kind !== "item") continue;
     node.marker = modelReindentMarker(node.marker, columns);
     if (node.contentIndent !== null) node.contentIndent = modelShiftIndent(node.contentIndent, columns);
   }
@@ -6633,11 +6723,82 @@ function modelShiftUnder(block, columns, extras) {
       modelSetLeadingAffix(leaf, extras.get(leaf) || "");
       modelTouch(leaf);
     } else if (leaf.source != null) {
-      const bytes = modelShiftSource(leaf.source, columns);
+      const quote = quoted(leaf);
+      const bytes = outer || quote
+        ? leaf.source.split("\n").map((line) => modelShiftAtLevel(line, outer, columns, quote)).join("\n")
+        : modelShiftSource(leaf.source, columns);
       modelTouch(leaf);
       leaf.source = bytes;
     }
   }
+}
+
+/**
+ * Whether moving these blocks would move a code block inside a quote whose
+ * lines hold a tab in their indent, quote chain included.
+ *
+ * Past its container's column such an indent is the code's own text, and
+ * where the parser puts that column behind a `>` — a tab after the marker,
+ * a second `>`, a tab-padded marker — is counted in ways no shift here
+ * reproduces in every shape, so a move would change what the code says.
+ * Erez chose on 2026-12-08 that a move holding one does nothing
+ * (tasks/quote-under-nested-item.md); tasks/code-tab-shifted-by-move.md
+ * holds moving it properly.
+ */
+function modelMoveCodeTabbed(blocks) {
+  return modelFlatten({ blocks }).some((leaf) => {
+    if (!modelBearsSource(leaf) || leaf.source == null) return false;
+    let depth = 0;
+    for (let at = leaf.parent; at; at = at.parent) if (at.kind === "quote") depth += 1;
+    if (!depth) return false;
+    return leaf.source.split("\n").some((line) => {
+      const chain = modelQuotePrefix(line, depth);
+      return /\t/.test(chain + /^[ \t]*/.exec(line.slice(chain.length))[0]);
+    });
+  });
+}
+
+// A line's indent behind its first `level` quote markers moved by `columns`;
+// a line with fewer markers than that, a lazy one, and a blank one are left as
+// they are. `modelShiftSource`, outside any quote, does move a blank line's
+// whitespace, which nobody sees and D3 leaves out of fidelity.
+//
+// `quote` says the line is a quote's own, one under a quote inside the moved
+// block, so the indent in front of that quote's `>` is what moves; otherwise
+// it is a code line, and a tab in its indent is never moved here, since no
+// move reaches one (`modelMoveCodeTabbed`).
+function modelShiftAtLevel(line, level, columns, quote = true) {
+  if (!columns || !line) return line;
+  let at = 0;
+  for (let i = 0; i < level; i += 1) {
+    const match = MODEL_QUOTE_MARKER.exec(line.slice(at));
+    if (!match) return line;
+    at += match[0].length;
+  }
+  if (!line.slice(at).trim()) return line;
+  const lead = /^[ \t]*/.exec(line.slice(at))[0];
+  // A tab's stops are counted from the line's start, behind a `>` as well,
+  // so the indent in front of a quote's `>` is rebuilt to the column it moves
+  // to when it holds one: the tabs that still fit, then spaces. A whole tab
+  // added or taken for two columns moved a quote four, past its item's
+  // content or short of it, and it read back as code.
+  let moved;
+  if (quote && lead.includes("\t")) {
+    const base = modelIndentColumn(line.slice(0, at));
+    const target = Math.max(base, modelIndentColumn(line.slice(0, at) + lead) + columns);
+    let column = base;
+    moved = "";
+    for (const character of lead) {
+      const next = character === "\t" ? column + 4 - (column % 4) : column + 1;
+      if (next > target) break;
+      moved += character;
+      column = next;
+    }
+    moved += " ".repeat(target - column);
+  } else {
+    moved = modelShiftIndent(lead, columns);
+  }
+  return line.slice(0, at) + moved + line.slice(at + lead.length);
 }
 
 /**
@@ -6654,6 +6815,7 @@ function modelShiftUnder(block, columns, extras) {
  */
 function modelUnwrapItems(doc, list, items, md) {
   if (!list || list.kind !== "list" || !items.length) return null;
+  if (modelMoveCodeTabbed(items)) return null;
   const indexes = items.map((item) => list.children.indexOf(item)).sort((a, b) => a - b);
   if (indexes[0] < 0 || indexes.some((index, i) => i && index !== indexes[i - 1] + 1)) return null;
   const siblings = modelSiblings(doc, list);
@@ -6738,6 +6900,7 @@ function modelUnwrapItems(doc, list, items, md) {
  */
 function modelSwitchList(doc, list, ordered, md, fallback) {
   if (!list || list.kind !== "list" || modelListOrdered(list) === ordered) return false;
+  if (modelMoveCodeTabbed([list])) return false;
   const template = modelParse((ordered ? "1. x" : "- x") + "\n", md).blocks[0];
   if (!template || template.kind !== "list") return false;
   const open = modelCloneToken(template.tokens[0]);
@@ -8146,7 +8309,11 @@ function modelJoinCarry(first, second, taken = null) {
   for (let node = host; node; node = node.parent) {
     if ((node.parent || null) === into) { before = node; break; }
   }
-  return { head, host, into, before, columns: column(into) - column(host) };
+  const columns = column(into) - column(host);
+  // A code block in a quote with a tab in its indent is not moved
+  // (`modelMoveCodeTabbed`), so a join that would move one does nothing.
+  if (columns && modelMoveCodeTabbed(host.children.slice(1))) return null;
+  return { head, host, into, before, columns };
 }
 
 // Move what the emptied item holds besides its head to where `modelJoinCarry`
@@ -8305,13 +8472,6 @@ function modelMoveItem(doc, item, list, index, marker, contentIndent) {
   item.marker = marker;
   item.contentIndent = contentIndent;
 
-  // **The indent is absolute**, so every marker beneath this one moves with it.
-  for (const block of columns ? modelFlatten({ blocks: [item] }) : []) {
-    if (block === item || block.kind !== "item") continue;
-    block.marker = modelReindentMarker(block.marker, columns);
-    if (block.contentIndent !== null) block.contentIndent = modelShiftIndent(block.contentIndent, columns);
-  }
-
   const before = index > 0 ? list.children[index - 1] : null;
   item.parent = list;
   item.separator = before ? before.separator : (list.children.length ? between : "");
@@ -8324,25 +8484,21 @@ function modelMoveItem(doc, item, list, index, marker, contentIndent) {
   modelTouch(item);
   modelTouch(list);
 
-  leaves.forEach((leaf, at) => {
-    // **A leaf with no inline tree has its bytes rewritten rather than
-    // composed**, which is step 6's inversion reaching back into step 5. Two
-    // kinds get here: an *empty item*, which 1b records as a childless leaf
-    // holding nothing but its own marker, and a fence or an indented code
-    // block inside the item being moved, every line of which has just changed
-    // column. The emitter refuses both — correctly, since it has nothing to
-    // compose from — so the move writes the source itself.
-    if (!leaf.inlines) {
-      modelTouch(leaf);
-      leaf.source = leaf === item
-        ? ((leaf.quotePrefixes && leaf.quotePrefixes[0]) || "") + (marker ?? "")
-        : modelShiftSource(source.get(leaf), columns);
-      if (leaf === item) leaf.source = leaf.source.replace(/[ \t]+$/, "");
-      return;
-    }
-    modelSetLeadingAffix(leaf, extras[at]);
-    modelTouch(leaf);
-  });
+  // **The indent is absolute**, so every marker and line beneath this one
+  // moves with it, by `modelShiftUnder`, which also moves a quote inside by
+  // its chain. A leaf with no inline tree has its bytes rewritten rather than
+  // composed, which is step 6's inversion reaching back into step 5: a fence
+  // or an indented code block inside the item, every line of which has just
+  // changed column, and an *empty item*, which 1b records as a childless leaf
+  // holding nothing but its own marker, written here from its new one.
+  if (!item.children) {
+    modelTouch(item);
+    item.source = (((item.quotePrefixes && item.quotePrefixes[0]) || "") + (marker ?? "")).replace(/[ \t]+$/, "");
+    return item;
+  }
+  const affixes = new Map(leaves.map((leaf, at) => [leaf, extras[at]]));
+  for (const [leaf, bytes] of source) if (bytes != null) leaf.source = bytes;
+  for (const child of item.children) modelShiftUnder(child, columns, affixes);
   return item;
 }
 
@@ -8381,6 +8537,7 @@ function modelMarkerColumn(marker) {
 function modelOutdentItem(doc, item) {
   const inner = item.parent;
   if (!inner || inner.kind !== "list") return null;
+  if (modelMoveCodeTabbed([item])) return null;
   const owner = inner.parent;
   if (!owner || owner.kind !== "item") return null;
   const outer = owner.parent;
@@ -8467,6 +8624,7 @@ function modelAdoptItems(doc, item, items) {
 function modelIndentItem(doc, item) {
   const list = item.parent;
   if (!list || list.kind !== "list") return null;
+  if (modelMoveCodeTabbed([item])) return null;
   const at = list.children.indexOf(item);
   if (at <= 0) return null;
   const owner = list.children[at - 1];
@@ -8836,9 +8994,10 @@ function modelFillItem(doc, item, md) {
  * through `modelItemAffix`: a landing block in a quote inside an item has that
  * item's indent in its chain already, and adding it again after the `>` writes
  * the same nesting in other bytes. A landing chain with no `>` in it carries
- * nothing — no quote at all, or one of the two shapes whose chain was not
- * recorded, a quote opening an item and one four columns in — and there the
- * nearest item's indent is the only thing keeping what lands inside its list.
+ * nothing — no quote at all, or a quote opening an item, whose first line's
+ * chain is not recorded — and there the nearest item's indent is the only
+ * thing keeping what lands inside its list. A quote four columns in, under a
+ * nested item, went unrecorded too until tasks/quote-under-nested-item.md.
  */
 function modelAdoptBlocks(doc, blocks, like) {
   const chain = like.quotePrefixes;
@@ -8848,7 +9007,7 @@ function modelAdoptBlocks(doc, blocks, like) {
 
   const bare = quote.replace(/[ \t]+$/, "");
   // Whether the landing item is one the emitter will give these blocks as
-  // their own. Not across a quote, which is the two unrecorded landings above.
+  // their own. Not across a quote, which is the unrecorded landing above.
   const lands = !!modelItemAffix(like);
 
   // `shift` is how many columns everything at this depth moves: the landing

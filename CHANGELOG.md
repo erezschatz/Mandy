@@ -12784,7 +12784,7 @@ the plan, the decisions and the record.
 
 Also fills `c2135b3` into the previous entry's header.
 
-## 2026-12-08 — Backspace at a list item holding a nested list takes the list under the item above
+## 2026-12-08 — `0af712c` — Backspace at a list item holding a nested list takes the list under the item above
 
 Backspace at the start of a list item that holds a nested list joins its
 text into the item above, and the screen then drew an empty bullet holding
@@ -12815,3 +12815,77 @@ engines. `docs/architecture/model.md` says how. `sw.js` goes to `v1.133`.
 tasks/join-leaves-empty-item.md has the plan, the decision and the record.
 
 Also fills `86bba8a` into the previous entry's header.
+
+## 2026-12-08 — A quote under a nested item can be edited and moved
+
+A blockquote under a nested list item, its `>` four or more columns in, was
+read without its quote markers: the parser recognised a `>` only as far in
+as CommonMark allows a quote at the start of a line, three spaces, and a
+quote under an item stands behind the item's indent as well. The document
+looked right, but the first character typed in a list, a heading or a
+numbered item inside such a quote made it impossible to save. The `>` is
+now recognised however far in it stands on a line inside the quote, which
+is how markdown-it, the parser that draws the screen, reads it. And moving
+an item that holds a quote — Tab, Shift+Tab, Backspace carrying it into
+the item above, switching its list between bullets and numbers, or taking
+it out of its list — moved neither the quote's indent nor anything else
+correctly: Tab left the quote where it was, so it reopened outside the
+item, and Shift+Tab on one holding a quoted list wrote a file that could
+not be saved. A move now carries the quote's indent with it and leaves the
+markers inside the quote alone, and a code block in a quoted list item
+moves behind the `>` rather than in front of it. A table moved with its
+item is written at its new depth, where it stayed put before, and a quote
+indented with a tab is moved to the column it belongs at, the tabs that
+still fit and then spaces, rather than a whole tab at a time, which put it
+two columns past or short of its item and read as a code block. A move
+that would carry a code block inside a quote whose lines have a tab in
+their indent does nothing, the choice Erez made: there the code's text
+starts at a column the parser places in ways no shift tried reproduces in
+every shape, and a key that does nothing cannot change the code. A list's
+first item renumbered to a narrower number when such an item above it is
+emptied or taken out keeps the old width as padding after the number,
+up to four spaces and in leading zeros past them, since five spaces read
+the item's text as code — `09.    b` for `10.    b`, and zeros alone for
+a marker written by itself on its line; one that would widen, or that the
+zeros would take past nine digits, or whose pad holds a tab on an item
+that is more than one line of text, keeps the number it had, and the list then starts at that number, so the
+screen shows what the file says and the code under it stays put. Outside a quote a move still changes such a code line, as before;
+tasks/code-tab-shifted-by-move.md holds both. A list pasted into a quote
+four columns in now lands inside the quote, as in one two columns in; a
+`model` check had pinned it landing outside.
+
+The `model` suite types a character in ten such quotes and checks what
+is written reads back, and that each file is written back byte for byte
+untouched; checks twenty-eight moves — Tab, Shift+Tab, a join, a list
+switch and an item taken out of its list, carrying a quote, a quoted list,
+a quote in a quote, a fence, a tab-indented quote and a table, inside and
+outside a quote — each written as given and reading back as drawn but for
+tightness, which tasks/list-tightness-after-edit.md owns; and four Tab
+then Shift+Tab round trips on an item holding a tab-indented quote,
+inside a quote and out, each written back byte for byte; and twelve
+moves of a code block in a quote with a tab in its indent, each leaving
+the file as it was; and twenty-eight renumbered heads, fourteen holding
+such a block and keeping it where it was, four with no tab moving it with
+the number, nine with a tab after the number keeping what is under it,
+a code span, a link or a link's title over two lines included, and one on a single line
+still renumbered, and three joins renumbering a carried item over such a block in
+at most nine digits, each reading back as drawn. A number with a tab after it narrowed over
+what is under the item, which moved it a column too far outside a quote
+before the change, keeps its number now. Five renumbering faults the
+readers found that were there before are
+tasks/renumber-faults-before-quote-fix.md, and an item holding only a
+link reference definition losing it is tasks/item-definition-lost.md,
+and a link's address change rewriting an entity in its title as the
+character is tasks/relink-respells-entity-title.md. A
+list carried by a join inside a
+quote that is not joined to the list beside it, there before this change,
+is tasks/quote-carried-list-not-joined.md. An outdent onto a wider number that leaves
+the item's followers outside it, there before this change, is
+tasks/outdent-followers-left-by-wider-number.md.
+All but five of the first fail on the code before. A doubled blank `>` line the reader found when
+an item in a quote is lifted, there before this change, is
+tasks/quote-lift-doubles-blank-line.md. `docs/architecture/model.md` says how. `sw.js` goes to `v1.134`. tasks/quote-under-nested-item.md has the
+plan, the decision and the record; it was found while planning
+tasks/join-empties-line-opener.md, which comes next on top of it.
+
+Also fills `0af712c` into the previous entry's header.

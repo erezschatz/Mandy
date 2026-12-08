@@ -66,6 +66,7 @@ up yet rather than tasks.
 - [break-made-space-joins-syntax](../tasks/break-made-space-joins-syntax.md) — Text a line break held apart can read as syntax once the break is a space
 - [claude-md-split](../tasks/claude-md-split.md) — CLAUDE.md split into a core and docs/architecture/ · done
 - [code-span-typed-over](../tasks/code-span-typed-over.md) — Text typed over a code span stays code · done
+- [code-tab-shifted-by-move](../tasks/code-tab-shifted-by-move.md) — A move outside a quote changes a code line whose indent holds a tab
 - [composition-in-code-block](../tasks/composition-in-code-block.md) — A composition in a code block never reaches the file · recorded, 1 box open
 - [digit-after-equation](../tasks/digit-after-equation.md) — A digit typed straight after an equation keeps the equation · done
 - [dragged-block-start](../tasks/dragged-block-start.md) — A dragged piece of a line lands as the text it was · recorded, 1 box open
@@ -76,6 +77,7 @@ up yet rather than tasks.
 - [firefox-composition-undo](../tasks/firefox-composition-undo.md) — Firefox under Playwright does not undo a committed composition
 - [format-across-mark-end](../tasks/format-across-mark-end.md) — A mark applied from inside a word across another mark's end is not written
 - [format-bar-click-away](../tasks/format-bar-click-away.md) — Pressing a format button counts as clicking away · recorded, 1 box open
+- [item-definition-lost](../tasks/item-definition-lost.md) — An item holding only a link reference definition loses it when renumbered
 - [item-opening-item-split](../tasks/item-opening-item-split.md) — A new item made inside an item that opens its parent is written with the parent's marker
 - [join-empties-line-opener](../tasks/join-empties-line-opener.md) — A join leaves an outer item with no line when the text opened it too
 - [join-leaves-empty-item](../tasks/join-leaves-empty-item.md) — An item joined into the one above leaves its nested list behind a missing marker · done
@@ -88,10 +90,16 @@ up yet rather than tasks.
 - [marker-alone-item-emptied](../tasks/marker-alone-item-emptied.md) — An item written with its marker alone loses what follows when its first paragraph is emptied
 - [model-md-current-state](../tasks/model-md-current-state.md) — docs/architecture/model.md as a description of the running code · done
 - [ordered-list-loses-first-item](../tasks/ordered-list-loses-first-item.md) — An ordered list whose first item is joined away reads back starting later · done
+- [outdent-followers-left-by-wider-number](../tasks/outdent-followers-left-by-wider-number.md) — An outdent onto a wider number leaves the item's followers outside it
 - [outdent-into-other-kind-sublist](../tasks/outdent-into-other-kind-sublist.md) — An outdent puts numbered followers into the item's bullet sublist
 - [paragraph-joined-into-heading](../tasks/paragraph-joined-into-heading.md) — A paragraph joined into a heading splits it at its line breaks · done
+- [quote-carried-list-not-joined](../tasks/quote-carried-list-not-joined.md) — A list carried by a join inside a quote is not joined to the list beside it
+- [quote-lift-doubles-blank-line](../tasks/quote-lift-doubles-blank-line.md) — An item lifted out of a list inside a quote writes its blank `>` line twice
 - [quote-opening-item-emptied](../tasks/quote-opening-item-emptied.md) — A quote that opens a list item loses the item once its first paragraph is empty · done
+- [quote-under-nested-item](../tasks/quote-under-nested-item.md) — A quote under a nested item cannot be saved once edited, and moves wrong · done
 - [raw-spelling-alt-and-label](../tasks/raw-spelling-alt-and-label.md) — An image's alt text with `&amp;`, and a reference label with `\]`, open · done
+- [relink-respells-entity-title](../tasks/relink-respells-entity-title.md) — Changing a link's address rewrites an entity in its title as the character
+- [renumber-faults-before-quote-fix](../tasks/renumber-faults-before-quote-fix.md) — Five ways renumbering a list writes what does not read back
 - [safari-check-document](../tasks/safari-check-document.md) — The Safari checks, gathered for the pass before 1.0 · done
 - [struck-edge-space](../tasks/struck-edge-space.md) — A struck space at a strike's edge is written outside it
 - [touching-code-spans](../tasks/touching-code-spans.md) — Two code spans left touching are written as one

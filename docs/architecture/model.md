@@ -225,7 +225,14 @@ The decisions in its structure:
   for every list item inside a quote when the chain is not already claimed,
   because the marker it looks for sits behind a `> `, so an emit-time strip
   would reach for something parse had already lost. With the chain claimed
-  first, an item behind a `> ` is an ordinary item.
+  first, an item behind a `> ` is an ordinary item. **A level's `>` is read
+  at any indent** (tasks/quote-under-nested-item.md), the indent of the item
+  the quote sits in included: the chain is asked only of lines markdown-it
+  placed inside the quote, and markdown-it continues an open quote on any
+  line whose first non-blank is a `>`, however far in. With CommonMark's
+  three spaces, a quote under a nested item, four columns in, recorded no
+  chain, the items inside it no marker, and the first character typed there
+  made the document impossible to save.
 - **A quote that opens its item records its first line's chain as the item's
   other lines carry it** (TODO 1.18). In `- > one` the marker comes before the
   `>`, so the chain read off that line is nothing, and every block made beside
@@ -719,6 +726,33 @@ block with no inline tree:
   continuation indent beneath the item it moves — and a follower that comes
   across with it does not move at all, because it goes out one level and down
   one level at the same moment. Tabs stay tabs, as in `modelItemPrefix`.
+  Tab, Shift+Tab and a join's carry all move a subtree through
+  `modelShiftUnder`, which **moves a quote inside it by its chain**: the
+  indent in front of the quote's `>`, in every recorded chain line and source
+  line under it, and not the markers of the items inside, which count from
+  the quote's own column. A code block under a quote the moved item is
+  already inside moves behind that quote's `>` (`modelShiftAtLevel`, which
+  rebuilds the indent in front of a quote's `>`, when it holds a tab, to the
+  column it moves to, the tabs that still fit and then spaces, its stops
+  counted from the line's start behind an outer `>` too), and a
+  moved table's recorded line prefixes are dropped, so it is written from
+  where it now stands. The list switch, renumbering and taking an item out
+  of its list move through `modelShiftUnder` too. **A move that would
+  carry a code block in a quote whose lines hold a tab in their indent
+  does nothing** (`modelMoveCodeTabbed`, Erez's choice): past its
+  container's column the indent is the code's text, and where the parser
+  puts that column behind a `>` no count tried reproduced in every shape.
+  Renumbering such an item keeps the old width: a narrower number is
+  padded to it, in spaces up to four and leading zeros past them (zeros
+  only for a marker alone on its line), and a wider one, or one the zeros
+  would take past nine digits, is not written; a list it heads then starts
+  at the number kept. A number whose pad holds a tab is kept the same way,
+  tabbed code or not, unless the item is one line of text as written —
+  a code span or a link's destination or title over two lines counts as
+  two, the title read from the link's token where its tail is rebuilt
+  (`modelInlineSpansLines`): the
+  tab reaches its column by tab stop, which counting characters cannot
+  follow.
 - **An ordered list's numbers are written as read, except its first.** A
   new item takes the next number after the one above it, and siblings are
   never renumbered (`modelNextMarker`): CommonMark reads no number after the

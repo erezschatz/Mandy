@@ -2143,3 +2143,86 @@ plain paragraph above the list, so the quote case lands where the same
 shape without the quote does.
 
 Source: [tasks/join-leaves-empty-item.md](../tasks/join-leaves-empty-item.md)
+
+## D130 · 2026-12-08 · Fix moving a quote before the joins that need it
+
+**Decision** — Moving an item that holds a quote, and reading a quote
+under a nested item, are fixed as their own task and commit, and
+join-empties-line-opener.md is built on top of them.
+**Rejected** — Folding the fix into join-empties-line-opener.md as its
+first stage, one commit for both; and building that task without its
+quote shapes, leaving this for later.
+**Why** — Erez chose it on 2026-12-08. The fault reaches Tab and
+Shift+Tab as well as joins, and since `0af712c` a join can write a
+document that cannot be saved, so it stands apart from the join work and
+should not wait on it.
+
+Source: [tasks/quote-under-nested-item.md](../tasks/quote-under-nested-item.md)
+
+## D131 · 2026-12-08 · A quote's `>` is read at any indent on a line inside the quote
+
+**Decision** — Each level of a quote chain is recognised with any indent
+in front of its `>`, on every line markdown-it placed inside the quote.
+**Rejected** — CommonMark's three spaces from the line's start, which is
+what left a quote under a nested item unread; and three spaces past the
+content column of the item the quote sits in, the bound first built,
+which is CommonMark's rule but not markdown-it's: markdown-it continues
+an open quote on any line whose first non-blank is a `>`, however far in,
+so `    > - x`, `        >   - y` still recorded no chain on its second
+line and typing in `y` still threw. A design reader found it.
+**Why** — The chain is asked only of lines the parser already put inside
+the quote, and the parser that drew the screen is markdown-it, so its
+rule is the one the chain must agree with; there a line whose text starts
+with `>` is no lazy line but the quote's own. It is also the rule
+`modelShiftAtLevel` reads a chain by, so the two agree.
+
+Source: [tasks/quote-under-nested-item.md](../tasks/quote-under-nested-item.md)
+
+## D132 · 2026-12-08 · A move holding a tab-indented code block in a quote does nothing
+
+**Decision** — Tab, Shift+Tab, a join, a list switch and taking an item
+out of its list do nothing when what they would move holds a code block
+inside a quote whose lines have a tab in their indent, quote chain
+included (`modelMoveCodeTabbed`). Renumbering a list's first item, which
+moves what it holds when the number's width changes, keeps the old width
+instead: a narrower number is padded to it, and a wider one is not
+written, the item keeping its old number and a list it heads starting at
+that number (`modelRenumberItem`, `modelRenumberHead`).
+**Rejected** — Moving such code by measuring its container's column and
+carrying the rest as its text, which was built and which six readings in
+turn found new shapes of — a tab after the `>`, a second `>`, code text
+starting with `>` — where the parser places that column differently and
+the code's text changed; and landing the moves as they stood, accepting
+that a move could change such code.
+**Why** — Erez chose it on 2026-12-08, asked in terms of what the key
+does: such code is rare, and a key that does nothing there cannot change
+what the code says, where every other answer so far could.
+[code-tab-shifted-by-move.md](code-tab-shifted-by-move.md) holds moving it
+properly.
+
+Source: [tasks/quote-under-nested-item.md](../tasks/quote-under-nested-item.md)
+
+## D133 · 2026-12-08 · A renumber that would pad five spaces writes leading zeros
+
+**Decision** — Where a narrower number padded to the old width would put
+five spaces after its delimiter, which reads the item's text as code, the
+pad is spaces up to four and leading zeros for the rest — `09.    b` for
+`10.    b` renumbered to 9 — so the width, and the tab-indented quoted
+code under it, stay where they were. A marker written alone on its line
+keeps no pad, so there it is zeros only (`09.` for `10.`). Where the zeros
+would take the number past the nine digits a marker may have, the number
+is not written, as with a wider one; so is a number whose pad holds a
+tab, unless the item is one line of text, since the tab reaches its
+column by tab stop and what is under it cannot be moved to match by
+counting characters.
+**Rejected** — Keeping the old number and starting the list at it, which
+the eighth round's answer did: a list on the line under a paragraph may
+start only at 1, so a kept `10.` there reads as the paragraph's text (the
+ninth round). Moving the code is not on offer, by the decision above.
+**Why** — Every parser reads `09` as 9 and `01` as the 1 a list under a
+paragraph needs; the zeros are the only spelling that keeps both the
+width and the number. It is reached only by a list holding tab-indented
+code in a quote with a pad of four spaces or more, and moving such code
+properly is [code-tab-shifted-by-move.md](code-tab-shifted-by-move.md).
+
+Source: [tasks/quote-under-nested-item.md](../tasks/quote-under-nested-item.md)
