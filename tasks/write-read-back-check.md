@@ -183,6 +183,133 @@ is not started until Erez has chosen.
 - [x] The fuzz runs through `model-input.js`'s handlers, seeded, and reports a failing case as a seed, a document and a shortest edit sequence
 - [x] Stage 4's choice is recorded as a decision in this file, with the check's measured cost in three engines on the longest fixture
 
+### Stage 4's plan
+
+Written 2026-12-09, after Erez chose the warning and answered three questions
+about it the same day, and corrected the same day by the reading under
+"Review · 2026-12-09 · stage 4's plan" below. Nothing is built yet.
+
+**What the user sees.** About a second after a pause in typing, where the
+document would not reopen as the screen shows it, one message: that this
+paragraph will not reopen as it looks, with its first few words, and a button
+that scrolls to it and puts the caret in it. The message is about the first
+paragraph that differs, since that is the one the check can name with
+certainty: a paragraph that merges or splits puts every paragraph after it
+out of step, and they are not faults of their own. The message stays until it
+is dismissed or the paragraph reads back right, when the app takes it away.
+The edit is never refused. A paragraph is reported once; when it reads back
+right again it is forgotten, so a later fault in it is reported afresh. When
+the first is put right and another still differs, that one is reported at the
+next pause. At Save and Save As, when the saved document still differs, the
+save goes through and one message says so and offers the same button; it
+gives no count, because the check cannot know one. A list drawn tighter or
+looser than the file reads, with nothing else differing, raises no message.
+A document the emitter refuses to write is said at Save, as now, and on the
+console at the pause, as now.
+
+**Where it runs.** The autosave's timer in `app.js` calls `flushAutosave` a
+second after the last `input`, and `flushAutosave` asks
+`currentModelMarkdown()`. The warning is called by that timer, after the
+flush, with the bytes the flush wrote, so the document is written once and
+the added cost is one parse and one comparison. It is not called from
+`flushAutosave` itself, which also runs when a tab is left (`parkActive`),
+after a file is opened or uploaded, and as the window closes: none of those
+checks anything. Where the flush has no bytes — the emitter refused, or the
+document is blank — nothing is checked. Where it has bytes and could not
+store them, the check still runs, and the message says nothing of the
+document having been stored.
+
+**How it compares.** `modelVerifyWrite` reports by position and stops after
+a handful, which suits a harness and not a count. The warning walks the two
+sequences `modelWriteRecords` gives, of the tree and of the bytes read back,
+to the first pair that differs, taking a paragraph drawn tight and one drawn
+loose as the same. `modelVerifyWrite`, its cap, the harness's log lines and
+the suites' pinned reports do not change. What is remembered is the set of
+block ids already reported for the open document. At each check, every
+remembered id that comes before the first differing leaf has read back right
+and is forgotten, as is one whose block is gone; one that comes after it is
+kept, since nothing is known of it. The set is emptied by both doors and kept
+apart for each tab by `tabs.js`'s park and adopt.
+
+**What is named.** The first pair that differs usually has a paragraph of
+the tree on its side, and the message names it by its own id. Where the bytes
+read back hold a leaf more than the tree, there is none: the message then
+names the tree's last leaf before that place, which is where the extra was
+written from and what `modelWriteDivergence` anchors on, and that leaf's id
+is the one remembered. Where the record is a container's own, an empty item
+or an empty quote, there are no first words to show: the message says it is
+the empty item or quote after the paragraph it follows, quoting that
+paragraph, and its button puts the caret in the empty block.
+
+**A message and its document.** A standing message belongs to the document
+it is about. It is taken away when another tab is shown, when Open, Reload or
+New replaces the document, and when its tab is closed, so no button on screen
+goes to a paragraph that is not showing. What is remembered for each id is
+also whether the user dismissed its message. On returning to a tab, a
+remembered paragraph whose message the app took away is shown again at once
+if it still differs, checked then; one the user dismissed stays dismissed.
+Whether `notify` can tell its caller that the user closed a toast is found in
+stage 1, and if it cannot, the least change to `notify.js` that lets it is
+part of that stage and of its record.
+
+**A composition.** The autosave's timer is not held by a composition: one
+set by the last edit before `compositionstart`, or by an `input` during it,
+fires a second later whatever the IME is doing. So the warning asks
+`modelInputComposing()` itself and does nothing while it answers yes. The
+`input` that `compositionend` announces sets the timer again, and the check
+runs about a second after it on the document holding the composed text. A
+composition abandoned with nothing committed raises no `input`, so no check
+follows it: an edit made just before it is checked at the next pause after
+any edit, or at Save. The autosave's own write during a composition is as
+now.
+
+**A tab left, a save that outlives its tab.** A tab left within a second of
+an edit is not checked as it goes: the timer, if it still fires, finds the
+incoming document and checks that. The outgoing one is checked when it is
+next on screen and edited, or saved. At Save the comparison is made when the
+bytes are made, on the document then open, and its answer is kept with the
+tab that saved. The reminder is shown from the one place both saves end
+(`saveFileBody`), after the write succeeds and only if that tab is still on
+screen (`stillOnTab`). A save the emitter refuses, one cancelled at the
+overwrite question and one the server fails show no reminder, and a save the
+overwrite question routes to Save As shows one.
+
+**What it must not do.** Never refuse or undo an edit. Never stop a save or
+change what `saveCurrentOrPrompt` and `saveFileAs` answer. Never run while a
+composition is open. Never change when the autosave writes. Never show the
+written bytes or the whole document in a message or a console line.
+
+Three stages, one commit each, each with its record and its reading.
+
+1. **The warning at the pause.** The function in `app.js`, its walk of the
+   records, the remembered set, the message through `notify` with
+   `timeout: 0` and one action, the handle that takes it back, and the
+   message's leaving and returning with its document.
+   `flushAutosave` hands back the bytes it wrote, or nothing. Whether the
+   editable export, whose bundle carries `app.js` and `notify.js`, runs the
+   autosave's timer at all is found in this stage, and the record says
+   whether the warning reaches an exported document. `sw.js`'s `VERSION`
+   goes up.
+2. **The reminder at Save**, as described above.
+3. **Measured and described.** The cost of the parse and comparison alone on
+   the longest fixture in the three engines, printed by the spec that
+   measures it and recorded here; the whole Playwright run with the warning
+   on, since a message on screen must not get in a spec's way; a section in
+   `tests/fixtures/hand-check.md` for a document in daily use; and
+   `docs/architecture/model.md` and `documents.md` saying how it works.
+
+The open lines of "Review · 2026-12-09 · stage 4's plan" and of its second
+reading are cases of this plan and close with the stage that builds them, as are the three boxes of the
+record that chose the warning.
+
+- [ ] A paragraph joined onto a line ending in `*Note.*`, then a pause → one message naming that paragraph, the edit kept, the autosave written
+- [ ] The same paragraph typed into again while it still diverges, then a pause → no second message
+- [ ] The paragraph edited so it reads back right → its message is taken away; made to diverge again → a new message
+- [ ] An edit whose save reads back as the tree, then a pause → no message
+- [ ] A list whose only difference is tightness, then a pause → no message
+- [ ] Another tab opened and the first returned to → a paragraph already reported there is not reported again
+- [ ] The full Playwright run in three engines with the warning on → passes, and the measured cost is in this file's record
+
 ## Decisions
 
 ### 2026-12-07 · The check compares the whole document, read back from what a save writes
@@ -292,6 +419,30 @@ is not started until Erez has chosen.
 **Decision** — stage 4 is the warning. The running app runs the write check and, where what a save writes does not read back as the tree, tells the user which paragraph, once for that paragraph; the edit stands and the file is written. The cost it is chosen with is stage 1's: write, parse and compare timed together on the longest fixture, `tests/fixtures/corpus/claude.md`, with one paragraph typed into, median 14.9 ms in Chromium, 18.0 ms in Firefox and 16.0 ms in WebKit, under Playwright's engines on Erez's Mac and not Safari as shipped.
 **Rejected** — refusing the edit, which keeps the file right but makes a key do nothing with no visible reason, in the middle of a sentence, for every fault still open that ordinary typing reaches; leaving the check to the suites, which costs nothing while typing and leaves every shape no suite reaches silent.
 **Why** — asked by Erez's answer of 2026-12-09 to [fault-hunt-stop-rule.md](fault-hunt-stop-rule.md)'s first question. Refusing to save loses more than a wrong mark does, and a message turns the faults that are parked there from silent damage into something seen when it happens, which is what lets them be parked. What the warning cannot see is listed in that file.
+
+### 2026-12-09 · The warning comes at a pause in typing, with the autosave
+
+**Decision** — the app checks what a save would write about a second after the last edit, called by the autosave's timer with the bytes its flush wrote, and reports then. The flushes made when a tab is left, a file is loaded or the window closes check nothing, and nothing is checked while a composition is open.
+**Rejected** — checking on every keystroke, which reports the instant an edit is made and costs the measured 15 to 20 ms on each key in a long document; checking only at Save, which costs nothing while writing and reports long after the edit, when the autosave has already stored the paragraph.
+**Why** — Erez's choice of 2026-12-09. Typing never slows, the document is written once for both the autosave and the check, and a second after the edit is still close enough to it for the user to know which edit it was.
+
+### 2026-12-09 · A difference of list spacing alone raises no message
+
+**Decision** — where what is written reads back with a list tighter or looser than the tree and nothing else differing, the app says nothing. The harness's check still reports it, and [list-tightness-after-edit.md](list-tightness-after-edit.md) still owns the fault.
+**Rejected** — reporting every difference the check finds, spacing included, which is the whole truth and would raise the message at most pastes into a list and most joins of list items until that task is done.
+**Why** — Erez's choice of 2026-12-09. Every word, mark and link is intact, and a message that fires on ordinary list edits teaches the user to dismiss the one that matters.
+
+### 2026-12-09 · Save reminds once when the document still diverges, without a count
+
+**Decision** — Save and Save As go through, and where the saved document still does not read back as shown, one message says so, with a way to reach the first paragraph that differs. It gives no number.
+**Rejected** — staying silent at Save because the paragraph was already reported when it happened; saying how many paragraphs differ, which is how the choice was put to Erez and what he chose.
+**Why** — Erez's choice of 2026-12-09 was a reminder with a count. The reminder stands; the count does not, and this is Claude's change to what he agreed, made on the reader's finding: one paragraph that merges or splits puts every one after it out of step, so the check can name the first that differs and cannot count the faults. A number that says nine for one fault is worse than none.
+
+### 2026-12-09 · The warning names the first paragraph that differs, and stays until dismissed or put right
+
+**Decision** — at each pause the app reports the first leaf that differs, once, by a message that does not leave by itself and that the app takes away when the paragraph reads back right. A second, unrelated fault further on is reported when the first is put right.
+**Rejected** — a message for every differing leaf the check reports, which gives one per later paragraph after a merge and stops at the check's cap; a message that leaves after eight seconds, as other warnings do, which a user looking at the keyboard never sees, with the paragraph then counted as reported.
+**Why** — everything before the first difference is known to read back right and nothing after it is known at all, so the first is the one fault the app can name truthfully. A message shown once has to be there when the user looks up.
 
 ## Review · 2026-12-07
 
@@ -814,3 +965,156 @@ this file before the work starts.
 - [ ] An edit whose save reads back as the tree → no message
 
 Reviewed by: the general-purpose subagent that read tasks/fault-hunt-stop-rule.md's change by docs/reviewer.md, 2026-12-09, against the same staged diff; it found both boxes ticked here to hold.
+
+## Review · 2026-12-09 · stage 4's plan
+
+### The autosave's timer does not wait out a composition
+
+**Found** — the plan said the warning waits because the autosave's timer restarts at `compositionend`. The `input` listener that sets the timer has no `isComposing` test and `flushAutosave` none for a composition, so a timer set before or during a composition fires mid-composition, against a model that does not yet hold the composed text.
+
+**Done when**
+
+- [ ] A composition begun within a second of an edit and held open past the second → no check has run and no message is shown until it ends
+- [ ] A composition held open for more than a second with no key pressed → no check runs during it
+- [ ] The composition ended → the check runs about a second later, on the document holding the composed text
+- [x] A composition abandoned with no text committed → the plan says whether a check follows
+- [ ] The autosave's own write during a composition → unchanged, as now
+- [x] The plan's sentence on why the warning waits → states the guard that makes it so
+
+**Not asked** — any change to when the autosave writes, or to the composition path in model-input.js.
+
+### `flushAutosave` runs at more than the pause, and not always with bytes
+
+**Found** — the plan hung the warning on `flushAutosave`, which also runs as a tab is left, after a load and an upload, and in `beforeunload`, and three of whose branches write nothing: the emitter throwing, a blank document, and storage failing.
+
+**Done when**
+
+- [x] A tab left within a second of an edit that diverges → the plan says whether a message is shown, and if one is, its button reaches the paragraph or is absent
+- [ ] A file opened, reloaded or uploaded, untouched → no message, or the plan says a load is checked
+- [ ] The window closed over a diverging document → no check runs, or the plan says it does
+- ~~The emitter refusing at the pause → one message, raised from the branch that has no bytes, and the plan says what makes it be said again~~ — the plan no longer asks for this message; see the last item but one
+- [ ] The autosave failing to store → the message does not say the document was written
+- [ ] A pause after an ordinary edit → checked once, with the flush's own bytes, as the plan says
+
+**Not asked** — a second write of the document, or a check on a background tab.
+
+### A report is not a count of paragraphs
+
+**Found** — the plan kept "the paragraphs already reported" from `modelVerifyWrite`'s report and counted them at Save. Records are compared by position and the report stops at the first plus eight, so one faulty paragraph can come back as nine, twelve as nine, and a list read back with other spacing can fill the report and hide a real divergence after it.
+
+**Done when**
+
+- [ ] One paragraph that reads back merged into its neighbour, in a document with twenty paragraphs after it → one message, not one per later paragraph
+- ~~Save over that document → the count given is one~~ — no count is given; the decision "Save reminds once when the document still diverges, without a count"
+- [x] Save with more diverging paragraphs than one report holds → the count is right, or the message does not give a number it cannot know
+- [ ] A long list read back with other spacing, and a diverging paragraph after it → the paragraph's message is shown
+- [ ] A paragraph still diverging but past what one report holds → not forgotten, so not reported a second time
+- ~~Two unrelated paragraphs diverging, leaves in step → two messages at the pause, a count of two at Save~~ — one message, for the first, and the second when the first is put right; the decision "The warning names the first paragraph that differs"
+- [ ] The harness's log lines and the `model` suite's pinned reports → unchanged
+
+**Not asked** — a change to what the check compares, or to the known lists of the specs and the fuzz.
+
+### Save can finish for a tab that is no longer on screen
+
+**Found** — the plan asked for what still diverges after the write succeeds; after the awaited write the tab that saved may have been left, so the reminder would be about another tab's document.
+
+**Done when**
+
+- [ ] Save, then another tab shown before the write returns, the saved document diverging → no reminder about the tab now on screen
+- [ ] Save on a diverging document that stays on screen → one message, and the save answers true
+- [ ] Save refused by the emitter, cancelled at the overwrite question, or failed at the server → no reminder, the answer false, as now
+- [ ] Save routed to Save As by the overwrite question → one reminder, not two
+
+**Not asked** — a change to what `saveFileBody` returns or to the "Saved" toast.
+
+### A `warn` toast leaves by itself after eight seconds
+
+**Found** — the plan's message was a `warn` toast with no `timeout`, which removes itself after eight seconds; a paragraph is reported once, so a user looking at the keyboard would get no message until Save.
+
+**Done when**
+
+- [x] The plan → says whether the pause's message stays until dismissed or leaves, and for how long
+- ~~If it leaves: a paragraph reported and unseen → the plan says what, before Save, still tells the user~~ — it does not leave
+- [ ] Every other `warn` toast in the app → lifetime unchanged
+
+**Not asked** — a new severity, or a change to `NOTIFY_TIMEOUTS`.
+
+### The refusal message reverses a recorded choice with no decision
+
+**Found** — the plan had a document the emitter refuses said once at the pause, where `flushAutosave`'s comment records the console line as chosen, and no decision covered it.
+
+**Done when**
+
+- [x] The task file's `## Decisions` → an entry for telling the user of a refused write at the pause, with the console line as the rejected alternative and why, or the plan no longer asks for the message and its box is gone
+
+**Not asked** — any change to what Save says when the emitter refuses.
+
+### The new subsection splits the old plan from its own tail
+
+**Found** — "Stage 4's plan" and its boxes sat between item 4 of "The plan" and that plan's closing lines and boxes, which then read as part of stage 4's plan.
+
+**Done when**
+
+- [x] The file read top to bottom → "Not decided, for stage 1" and "Stages 1 to 3 are one commit each" sit with the four-stage plan they belong to, and stage 4's plan with its boxes follows them
+- [x] The wording of both, and every box's state → unchanged
+
+**Not asked** — rewording the older plan.
+
+## Review · 2026-12-09 · stage 4's plan · second reading
+
+### A message that stays has no end when its document leaves the screen
+
+**Found** — the answers made the message stay until dismissed or put right, and said what happens to the check and the remembered ids at a tab switch and at the doors, and nothing of a message already on screen: it would stand over another document, its button going to a paragraph that is not there, and if taken away at the switch the paragraph would be remembered with nothing telling the user until Save.
+
+**Done when**
+
+- [x] A message standing, then another tab shown → the plan says whether it is taken away, and no button on screen goes to a paragraph of a document that is not showing
+- [x] That tab returned to, the paragraph still diverging → the plan says whether the message is back, and the user is not left with a remembered paragraph and no message
+- [ ] A message standing, then Open, Reload or New over the document → the message is gone with the document
+- [ ] A message standing, the tab closed → gone
+- [ ] A message dismissed by the user, the paragraph still diverging, same tab → no second message, as the plan says now
+- [ ] A message standing, the paragraph put right at the next pause → taken away, as the plan says now
+
+**Not asked** — a check on a background tab, or a change to how other toasts behave at a tab switch.
+
+### The first pair that differs need not hold a paragraph of the tree
+
+**Found** — the walk names "the first paragraph that differs" by block id; where the bytes read back hold more leaves than the tree the first differing pair has no record on the tree's side, and a record can be a container's own, an empty item or quote. The plan set `modelWriteDivergence`'s report aside and did not say what the warning does.
+
+**Done when**
+
+- [x] A document whose written bytes read back with a leaf more than the tree at its end → the plan says which paragraph the message names and what id is remembered
+- [x] The first difference at an empty item or an empty quote → the plan says what the message names and where its button goes
+- [ ] The first difference at an ordinary paragraph → named by its own id, as the plan says now
+
+**Not asked** — a change to `modelWriteRecords`, `modelWriteDivergence` or what the harness logs.
+
+## What was done
+
+**2026-12-09 — stage 4: planned, not started.** "Stage 4's plan", the last
+part of the Context, says what the user sees, where the check runs, how it
+compares, what it does around a composition, a tab switch and a save, what it
+must not do, and its three stages. Erez answered three questions about it,
+entered as the decisions of this date on timing, list spacing and Save. No
+code changed and no suite was run.
+
+The reading found seven things the first draft got wrong about the code it
+rests on, and the plan above is the corrected one. In answer: the warning
+tests for a composition itself; it is called by the autosave's timer and not
+by every flush; it walks the records to the first difference and neither
+counts nor trusts the capped report; the reminder at Save is made with the
+bytes and shown only for the tab still on screen; the message stays until
+dismissed or put right; the message for a refused write at the pause is
+dropped; and the plan sits after the older plan. Two of these change what
+Erez was told: Save's reminder gives no count, and one message is shown at a
+time, for the first paragraph that differs. Both are decisions above. The
+review's lines about what the program does stay open until the stage that
+builds them, and the four it struck are answered otherwise, each saying how.
+
+The second reading found every answer to hold and two things the answers had
+left unsaid, both now in the plan: a standing message leaves and returns with
+its document ("A message and its document"), and what the message names when
+the first difference is not at a paragraph of the tree ("What is named").
+Those two answers have not been read: two readings is the rule.
+
+Reviewed by: a general-purpose subagent that had not seen the work, read-only, given docs/reviewer.md and the staged diff, 2026-12-09; it read the sources the plan rests on, found the seven items in the Review above, and read the answers once more, finding them to hold and the two items of the second reading, whose answers it has not read.

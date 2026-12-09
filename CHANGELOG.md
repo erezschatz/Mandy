@@ -12966,7 +12966,7 @@ which deletes nothing, is tasks/firefox-range-ends-at-editor.md; and whether
 the item holding two such lists is drawn spaced after the join is
 tasks/list-tightness-after-edit.md's.
 
-## 2026-12-09 — The fault hunt written down, and a rule for when a reader stops
+## 2026-12-09 — `0b433d6` — The fault hunt written down, and a rule for when a reader stops
 
 Asked by Erez: two days had gone to one fault after another, and he wanted to
 know what caused the run, how much of it was fixing our own fixes, and what is
@@ -13006,3 +13006,35 @@ kind is reported before the next is fixed — the cause, whether a real document
 reaches them, the cost, and where to stop.
 
 Also fills `1f5f9fc` into the previous entry's header.
+
+## 2026-12-09 — A plan for telling the user when a save would not reopen as shown
+
+tasks/write-read-back-check.md gains its stage 4's plan, and nothing is built.
+Erez chose the warning in the entry before this one; this says how it will
+work. About a second after a pause in typing, called by the autosave's timer
+with the bytes its flush wrote, the app reads back what a save would write,
+and where the document would not reopen as the screen shows it puts up one
+message naming the first paragraph that differs, with its first words and a
+button that goes to it. The edit stands; the message stays until it is
+dismissed or the paragraph reads back right; a paragraph is reported once, and
+again only after it has read back right in between. Save and Save As go
+through and, where the saved document still differs, say so. A list drawn
+tighter or looser than the file reads raises no message, since
+tasks/list-tightness-after-edit.md owns that and it would fire at most pastes
+into a list. The pause, the spacing and the reminder at Save are Erez's
+answers of today, entered as decisions.
+
+The reading by docs/reviewer.md found the first draft wrong about the code it
+rested on in seven places, among them that the autosave's timer fires in the
+middle of a composition, that the autosave's flush also runs when a tab is
+left and as the window closes, and that the check's report is by position and
+capped, so it cannot count faulty paragraphs. The plan as it lands is the
+corrected one, and two corrections change what Erez was told: the reminder at
+Save gives no count, and one message is shown at a time. Each is a decision
+that says so.
+
+The plan has three stages, one commit each: the warning at the pause, the
+reminder at Save, and the cost measured in three engines with the whole
+Playwright run under it, the hand check and the architecture documents.
+
+Also fills `0b433d6` into the previous entry's header.

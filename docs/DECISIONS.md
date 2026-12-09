@@ -2347,3 +2347,35 @@ Source: [tasks/write-read-back-check.md](../tasks/write-read-back-check.md)
 **Why** — asked by Erez on 2026-12-09: the diagnosis and the stop rule were a good step, and he would have liked to be told "here is what happened, here is how we will fix it" in advance rather than be led through the fifteenth fault found. The pattern was visible on 2026-12-07 and he had to stop it himself. "The third" and "rarer than the last" are Claude's wording of where to stop, not Erez's.
 
 Source: [tasks/fault-hunt-stop-rule.md](../tasks/fault-hunt-stop-rule.md)
+
+## D143 · 2026-12-09 · The warning comes at a pause in typing, with the autosave
+
+**Decision** — the app checks what a save would write about a second after the last edit, called by the autosave's timer with the bytes its flush wrote, and reports then. The flushes made when a tab is left, a file is loaded or the window closes check nothing, and nothing is checked while a composition is open.
+**Rejected** — checking on every keystroke, which reports the instant an edit is made and costs the measured 15 to 20 ms on each key in a long document; checking only at Save, which costs nothing while writing and reports long after the edit, when the autosave has already stored the paragraph.
+**Why** — Erez's choice of 2026-12-09. Typing never slows, the document is written once for both the autosave and the check, and a second after the edit is still close enough to it for the user to know which edit it was.
+
+Source: [tasks/write-read-back-check.md](../tasks/write-read-back-check.md)
+
+## D144 · 2026-12-09 · A difference of list spacing alone raises no message
+
+**Decision** — where what is written reads back with a list tighter or looser than the tree and nothing else differing, the app says nothing. The harness's check still reports it, and [list-tightness-after-edit.md](list-tightness-after-edit.md) still owns the fault.
+**Rejected** — reporting every difference the check finds, spacing included, which is the whole truth and would raise the message at most pastes into a list and most joins of list items until that task is done.
+**Why** — Erez's choice of 2026-12-09. Every word, mark and link is intact, and a message that fires on ordinary list edits teaches the user to dismiss the one that matters.
+
+Source: [tasks/write-read-back-check.md](../tasks/write-read-back-check.md)
+
+## D145 · 2026-12-09 · Save reminds once when the document still diverges, without a count
+
+**Decision** — Save and Save As go through, and where the saved document still does not read back as shown, one message says so, with a way to reach the first paragraph that differs. It gives no number.
+**Rejected** — staying silent at Save because the paragraph was already reported when it happened; saying how many paragraphs differ, which is how the choice was put to Erez and what he chose.
+**Why** — Erez's choice of 2026-12-09 was a reminder with a count. The reminder stands; the count does not, and this is Claude's change to what he agreed, made on the reader's finding: one paragraph that merges or splits puts every one after it out of step, so the check can name the first that differs and cannot count the faults. A number that says nine for one fault is worse than none.
+
+Source: [tasks/write-read-back-check.md](../tasks/write-read-back-check.md)
+
+## D146 · 2026-12-09 · The warning names the first paragraph that differs, and stays until dismissed or put right
+
+**Decision** — at each pause the app reports the first leaf that differs, once, by a message that does not leave by itself and that the app takes away when the paragraph reads back right. A second, unrelated fault further on is reported when the first is put right.
+**Rejected** — a message for every differing leaf the check reports, which gives one per later paragraph after a merge and stops at the check's cap; a message that leaves after eight seconds, as other warnings do, which a user looking at the keyboard never sees, with the paragraph then counted as reported.
+**Why** — everything before the first difference is known to read back right and nothing after it is known at all, so the first is the one fault the app can name truthfully. A message shown once has to be there when the user looks up.
+
+Source: [tasks/write-read-back-check.md](../tasks/write-read-back-check.md)
