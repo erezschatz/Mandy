@@ -25,7 +25,6 @@ import { modelProblem } from "./model-page.mjs";
 const FIXTURE = readFileSync(new URL("../fixtures/word-export.md", import.meta.url), "utf8");
 
 // The stage of tasks/word-export-structure.md that fixes each case.
-const STAGE_2 = "tasks/word-export-structure.md, stage 2: inline formats accumulate";
 const STAGE_3 = "tasks/word-export-structure.md, stage 3: lists keep their shape";
 const STAGE_4 = "tasks/word-export-structure.md, stage 4: quotes hold any block";
 const STAGE_5 = "tasks/word-export-structure.md, stage 5: headings, pictures, tables";
@@ -226,8 +225,8 @@ test("the Word file is made with nothing on the console", () => {
 // Every case below is declared failing, and a reader that found nothing would
 // fail them all just the same; this is what says it finds each thing a case
 // asks of it — a format, the code font, a link's target, an indent, a
-// numbering level, a table, a picture's part. Strike is the one it cannot
-// show found, since the converter never writes it. Each holds after every
+// numbering level, a table, a picture's part. Strike is shown found by stage
+// 2's own case, since the converter wrote none before it. Each holds after every
 // stage too: what a stage changes around these runs leaves them as they are.
 test("the reader finds what the converter already writes", () => {
   expect(paragraph("The Word export's shapes").style).toBe("Heading1");
@@ -250,11 +249,9 @@ test("the reader finds what the converter already writes", () => {
   expect(word.zip.get(`word/${equation}`)?.subarray(1, 4).toString("latin1"), "a PNG part").toBe("PNG");
 });
 
-// ---- Inline formats: stage 2 ---------------------------------------------
+// ---- Inline formats: stage 2, met ---------------------------------------------
 
 test.describe("inline formats", () => {
-  test.fail(true, STAGE_2);
-
   test("***x*** is bold and italic", () => {
     expect(run("both ways")).toMatchObject({ bold: true, italic: true });
   });
@@ -291,7 +288,9 @@ test.describe("inline formats", () => {
   test("a line break inside bold breaks the line", () => {
     const p = paragraph("Bold across");
     expect(p.runs.some((r) => r.break)).toBe(true);
-    expect(run("the break").bold).toBe(true);
+    // The text after the break starts with the source's newline, which the
+    // export writes into every wrapped line (the task's "to check").
+    expect(p.runs.find((r) => r.text.includes("the break"))?.bold).toBe(true);
   });
 });
 

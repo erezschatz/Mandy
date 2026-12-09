@@ -335,14 +335,10 @@ Known before you start, and not to report:
     item's line with no space between them;
   - in a quote, a heading is a plain paragraph, and a list, a table or a
     fence is run into one paragraph;
-  - a span keeps only its outer format: a word both bold and italic is
-    italic or bold by how it was written, a link holding bold or code is a
-    plain link, and a link inside bold is plain text; an equation inside
-    bold, italic or a link is dropped;
   - every numbered list continues the numbering of the one before it, from
     1 at the first, whatever number or `)` the file wrote;
   - the pictures are dropped with their alt text; headings at levels 5 and
-    6 are level 4; struck text is plain.
+    6 are level 4.
 
 **In the console, run `modelVerifySetEnabled(false)`.** *It answers
 `undefined`.* The verify misreads this file's fence inside a list item as a
@@ -375,8 +371,18 @@ text may not be selectable: the PDF is a picture of the page.*
 
 **Export → Word document…, and open the downloaded `.docx` in Word, Pages or
 LibreOffice.** *Outside quotes, headings are the app's headings and the tables
-are tables; code is in Courier New; bold, italic and links are kept where
-each stands alone; the equations are pictures, the display one centred.*
+are tables; code is in Courier New; bold, italic, struck text and links are kept, alone
+or together, so a word both bold and italic is both and a link holding bold
+is a bold link; the equations are pictures, the display one centred.*
+
+**In the Word file, look at the document's first paragraph ("A deliberately
+messy document…") where its first line ends after "and it", and at the
+paragraph starting "A line that ends in two spaces".** The file wraps both
+lines, and the export keeps each wrap's newline in Word's text. *Note in your
+report which of these you see: "it exists" reads with one space, or with none
+or two; and the lines after "breaks here" and after "the same thing" start
+flush, or with a space.* Either is a finding to report, not a failure of the
+step: it settles the question tasks/word-export-structure.md leaves open.
 
 **Export → Editable copy…, and open the downloaded file, whose name ends
 `-editable-` and a number, by double-clicking it.** *It opens from disk, with no server, at the same

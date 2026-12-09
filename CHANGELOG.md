@@ -13166,7 +13166,7 @@ stage. Section 11 of the hand check points at it.
 
 Also fills `cf0cfba` into the previous entry's header.
 
-## 2026-12-09 — The Word file read back, its known shapes declared
+## 2026-12-09 — `4459598` — The Word file read back, its known shapes declared
 
 Stage 1 of tasks/word-export-structure.md. A new Playwright spec,
 `tests/browser/word-export.spec.mjs`, opens a new fixture holding one of each
@@ -13188,3 +13188,20 @@ trips its older fault on opening and what the spec judges is the file.
 Nothing in `front/` changes.
 
 Also fills `0044355` into the previous entry's header.
+
+## 2026-12-09 — Word keeps every inline format, nested
+
+Stage 2 of tasks/word-export-structure.md. The Word converter read each bold,
+italic, code or link element as one run of its text in its own style, so the
+outer element won: `***x***` came out italic only, a link holding bold was a
+plain link, bold holding a link lost the link, and an equation or a line
+break inside any of them vanished. Struck text was plain. It is now one walk
+that carries every format down to the text, so they nest in any order, a link
+keeps everything it holds as runs of its own, struck text is struck, and an
+equation or a line break inside a span is drawn. A picture other than an
+equation is still dropped, which is stage 5. The Word-file spec's inline
+cases pass in three engines with their declaration off. Section 11 of the
+hand check drops these shapes from its known list and says what Word should
+now show.
+
+Also fills `4459598` into the previous entry's header.

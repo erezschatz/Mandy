@@ -35,7 +35,10 @@ What `front/docx-export.js` does today, each read from the file it writes:
 To check while the work is done, not yet confirmed by opening a file: table
 cells are written with no alignment, so a column written `--:` or `:-:` may
 be left-aligned in Word; and a header cell's `bold: true` is set on the
-paragraph, where docx usually takes it on the run.
+paragraph, where docx usually takes it on the run. And a line the markdown
+wraps keeps its newline inside Word's text, which every wrapped paragraph has
+had since before this task: Word and LibreOffice may draw it as a space or
+not, and section 11's Word step asks the hand run which.
 
 **Not in scope:** the PDF's page breaks through a line, and its uncaught
 errors in WebKit (docs/older-faults.md); equations, decided in
@@ -74,7 +77,7 @@ The plan, in stages. Each lands as its own commit with its record.
    have, the hand run of section 11's Word step closes this task's last box.
 
 - [x] Stage 1: the Word-file spec run in Chromium, Firefox and WebKit → one case per confirmed shape above, each failing today as declared
-- [ ] Stage 2: bold italic in both spellings, a link holding bold or code, bold holding a link, an equation inside bold and inside a link, a line break inside bold, and struck text → each case passes in three engines
+- [x] Stage 2: bold italic in both spellings, a link holding bold or code, bold holding a link, an equation inside bold and inside a link, a line break inside bold, and struck text → each case passes in three engines
 - [ ] Stage 3: a nested list, an item's second paragraph, a fence, a quote, a table and a heading in an item, and three separate numbered lists → each case passes in three engines, each list numbered from its own start with its own delimiter
 - [ ] Stage 4: a heading, list, table and fence inside a quote → each case passes in three engines
 - [ ] Stage 5: headings 5 and 6, a picture that loads, a picture inside bold, a picture that does not, and an aligned table → each case passes in three engines
@@ -211,3 +214,50 @@ Reviewed by: a read-only reader subagent that had not seen the work, carrying ou
 - [x] The spec's behaviour → unchanged
 
 **Not asked** — fixing the render verify's fence fault, an older fault with its own line.
+
+## What was done
+
+2026-12-09, stage 2 **done and tested**: `parseInlineContent` in
+`front/docx-export.js` is one walk that carries bold, italic, strike, the code
+font and a link down to the text, so the formats nest in any order, a link
+wraps the runs of whatever it holds, and an equation or a line break inside a
+span is kept. A picture other than an equation is still dropped, for stage 5.
+The spec's inline cases have their declaration off and pass in Chromium,
+Firefox and WebKit, and `exports.spec.mjs` still passes; the break case finds
+its run by what it holds, since the run after a break starts with the
+source's newline (added to the Context's "to check"). Section 11 of the hand
+check drops the span and struck-text shapes from its known list and says what
+Word should show; docs/older-faults.md's two lines say what is fixed. Opened
+in Word, Pages or LibreOffice: **not yet**, that is section 11's hand run,
+which now also asks how a wrapped line and the line after a hard break are
+drawn. Also bumps `VERSION` in `front/sw.js`, since the shell changed. A link
+holding nothing Word can write, such as an empty anchor, now writes no
+hyperlink rather than an empty one, which nothing shows. Stages 3 to 5 **not
+started**.
+
+Reviewed by: a read-only reader subagent that had not seen the work, carrying out docs/reviewer.md against the staged diff and this file; its findings are in the Review below, with what answers each, and the answers have not been read again.
+
+## Review · 2026-12-09 · stage 2, inline formats
+
+### The Context sent the newline question to a hand step that never asked it
+
+**Found** — the "to check" line said section 11's hand run would say how a wrapped line's newline is drawn, and section 11 asked nothing about it.
+
+**Done when**
+
+- [x] Section 11's Word step → names a wrapped paragraph and the line after a hard break in `torture.md`, and says what to look at (an extra space at the join, or a line starting with a space)
+- [x] The Context's "to check" line → points at that step
+- [x] Section 11's other expected outcomes → unchanged
+
+**Not asked** — removing the newline from the export, which is older than this task; any change to `front/`.
+
+### The spec's control comment still said the converter never writes strike
+
+**Found** — the comment above the control said strike could not be shown found because the converter never writes it, which stage 2 made false.
+
+**Done when**
+
+- [x] The control's comment → no longer says the converter never writes strike
+- [x] The control's assertions → unchanged
+
+**Not asked** — adding a strike assertion to the control.

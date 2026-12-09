@@ -58,59 +58,49 @@ function isGapOnly(element) {
   return element.childNodes.length === 1 && element.firstChild.nodeName === "BR";
 }
 
-function parseInlineContent(element) {
-  const children = [];
+// The formats an inline element adds to everything inside it.
+const DOCX_INLINE_FORMATS = {
+  strong: { bold: true },
+  b: { bold: true },
+  em: { italics: true },
+  i: { italics: true },
+  s: { strike: true },
+  del: { strike: true },
+  strike: { strike: true },
+  code: { font: "Courier New", shading: { fill: "F4F4F4" } },
+};
 
-  function processNode(node) {
+// A block's inline content as Word runs. One walk carries the formats down to
+// the text, so `***x***` is bold and italic, a link holding bold keeps both,
+// and an equation or a line break inside a span is kept rather than lost with
+// the span's text (tasks/word-export-structure.md, stage 2). A link wraps the
+// runs of everything inside it; a run inside one takes the Hyperlink style
+// alongside its own formats.
+function parseInlineContent(element) {
+  function walk(node, format, inLink) {
     if (node.nodeType === Node.TEXT_NODE) {
       const text = node.textContent;
-      if (text) {
-        children.push(new docx.TextRun({ text: text }));
-      }
-    } else if (node.nodeType === Node.ELEMENT_NODE) {
-      const tagName = node.tagName.toLowerCase();
-
-      if (tagName === "strong" || tagName === "b") {
-        const innerText = node.textContent;
-        children.push(new docx.TextRun({ text: innerText, bold: true }));
-      } else if (tagName === "em" || tagName === "i") {
-        const innerText = node.textContent;
-        children.push(
-          new docx.TextRun({ text: innerText, italics: true })
-        );
-      } else if (tagName === "code") {
-        const innerText = node.textContent;
-        children.push(
-          new docx.TextRun({
-            text: innerText,
-            font: "Courier New",
-            shading: { fill: "F4F4F4" },
-          })
-        );
-      } else if (tagName === "a") {
-        const linkText = node.textContent;
-        const href = node.getAttribute("href") || "";
-        children.push(
-          new docx.ExternalHyperlink({
-            children: [
-              new docx.TextRun({ text: linkText, style: "Hyperlink" }),
-            ],
-            link: href,
-          })
-        );
-      } else if (tagName === "img" && node.hasAttribute("data-equation")) {
-        children.push(equationRun(node));
-      } else if (tagName === "br") {
-        children.push(new docx.TextRun({ break: 1 }));
-      } else {
-        // Recursively process child nodes for nested elements
-        node.childNodes.forEach((child) => processNode(child));
-      }
+      return text ? [new docx.TextRun({ ...format, text })] : [];
     }
+    if (node.nodeType !== Node.ELEMENT_NODE) return [];
+    const tagName = node.tagName.toLowerCase();
+    if (tagName === "img") {
+      return node.hasAttribute("data-equation") ? [equationRun(node)] : [];
+    }
+    if (tagName === "br") return [new docx.TextRun({ ...format, break: 1 })];
+    if (tagName === "a" && !inLink) {
+      const children = walkChildren(node, { ...format, style: "Hyperlink" }, true);
+      if (!children.length) return [];
+      return [new docx.ExternalHyperlink({ children, link: node.getAttribute("href") || "" })];
+    }
+    return walkChildren(node, { ...format, ...DOCX_INLINE_FORMATS[tagName] }, inLink);
   }
 
-  element.childNodes.forEach((child) => processNode(child));
-  return children;
+  function walkChildren(node, format, inLink) {
+    return Array.from(node.childNodes).flatMap((child) => walk(child, format, inLink));
+  }
+
+  return walkChildren(element, {}, false);
 }
 
 /**
