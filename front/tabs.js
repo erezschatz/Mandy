@@ -195,6 +195,9 @@ function parkActive() {
   // write, so parking the model is what lets the tab come back without a parse
   // — and as the same object its history describes.
   tab.doc = modelParkDocument();
+  // What the save warning has reported here, kept with the tab, and its
+  // message taken off the screen with the document it is about.
+  tab.warning = writeWarningPark();
 }
 
 // The other half, and the ordering in it is the whole of what stage 4 had to
@@ -231,6 +234,9 @@ function adoptActive(tab) {
     loadDocumentMarkdown(stored === null ? BLANK_DOCUMENT : stored);
   }
   undoAdopt(tab.undo || null);
+  // After the content and its markdown style, since it may check the document
+  // on screen at once; a tab never shown has nothing reported.
+  writeWarningAdopt(tab.warning || null);
 
   if (tab.file) fileAdopt(tab.file);
   else fileAdoptStored();
@@ -660,6 +666,9 @@ async function reloadAllTabs() {
   } finally {
     if (cover) cover.done();
   }
+  // The switches ran under the cover, where the save warning does not check;
+  // the tab the run ends on is checked now.
+  writeWarningRecheck();
   notify(...reloadAllSummary(reloaded, targets.length));
 }
 

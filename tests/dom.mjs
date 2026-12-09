@@ -430,6 +430,9 @@ export function fakeModelCore(editor) {
     // The verify flag app.js's write check reads; off, as the real core's is
     // until a harness turns it on.
     modelVerifyEnabled: false,
+    // The save warning's walk, at a pause: a document whose markdown is its
+    // html writes back as itself, so nothing ever differs here.
+    modelWriteFirstDifference: () => null,
   };
   return core;
 }

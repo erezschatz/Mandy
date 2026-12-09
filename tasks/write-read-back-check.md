@@ -302,11 +302,11 @@ The open lines of "Review · 2026-12-09 · stage 4's plan" and of its second
 reading are cases of this plan and close with the stage that builds them, as are the three boxes of the
 record that chose the warning.
 
-- [ ] A paragraph joined onto a line ending in `*Note.*`, then a pause → one message naming that paragraph, the edit kept, the autosave written
-- [ ] The same paragraph typed into again while it still diverges, then a pause → no second message
-- [ ] The paragraph edited so it reads back right → its message is taken away; made to diverge again → a new message
-- [ ] An edit whose save reads back as the tree, then a pause → no message
-- [ ] A list whose only difference is tightness, then a pause → no message
+- [x] A paragraph joined onto a line ending in `*Note.*`, then a pause → one message naming that paragraph, the edit kept, the autosave written
+- [x] The same paragraph typed into again while it still diverges, then a pause → no second message
+- [x] The paragraph edited so it reads back right → its message is taken away; made to diverge again → a new message
+- [x] An edit whose save reads back as the tree, then a pause → no message
+- [x] A list whose only difference is tightness, then a pause → no message
 - [ ] Another tab opened and the first returned to → a paragraph already reported there is not reported again
 - [ ] The full Playwright run in three engines with the warning on → passes, and the measured cost is in this file's record
 
@@ -443,6 +443,24 @@ record that chose the warning.
 **Decision** — at each pause the app reports the first leaf that differs, once, by a message that does not leave by itself and that the app takes away when the paragraph reads back right. A second, unrelated fault further on is reported when the first is put right.
 **Rejected** — a message for every differing leaf the check reports, which gives one per later paragraph after a merge and stops at the check's cap; a message that leaves after eight seconds, as other warnings do, which a user looking at the keyboard never sees, with the paragraph then counted as reported.
 **Why** — everything before the first difference is known to read back right and nothing after it is known at all, so the first is the one fault the app can name truthfully. A message shown once has to be there when the user looks up.
+
+### 2026-12-09 · The message's Show button takes it away without closing it
+
+**Decision** — Show takes the caret to the paragraph and the message off the screen, as the app takes one away, and the paragraph is reported again at the next pause if it still differs; only the close button counts as the user putting it aside, which `notify` now tells its caller through a new `onDismiss` option.
+**Rejected** — counting Show as closing it, which the first build did, and which left a fix that did not take unreported, and every paragraph after it with it; keeping the toast on screen after Show, which no other toast with an action does.
+**Why** — the design reader's finding: a user who pressed Show is about to fix the paragraph, and is owed word of whether the fix took. A message back at the next pause is the answer.
+
+### 2026-12-09 · Past a paragraph whose message was closed, the walk goes on while the file is in step
+
+**Decision** — where the first difference is a paragraph whose message the user closed, and the two sequences are in step there (the pair in the same container chain, and either the pair after it reading back whole, or both sequences ending there, or the two of one length), the walk goes on to the next pair that differs and reports that one. A closed paragraph the walk passed is kept in what is remembered; one that reads back right is forgotten.
+**Rejected** — stopping at the first difference whatever it is, which the first build did, so that closing one message silenced the rest of the document for as long as that paragraph differed; walking on past a merge or a split, where every later pair is out of step and nothing is known.
+**Why** — the design reader's finding: a user who accepted one lost italic must still hear of the next. In step, a later pair is as comparable as the first.
+
+### 2026-12-09 · A message the app took away comes back when its paragraph is next the first difference
+
+**Decision** — a paragraph whose message the app took away, because another paragraph came first or its tab was left, keeps no mark of having been seen, and is shown again when it is next the first difference: at the next pause in its own tab, or at once on returning to the tab. One the user closed stays quiet; one the user went to with Show comes back at the next pause if it still differs, as the decision on Show says.
+**Rejected** — counting a message once shown as reported for good, which after a fault earlier in the document leaves a later one silent until Save, though the user never saw it.
+**Why** — "reported once" is there so the user is not told twice; a message the app took away before it could be read has not told them once. The plan said so for a tab returned to; the same holds in one tab.
 
 ## Review · 2026-12-07
 
@@ -960,9 +978,9 @@ Nothing is built. The plan for building it — where the check runs in the app,
 how a paragraph is named, when the message is shown again — is written into
 this file before the work starts.
 
-- [ ] In the running app, an edit whose save does not read back as the tree → one message naming the paragraph, the edit kept and the file written
-- [ ] The same paragraph edited again while it still diverges → no second message
-- [ ] An edit whose save reads back as the tree → no message
+- [x] In the running app, an edit whose save does not read back as the tree → one message naming the paragraph, the edit kept and the file written
+- [x] The same paragraph edited again while it still diverges → no second message
+- [x] An edit whose save reads back as the tree → no message
 
 Reviewed by: the general-purpose subagent that read tasks/fault-hunt-stop-rule.md's change by docs/reviewer.md, 2026-12-09, against the same staged diff; it found both boxes ticked here to hold.
 
@@ -974,11 +992,11 @@ Reviewed by: the general-purpose subagent that read tasks/fault-hunt-stop-rule.m
 
 **Done when**
 
-- [ ] A composition begun within a second of an edit and held open past the second → no check has run and no message is shown until it ends
-- [ ] A composition held open for more than a second with no key pressed → no check runs during it
-- [ ] The composition ended → the check runs about a second later, on the document holding the composed text
+- [x] A composition begun within a second of an edit and held open past the second → no check has run and no message is shown until it ends
+- [x] A composition held open for more than a second with no key pressed → no check runs during it
+- [x] The composition ended → the check runs about a second later, on the document holding the composed text
 - [x] A composition abandoned with no text committed → the plan says whether a check follows
-- [ ] The autosave's own write during a composition → unchanged, as now
+- [x] The autosave's own write during a composition → unchanged, as now
 - [x] The plan's sentence on why the warning waits → states the guard that makes it so
 
 **Not asked** — any change to when the autosave writes, or to the composition path in model-input.js.
@@ -990,11 +1008,11 @@ Reviewed by: the general-purpose subagent that read tasks/fault-hunt-stop-rule.m
 **Done when**
 
 - [x] A tab left within a second of an edit that diverges → the plan says whether a message is shown, and if one is, its button reaches the paragraph or is absent
-- [ ] A file opened, reloaded or uploaded, untouched → no message, or the plan says a load is checked
-- [ ] The window closed over a diverging document → no check runs, or the plan says it does
+- [x] A file opened, reloaded or uploaded, untouched → no message, or the plan says a load is checked
+- [x] The window closed over a diverging document → no check runs, or the plan says it does
 - ~~The emitter refusing at the pause → one message, raised from the branch that has no bytes, and the plan says what makes it be said again~~ — the plan no longer asks for this message; see the last item but one
-- [ ] The autosave failing to store → the message does not say the document was written
-- [ ] A pause after an ordinary edit → checked once, with the flush's own bytes, as the plan says
+- [x] The autosave failing to store → the message does not say the document was written
+- [x] A pause after an ordinary edit → checked once, with the flush's own bytes, as the plan says
 
 **Not asked** — a second write of the document, or a check on a background tab.
 
@@ -1004,13 +1022,13 @@ Reviewed by: the general-purpose subagent that read tasks/fault-hunt-stop-rule.m
 
 **Done when**
 
-- [ ] One paragraph that reads back merged into its neighbour, in a document with twenty paragraphs after it → one message, not one per later paragraph
+- [x] One paragraph that reads back merged into its neighbour, in a document with twenty paragraphs after it → one message, not one per later paragraph
 - ~~Save over that document → the count given is one~~ — no count is given; the decision "Save reminds once when the document still diverges, without a count"
 - [x] Save with more diverging paragraphs than one report holds → the count is right, or the message does not give a number it cannot know
-- [ ] A long list read back with other spacing, and a diverging paragraph after it → the paragraph's message is shown
-- [ ] A paragraph still diverging but past what one report holds → not forgotten, so not reported a second time
+- [x] A long list read back with other spacing, and a diverging paragraph after it → the paragraph's message is shown
+- [x] A paragraph still diverging but past what one report holds → not forgotten, so not reported a second time
 - ~~Two unrelated paragraphs diverging, leaves in step → two messages at the pause, a count of two at Save~~ — one message, for the first, and the second when the first is put right; the decision "The warning names the first paragraph that differs"
-- [ ] The harness's log lines and the `model` suite's pinned reports → unchanged
+- [x] The harness's log lines and the `model` suite's pinned reports → unchanged
 
 **Not asked** — a change to what the check compares, or to the known lists of the specs and the fuzz.
 
@@ -1035,7 +1053,7 @@ Reviewed by: the general-purpose subagent that read tasks/fault-hunt-stop-rule.m
 
 - [x] The plan → says whether the pause's message stays until dismissed or leaves, and for how long
 - ~~If it leaves: a paragraph reported and unseen → the plan says what, before Save, still tells the user~~ — it does not leave
-- [ ] Every other `warn` toast in the app → lifetime unchanged
+- [x] Every other `warn` toast in the app → lifetime unchanged
 
 **Not asked** — a new severity, or a change to `NOTIFY_TIMEOUTS`.
 
@@ -1070,10 +1088,10 @@ Reviewed by: the general-purpose subagent that read tasks/fault-hunt-stop-rule.m
 
 - [x] A message standing, then another tab shown → the plan says whether it is taken away, and no button on screen goes to a paragraph of a document that is not showing
 - [x] That tab returned to, the paragraph still diverging → the plan says whether the message is back, and the user is not left with a remembered paragraph and no message
-- [ ] A message standing, then Open, Reload or New over the document → the message is gone with the document
-- [ ] A message standing, the tab closed → gone
-- [ ] A message dismissed by the user, the paragraph still diverging, same tab → no second message, as the plan says now
-- [ ] A message standing, the paragraph put right at the next pause → taken away, as the plan says now
+- [x] A message standing, then Open, Reload or New over the document → the message is gone with the document
+- [x] A message standing, the tab closed → gone
+- [x] A message dismissed by the user, the paragraph still diverging, same tab → no second message, as the plan says now
+- [x] A message standing, the paragraph put right at the next pause → taken away, as the plan says now
 
 **Not asked** — a check on a background tab, or a change to how other toasts behave at a tab switch.
 
@@ -1085,7 +1103,7 @@ Reviewed by: the general-purpose subagent that read tasks/fault-hunt-stop-rule.m
 
 - [x] A document whose written bytes read back with a leaf more than the tree at its end → the plan says which paragraph the message names and what id is remembered
 - [x] The first difference at an empty item or an empty quote → the plan says what the message names and where its button goes
-- [ ] The first difference at an ordinary paragraph → named by its own id, as the plan says now
+- [x] The first difference at an ordinary paragraph → named by its own id, as the plan says now
 
 **Not asked** — a change to `modelWriteRecords`, `modelWriteDivergence` or what the harness logs.
 
@@ -1118,3 +1136,197 @@ the first difference is not at a paragraph of the tree ("What is named").
 Those two answers have not been read: two readings is the rule.
 
 Reviewed by: a general-purpose subagent that had not seen the work, read-only, given docs/reviewer.md and the staged diff, 2026-12-09; it read the sources the plan rests on, found the seven items in the Review above, and read the answers once more, finding them to hold and the two items of the second reading, whose answers it has not read.
+
+## What was done
+
+2026-12-09, stage 4's first stage: the warning at the pause. **Done and
+tested** under Playwright in Chromium, Firefox and WebKit, the composition in
+Chromium only; not tried by hand.
+
+- **The walk.** `modelWriteFirstDifference` in `front/model.js` walks the
+  tree's and the bytes' `modelWriteRecords` to the first pair that differs,
+  with a paragraph's `:bare` left out, and hands back the tree's records with
+  it. `modelVerifyWrite`, its cap and the harness's log lines are unchanged.
+- **Where it runs.** `flushAutosave` hands back what it wrote, or null where it
+  wrote nothing (refused, blank, no model); the autosave's timer now calls
+  `autosaveAtPause`, the flush then `warnIfWriteDiverges` on its bytes. The
+  flushes at a tab switch, a load and `beforeunload` call `flushAutosave`
+  alone and check nothing. The warning returns at once while
+  `modelInputComposing()` answers yes.
+- **What is shown.** One `warn` toast, `timeout: 0`: "This will not reopen as
+  it looks:", the first words of the leaf, and a Show button that puts the
+  caret at its start and scrolls it under the chrome. An empty item or quote
+  is named by the words of the leaf before it; a leaf more in the bytes, by
+  the tree's last leaf. The message says nothing of storage.
+- **What is remembered**, as the plan says, plus three decisions of this
+  date above: Show takes a message away without closing it; a message the app
+  took away comes back when its paragraph is next the first difference; and
+  past a paragraph whose message was closed the walk goes on, while the file
+  is in step, to the next that differs. A standing message whose words have
+  changed has them brought up to date in place, through a new `update` on
+  the handle `notify` gives back, so it is never a second message. `notify` gains `onDismiss`,
+  called by the close button alone; every other toast is as it was.
+- **Under a cover.** A tab adopted while a `busy()` cover is up, as Reload
+  all's are, is not checked at once; `reloadAllTabs` checks the tab it ends
+  on once the cover is down (`writeWarningRecheck`). Done by reading, not
+  tested.
+- **With its document.** Both doors call `writeWarningReset`; `tabs.js`'s
+  `parkActive` keeps the set on the tab and takes the message away, and
+  `adoptActive` hands it back after the content and, where a paragraph's
+  message was taken away rather than closed, checks at once.
+- **The editable export** carries `app.js`, `model.js` and `notify.js` and runs
+  the same `input` listener, so the warning reaches an exported document. Found
+  by reading the bundle's `ASSETS`; not run in one.
+- **`sw.js`** `VERSION` goes to v1.137. `tests/dom.mjs`'s fake core answers the
+  walk with null, since two suites boot `app.js` over it and the timer fires
+  there.
+- **Tests.** `tests/browser/save-warning.spec.mjs`: the `*Note.*` join raising
+  one message with the edit and the autosave kept and Show reaching the
+  paragraph; no second message while it still differs or after closing; undo
+  taking it away and redo raising a new one; an ordinary edit raising none;
+  spacing alone raising none, handed in as bytes, against a lost word that
+  does; the message leaving with a new tab, coming back on return, and staying
+  closed once closed; Open and a tab's close taking it away; a composition
+  held past the pause with no walk run and the message after its end; and,
+  with bytes handed in, a merge before twenty paragraphs raising one message
+  and a list with other spacing not hiding a paragraph after it; after the
+  readings, Show followed by a pause bringing the message back, a closed
+  first message not silencing a later join, the words following an edit, and
+  an empty item after a rule named by the words before the rule. `npm test`
+  passes. The whole Playwright run on the files committed, with the warning on as it always is now, passed in three engines but for Firefox tests that failed on the page logging a web font failing to download from Google's font host, or on a page-load timeout, a different two in each of the runs made; each passed when rerun, and one of them failed the same way with this change stashed. The last run was made after the second reading's answers, on the files committed. The cost is stage 3's.
+- **Left open.** "Another tab opened and the first returned to → a paragraph
+  already reported there is not reported again" is kept open for Erez to
+  strike or keep: the plan's "A message and its document", written after it,
+  shows the message again on return when the app had taken it away, which is
+  what was built; one the user closed is not shown, which the spec checks.
+  The reminder at Save is stage 2; the cost and the whole run with the warning
+  on, the hand check and the architecture documents, stage 3.
+
+Reviewed by: a read-only reader subagent that had not seen the work, carrying out docs/reviewer.md against the staged diff and this file, which ran `npm test` and the new spec; and a design reader subagent that saw the staged source and tests and this file's Context only. Each read twice, the second time the answers to the first; their findings are in the two Reviews below, with what answers each, and the answers to the second reading are unread, as the stop rule has it.
+
+## Review · 2026-12-09 · stage 4, the warning at the pause
+
+### An empty item or quote after a wordless leaf was named "at the start"
+
+**Found** — the reader and the design reader: `writeWarningNamed` quoted only the record before the empty container, so after a rule or an image the message said "at the start"; and a leaf more in the bytes after an empty container was called "a line with no text".
+
+**Done when**
+
+- [x] An empty item or quote is the first difference, right after a rule, an image or another wordless leaf → the message quotes the nearest earlier leaf that has words
+- [x] An empty item or quote is the first difference and no leaf before it has words → "at the start"
+- [x] An empty item or quote right after a paragraph with words → quotes that paragraph, as now
+- [x] An ordinary paragraph is the first difference → named by its own first words and id, as now
+
+**Not asked** — any change to `modelWriteRecords` or to what the button reaches.
+
+### The working tree was not the staged diff
+
+**Found** — the reader read the index while the design reader's answers were being made in the tree, so the two disagreed about Show and the walk, and the spec ran against the tree.
+
+**Done when**
+
+- [x] The commit as made → its code, this record, the decisions and the CHANGELOG all describe the same Show and walk behaviour
+- [x] Show pressed, the paragraph still differing, next pause → the message is back, as the decision on Show says
+- [x] A closed message whose paragraph still differs, with a later paragraph also differing → the later one is reported, as the decision on the walk says
+- [x] The Playwright result quoted in this record → run against the files committed
+
+**Not asked** — anything beyond reconciling these.
+
+### Design reading: closing the first message silenced the rest of the document
+
+**Found** — the walk stopped at the first difference, so once its message was closed no later paragraph was ever reported.
+
+**Done when**
+
+- [x] A first difference closed, then a second join lower down, in step → a message for the second
+
+**Not asked** — walking past a merge or a split.
+
+### Design reading: Show counted as closing
+
+**Found** — a fix that did not take after Show went unreported.
+
+**Done when**
+
+- [x] Show, then a pause with the paragraph still differing → the message is back
+
+**Not asked** — keeping the toast after Show.
+
+### Design reading: a standing message quoted deleted words
+
+**Found** — a message stood while its paragraph kept its id, whatever its words became.
+
+**Done when**
+
+- [x] Words deleted from a reported paragraph, then a pause → one message, quoting the words it has now
+
+**Not asked** — updating the message between pauses.
+
+### Design reading: messages flashed under Reload all's cover
+
+**Found** — `writeWarningAdopt` checked at once on every adopt, including the switches Reload all makes behind its cover, and a toast sits above the cover.
+
+**Done when**
+
+- [x] A tab adopted while a `busy()` cover is up → no check at adoption; checked by reading
+- [x] A tab returned to by the user → checked at once, as before
+
+**Not asked** — the message beside Close's question for a dirty tab, which is the document's own and leaves with it.
+
+The reader's other item, that the open box on returning to a tab should be struck, is Erez's to strike, and stays open until he does. Its older fault, `closeTab` leaving the autosave's timer running, is one line in docs/older-faults.md.
+
+## Review · 2026-12-09 · stage 4, the warning at the pause · second reading
+
+Both readers read the answers once more. Their findings are answered below and, by the stop rule, these answers have not been read.
+
+### Design reading: a merge further down still let a closed paragraph silence it
+
+**Found** — "in step" compared the whole document's length, so a merge or split anywhere later stopped the walk at a closed paragraph, which then said nothing.
+
+**Done when**
+
+- [x] A closed paragraph that only lost a mark, with a merge lower down → the merge's paragraph is reported
+- [x] A closed paragraph read back merged into the next one → the walk does not pass it, and nothing names a later paragraph; checked by reading
+
+**Not asked** — walking past a merge or a split.
+
+### The first answer to that let a closed merge be passed
+
+**Found** — the reader: the tree's first answer, the next pair alike in chain and kind, passed a closed top-level paragraph merged into the next, and named the next one.
+
+**Done when**
+
+- [x] A closed top-level paragraph read back merged into the next, with paragraphs after it → no message naming the next paragraph
+
+**Not asked** — any other measure of being in step.
+
+### Design reading: Reload all's starting tab lost its message
+
+**Found** — the run's last switch is under the cover too, so the tab it ends on was not checked until its next pause.
+
+**Done when**
+
+- [x] Reload all ended → the tab on screen is checked, by `writeWarningRecheck` after the cover is down; by reading
+
+**Not asked** — checking each tab as the run passes it.
+
+### A message whose words changed was raised again
+
+**Found** — the reader, and the design reader as a flicker: replacing the toast when its words changed made typing into a short reported paragraph raise the message again at every pause, against the two ticked boxes for no second message.
+
+**Done when**
+
+- [x] A reported paragraph of a few words typed into at its end, then a pause → the same toast, its words updated
+- [x] Words deleted from a reported paragraph's head, then a pause → the message quotes the current words
+
+**Not asked** — updating it between pauses.
+
+### D149 said a paragraph gone to by Show stays quiet
+
+**Found** — the reader: the decision's last sentence disagreed with the decision on Show and the code.
+
+**Done when**
+
+- [x] The decision → says a paragraph gone to by Show comes back at the next pause if it still differs
+
+**Not asked** — any change to the code.

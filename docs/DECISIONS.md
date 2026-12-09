@@ -2379,3 +2379,27 @@ Source: [tasks/write-read-back-check.md](../tasks/write-read-back-check.md)
 **Why** — everything before the first difference is known to read back right and nothing after it is known at all, so the first is the one fault the app can name truthfully. A message shown once has to be there when the user looks up.
 
 Source: [tasks/write-read-back-check.md](../tasks/write-read-back-check.md)
+
+## D147 · 2026-12-09 · The message's Show button takes it away without closing it
+
+**Decision** — Show takes the caret to the paragraph and the message off the screen, as the app takes one away, and the paragraph is reported again at the next pause if it still differs; only the close button counts as the user putting it aside, which `notify` now tells its caller through a new `onDismiss` option.
+**Rejected** — counting Show as closing it, which the first build did, and which left a fix that did not take unreported, and every paragraph after it with it; keeping the toast on screen after Show, which no other toast with an action does.
+**Why** — the design reader's finding: a user who pressed Show is about to fix the paragraph, and is owed word of whether the fix took. A message back at the next pause is the answer.
+
+Source: [tasks/write-read-back-check.md](../tasks/write-read-back-check.md)
+
+## D148 · 2026-12-09 · Past a paragraph whose message was closed, the walk goes on while the file is in step
+
+**Decision** — where the first difference is a paragraph whose message the user closed, and the two sequences are in step there (the pair in the same container chain, and either the pair after it reading back whole, or both sequences ending there, or the two of one length), the walk goes on to the next pair that differs and reports that one. A closed paragraph the walk passed is kept in what is remembered; one that reads back right is forgotten.
+**Rejected** — stopping at the first difference whatever it is, which the first build did, so that closing one message silenced the rest of the document for as long as that paragraph differed; walking on past a merge or a split, where every later pair is out of step and nothing is known.
+**Why** — the design reader's finding: a user who accepted one lost italic must still hear of the next. In step, a later pair is as comparable as the first.
+
+Source: [tasks/write-read-back-check.md](../tasks/write-read-back-check.md)
+
+## D149 · 2026-12-09 · A message the app took away comes back when its paragraph is next the first difference
+
+**Decision** — a paragraph whose message the app took away, because another paragraph came first or its tab was left, keeps no mark of having been seen, and is shown again when it is next the first difference: at the next pause in its own tab, or at once on returning to the tab. One the user closed stays quiet; one the user went to with Show comes back at the next pause if it still differs, as the decision on Show says.
+**Rejected** — counting a message once shown as reported for good, which after a fault earlier in the document leaves a later one silent until Save, though the user never saw it.
+**Why** — "reported once" is there so the user is not told twice; a message the app took away before it could be read has not told them once. The plan said so for a tab returned to; the same holds in one tab.
+
+Source: [tasks/write-read-back-check.md](../tasks/write-read-back-check.md)

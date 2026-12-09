@@ -13007,7 +13007,7 @@ reaches them, the cost, and where to stop.
 
 Also fills `1f5f9fc` into the previous entry's header.
 
-## 2026-12-09 — A plan for telling the user when a save would not reopen as shown
+## 2026-12-09 — `1fe8fbc` — A plan for telling the user when a save would not reopen as shown
 
 tasks/write-read-back-check.md gains its stage 4's plan, and nothing is built.
 Erez chose the warning in the entry before this one; this says how it will
@@ -13038,3 +13038,36 @@ reminder at Save, and the cost measured in three engines with the whole
 Playwright run under it, the hand check and the architecture documents.
 
 Also fills `0b433d6` into the previous entry's header.
+
+## 2026-12-09 — The app says when a paragraph will not reopen as it looks
+
+The first of the warning's three stages (tasks/write-read-back-check.md). About
+a second after a pause in typing, the autosave writes the document as before,
+and the bytes it wrote are now read back and walked against the tree to the
+first paragraph that differs. Where there is one, a message stays in the
+corner — "This will not reopen as it looks", the paragraph's first words, and a
+Show button that puts the caret in it — until it is closed or the paragraph
+reads back right, when the app takes it away. Show takes it away too, and it
+comes back at the next pause if the fix did not take. The edit stands and the
+file is written either way. A list read back with other spacing alone raises
+nothing. A paragraph is reported once; one put right and broken again is
+reported afresh, one whose message was taken away comes back when it is next
+the first difference, and past one the user closed the walk goes on to the
+next paragraph that differs, while the file is still in step. A standing
+message whose paragraph's words change takes the new ones where it stands. The message leaves with its document at Open, Reload, New, a tab
+switch and a tab's close. Nothing is checked while a composition is open, and
+the autosave's other flushes, at a tab switch, a load and the window closing,
+check nothing.
+
+`modelWriteFirstDifference` in model.js is the walk, apart from the harness's
+`modelVerifyWrite`, which is unchanged; `flushAutosave` hands back what it
+wrote; `notify` gains `onDismiss`, called when the user closes a toast, and
+its handle an `update` that changes a standing toast's words. The
+editable export runs the same timer, so the warning reaches an exported
+document too. `tests/browser/save-warning.spec.mjs` drives it in three
+engines, the composition in Chromium. Two readers read it; the design
+reader's findings — closing one message silenced the rest, Show counted as
+closing, stale words, messages flashing under Reload all's cover — are
+answered in the change. The reminder at Save is the next stage.
+
+Also fills `1fe8fbc` into the previous entry's header.

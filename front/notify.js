@@ -121,7 +121,12 @@ function notifyRemove(toast) {
  * severity's default; 0 means it stays until dismissed.
  *
  * Returns a function that dismisses it, for a caller that wants to take one
- * back (a progress notice, say). Ignoring it is the normal case.
+ * back (a progress notice, say). Ignoring it is the normal case. `onDismiss`
+ * is called when the user closes it with its close button, and not when the
+ * caller, its timer or one of its actions takes it away, so a caller can tell
+ * a message the user put aside from one that went by itself. The function
+ * handed back also has `update(message)`, which changes a standing toast's
+ * words in place.
  *
  * A toast already on screen with the same message and severity is not stacked
  * again: it gains a count ("×2") and, if it dismisses itself and is not being
@@ -136,7 +141,7 @@ function notifyRemove(toast) {
  * away while the second is still working. The close button and the timer
  * remove it outright, as before.
  */
-function notify(message, { severity = "info", actions = [], timeout } = {}) {
+function notify(message, { severity = "info", actions = [], timeout, onDismiss } = {}) {
   const repeat = actions.length ? null : notifyShowing(message, severity);
   if (repeat) {
     repeat.notifyCount += 1;
@@ -202,7 +207,10 @@ function notify(message, { severity = "info", actions = [], timeout } = {}) {
   close.title = "Dismiss";
   close.setAttribute("aria-label", "Dismiss");
   close.innerHTML = "&times;";
-  close.addEventListener("click", () => notifyRemove(toast));
+  close.addEventListener("click", () => {
+    notifyRemove(toast);
+    if (onDismiss) onDismiss();
+  });
   toast.appendChild(close);
 
   const life = timeout === undefined ? NOTIFY_TIMEOUTS[severity] : timeout;
@@ -237,12 +245,19 @@ function notify(message, { severity = "info", actions = [], timeout } = {}) {
 function notifyHandle(toast) {
   toast.notifyHolds += 1;
   let released = false;
-  return () => {
+  const release = () => {
     if (released) return;
     released = true;
     toast.notifyHolds -= 1;
     if (toast.notifyHolds <= 0) notifyRemove(toast);
   };
+  // The toast's words changed where it stands, for a caller whose message
+  // stays true in kind while its detail moves: no new toast, no entry again.
+  release.update = (message) => {
+    toast.querySelector(".notify-message").textContent = message;
+    toast.notifyKey = toast.notifyKey.split("\n")[0] + "\n" + message;
+  };
+  return release;
 }
 
 /**

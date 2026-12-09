@@ -4178,6 +4178,54 @@ function modelVerifyWrite(doc, md, written = undefined, width = 0) {
 const MODEL_WRITE_MAX_REPORTED = 8;
 
 /**
+ * The first leaf `written` does not read back as, for the app's warning
+ * (tasks/write-read-back-check.md, stage 4): `{ index, want, got, records }`,
+ * where `want` is the tree's record at `index` or null where the file holds a
+ * leaf more, `got` the file's, and `records` the tree's whole sequence, so a
+ * caller can tell which leaves came before the difference. Null when nothing
+ * differs.
+ *
+ * **Not `modelVerifyWrite`**, which reports by position, stops after a handful
+ * and counts a list's spacing: this walks to the first pair alone, since every
+ * leaf before it is known to read back right and nothing after it is known at
+ * all, and **a paragraph drawn tight and one drawn loose are the same**, since
+ * a difference of list spacing alone raises no message (the decision of
+ * 2026-12-09). The harness's check is unchanged and still reports one.
+ *
+ * `pass(want, got)`, where given, may answer true to walk on past a pair: the
+ * warning passes one whose message the user closed. It is asked only where
+ * the two sequences are in step — the pair in the same container chain, and
+ * either the pair after it reading back whole (or both sequences ending), or
+ * the two sequences of one length — since past a merge or a split nothing is
+ * known.
+ */
+function modelWriteFirstDifference(doc, md, written, pass = null) {
+  const records = modelWriteRecords(doc);
+  const got = modelWriteRecords(modelParse(written, md));
+  // The key is chain, kind and content joined; a paragraph's kind is the one
+  // that carries `:bare`, so this is the key with the spacing taken out.
+  const spaced = (record) => record &&
+    record.chain + "\u0003" + record.kind.replace(/:bare$/, "") + "\u0003" + record.key.slice(record.chain.length + record.kind.length + 2);
+  const length = Math.max(records.length, got.length);
+  for (let index = 0; index < length; index++) {
+    const a = records[index] || null;
+    const b = got[index] || null;
+    if (a && b && spaced(a) === spaced(b)) continue;
+    // Every pair before this one matched, so this one starts aligned; what
+    // must be ruled out is that it merged or split. The next pair reading back
+    // whole shows it did not, as do both sequences ending here; failing that,
+    // two sequences of one length with the pair in one chain.
+    const after = records[index + 1] || null;
+    const gotAfter = got[index + 1] || null;
+    const nextWhole = after && gotAfter ? spaced(after) === spaced(gotAfter) : !after && !gotAfter;
+    const inStep = a && b && a.chain === b.chain && (nextWhole || records.length === got.length);
+    if (inStep && pass && pass(a, b)) continue;
+    return { index, want: a, got: b, records };
+  }
+  return null;
+}
+
+/**
  * One differing pair of leaves, as the check reports it. Where the two have
  * the same chain, `at` is the first character they part at and each side
  * carries that character and its tag — marks, link, node — so a difference

@@ -503,6 +503,7 @@ function documentMarkdownFor(action) {
 function loadDocumentMarkdown(markdown) {
   adoptMarkdownStyle(markdown);
   modelLoad(editor, markdown, md);
+  writeWarningReset();
   verifyDocumentWrite();
 }
 
@@ -511,6 +512,7 @@ function loadDocumentMarkdown(markdown) {
 // modelRender.
 function loadBlankDocument() {
   modelLoad(editor, "", md);
+  writeWarningReset();
   verifyDocumentWrite();
 }
 
@@ -1073,6 +1075,10 @@ function isBlankMarkdown(markdown) {
 // no key at all. A model the emitter refuses to write leaves the last good
 // write where it was — the same refusal a save reports to the user, said on
 // the console here because this runs on every pause in typing.
+//
+// It hands back the bytes it wrote, or null where it wrote none — refused,
+// blank, or no model yet — for the warning at a pause. Bytes it could not
+// store are still handed back: they are still what a save would write.
 function flushAutosave() {
   clearTimeout(saveTimer);
   saveTimer = null;
@@ -1081,21 +1087,250 @@ function flushAutosave() {
     markdown = currentModelMarkdown();
   } catch (error) {
     console.warn("[Autosave] The document could not be written, so the last autosave stands:", error);
-    return;
+    return null;
   }
-  if (markdown === null) return;
+  if (markdown === null) return null;
   try {
     if (isBlankMarkdown(markdown)) localStorage.removeItem(documentKey("markdown"));
     else localStorage.setItem(documentKey("markdown"), markdown);
   } catch (error) {
     console.warn("[Autosave] Could not store the document:", error);
   }
+  return isBlankMarkdown(markdown) ? null : markdown;
+}
+
+// A pause in typing: the autosave, then the warning on the bytes it wrote, so
+// the document is written once for both. Only the timer calls this; the
+// flushes at a tab switch, a load and the window closing check nothing.
+function autosaveAtPause() {
+  warnIfWriteDiverges(flushAutosave());
 }
 
 editor.addEventListener("input", () => {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(flushAutosave, 1000);
+  saveTimer = setTimeout(autosaveAtPause, 1000);
 });
+
+// ── The warning: a save that would not reopen as shown ───────────────────────
+//
+// tasks/write-read-back-check.md, stage 4. At a pause, what the autosave wrote
+// is read back and walked against the tree to the first leaf that differs
+// (`modelWriteFirstDifference`), and one message names it, with a button that
+// takes the caret there. The edit stands and the file is written: this never
+// refuses, undoes or holds anything up.
+//
+// **One message, for the first difference**, since everything before it reads
+// back right and nothing after it is known: a paragraph that merges or splits
+// puts every later one out of step. It stays until the user closes it or the
+// paragraph reads back right, when it is taken away here.
+//
+// **What is remembered** is the block ids already reported in the open
+// document, each with whether the user closed its message. One that comes
+// before the first difference reads back right and is forgotten, as is one
+// whose block is gone; one after it is kept, since nothing is known of it. A
+// remembered paragraph is not reported again while its message stands or
+// after the user closed it, and the walk goes past a closed one where it can;
+// one whose message was taken away — by Show, by another paragraph coming
+// first, or its tab being left — is shown again when it is next the first
+// difference. Both doors empty the set, and `tabs.js` parks and
+// adopts it with the tab, so no message on screen is about a document that is
+// not showing.
+
+let writeWarningSeen = new Map();
+let writeWarningShown = null;
+
+// The app taking its message away, which is not the user dismissing it.
+function writeWarningTakeAway() {
+  if (!writeWarningShown) return;
+  const { take } = writeWarningShown;
+  writeWarningShown = null;
+  take();
+}
+
+// The first few words of a leaf, for the message: enough to find it by, and
+// never the document.
+function writeWarningWords(text) {
+  const words = String(text || "").trim().split(/\s+/).filter(Boolean);
+  const head = words.slice(0, 6).join(" ");
+  if (!head) return "";
+  return words.length > 6 || head.length > 48 ? head.slice(0, 48).trimEnd() + "\u2026" : head;
+}
+
+/**
+ * What the message names for a first difference, as `{ id, what }`, or null
+ * when the tree has no leaf to name. Usually the tree's own leaf; where the
+ * file holds a leaf more, the tree's last leaf before it, which is where it
+ * was written from; where the record is a container's own — an empty item or
+ * quote — the container, described by the leaf before it.
+ */
+function writeWarningNamed({ index, want, records }) {
+  const quoted = (record) => {
+    const words = record && writeWarningWords(record.text);
+    return words ? `\u201c${words}\u201d` : null;
+  };
+  // The nearest leaf before `at` with words to quote, past images and rules.
+  const before = (at) => {
+    for (let i = at - 1; i >= 0; i--) {
+      const words = quoted(records[i]);
+      if (words) return words;
+    }
+    return null;
+  };
+  const leaf = want || records[records.length - 1];
+  if (!leaf) return null;
+  const at = want ? index : records.length - 1;
+  if (leaf.kind === "empty") {
+    const link = leaf.chain.split(" > ").pop() || "";
+    const kind = { item: "list item", quote: "quote" }[link.split("#")[0]] || link.split("#")[0] || "block";
+    const after = before(at);
+    return { id: leaf.id, what: after ? `the empty ${kind} after ${after}` : `the empty ${kind} at the start` };
+  }
+  const after = before(at);
+  return { id: leaf.id, what: quoted(leaf) || (after ? `the line after ${after}` : "a line with no text") };
+}
+
+// The button's work: the caret at the start of the named block, and the block
+// in view under the chrome.
+function writeWarningReveal(id) {
+  const doc = modelCurrentDocument();
+  const block = doc && modelBlockById(doc, id);
+  const at = block && modelDomPosition(editor, block, 0);
+  if (!at) return;
+  editor.focus();
+  const range = document.createRange();
+  range.setStart(at.node, at.offset);
+  range.collapse(true);
+  const selection = window.getSelection();
+  selection.removeAllRanges();
+  selection.addRange(range);
+  const el = at.node.nodeType === 1 ? at.node : at.node.parentNode;
+  if (el && el !== editor) scrollToAnchor(el);
+}
+
+/**
+ * The check, on `markdown`, the bytes the autosave has just written — or
+ * nothing, where it wrote none (the emitter refused, or the document is
+ * blank), and then nothing is checked. Nothing is checked while a
+ * composition is open either: the timer is not held by one, and the model
+ * does not hold the composed text until it ends, whose own `input` sets the
+ * timer again. `remembered` is a tab coming back: only a paragraph already
+ * reported there may be shown.
+ */
+function warnIfWriteDiverges(markdown, { remembered = false } = {}) {
+  if (markdown === null || markdown === undefined) return;
+  if (typeof modelInputComposing === "function" && modelInputComposing()) return;
+  const doc = modelCurrentDocument();
+  if (!doc) return;
+  // A paragraph the user closed is walked past where the two sequences are in
+  // step, so closing one message does not silence every later paragraph.
+  const passed = new Set();
+  const closed = (record) => {
+    const seen = writeWarningSeen.get(record.id);
+    if (!seen || !seen.dismissed) return false;
+    passed.add(record.id);
+    return true;
+  };
+  let found;
+  try {
+    found = modelWriteFirstDifference(doc, md, markdown, closed);
+  } catch (error) {
+    console.warn("[Save warning] The written document could not be read back:", error.message);
+    return;
+  }
+  if (!found) {
+    for (const seenId of [...writeWarningSeen.keys()]) if (!passed.has(seenId)) writeWarningSeen.delete(seenId);
+    writeWarningTakeAway();
+    return;
+  }
+  const named = writeWarningNamed(found);
+  const id = named ? named.id : null;
+  const firstAt = new Map();
+  found.records.forEach((record, i) => {
+    if (!firstAt.has(record.id)) firstAt.set(record.id, i);
+  });
+  // Forgotten: a block gone, or one before the first difference that is not
+  // a closed paragraph the walk passed, which still differs.
+  for (const seenId of [...writeWarningSeen.keys()]) {
+    const at = firstAt.get(seenId);
+    if (seenId !== id && (at === undefined || (at < found.index && !passed.has(seenId)))) writeWarningSeen.delete(seenId);
+  }
+  const message = named ? `This will not reopen as it looks: ${named.what}.` : null;
+  // Standing and still about this paragraph: its words are brought up to
+  // date in place, so it never quotes what has been deleted and is never a
+  // second message.
+  if (writeWarningShown && writeWarningShown.id === id) {
+    if (writeWarningShown.message !== message) {
+      writeWarningShown.take.update(message);
+      writeWarningShown.message = message;
+    }
+    return;
+  }
+  writeWarningTakeAway();
+  if (id === null) return;
+  const seen = writeWarningSeen.get(id);
+  if (seen ? seen.dismissed : remembered) return;
+
+  const entry = seen || { dismissed: false };
+  writeWarningSeen.set(id, entry);
+  const mine = () => writeWarningShown && writeWarningShown.id === id;
+  const take = notify(message, {
+    severity: "warn",
+    timeout: 0,
+    // Show takes the message away as the app would, without closing it: a fix
+    // that does not take is reported at the next pause.
+    actions: [{ label: "Show", onSelect: () => {
+      if (mine()) writeWarningShown = null;
+      writeWarningReveal(id);
+    } }],
+    onDismiss: () => {
+      entry.dismissed = true;
+      if (mine()) writeWarningShown = null;
+    },
+  });
+  writeWarningShown = { id, message, take };
+}
+
+// The two doors: a new document, nothing reported in it.
+function writeWarningReset() {
+  writeWarningTakeAway();
+  writeWarningSeen = new Map();
+}
+
+// A tab leaving the screen takes its message with it and keeps what was
+// reported, for writeWarningAdopt to hand back.
+function writeWarningPark() {
+  const bundle = { seen: writeWarningSeen };
+  writeWarningTakeAway();
+  writeWarningSeen = new Map();
+  return bundle;
+}
+
+// A tab coming back, after its document is on screen. A paragraph reported
+// there whose message the app took away is checked at once and shown again if
+// it still differs; one the user closed stays closed.
+function writeWarningAdopt(bundle) {
+  writeWarningTakeAway();
+  writeWarningSeen = bundle ? bundle.seen : new Map();
+  writeWarningRecheck();
+}
+
+// The check made at once, on the document on screen, where a paragraph
+// reported there has no message standing and was not closed: a tab come back,
+// and the tab Reload all ends on once its cover is down.
+function writeWarningRecheck() {
+  if (![...writeWarningSeen.values()].some((seen) => !seen.dismissed)) return;
+  // Not under a busy() cover: Reload all switches through every tab behind
+  // one, and a message raised there would flash over it for a document about
+  // to be reloaded. The next pause in that tab says it.
+  if (document.querySelector(".notify-busy")) return;
+  let markdown;
+  try {
+    markdown = currentModelMarkdown();
+  } catch {
+    return;
+  }
+  warnIfWriteDiverges(isBlankMarkdown(markdown) ? null : markdown, { remembered: true });
+}
 
 // Put the caret at the top of whatever is in the editor now. Every route that
 // replaces the document wholesale ends here — New, and the tab swaps in
