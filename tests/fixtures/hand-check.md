@@ -251,8 +251,10 @@ fence.*
 
 Closes the hand half of tasks/write-read-back-check.md's stage 4: the
 warning is driven in Chromium, Firefox and WebKit, but only a real document
-shows whether it stays quiet when nothing is wrong, and only a screen reader
-whether it is heard. Any browser; say which. Safari's run waits for
+shows whether it stays quiet when nothing is wrong. Section 5 checks that a
+polite toast is heard; how a screen reader reads this one, with a button
+inside it and words that change where it stands, waits for the
+accessibility phase after 1.0 (docs/ROADMAP.md). Any browser; say which. Safari's run waits for
 tests/fixtures/safari-check.md.
 
 **In the console, run `modelVerifySetEnabled(false)`.** *It answers
@@ -291,12 +293,6 @@ such message.*
 **Close the message with its ×, type a word in another paragraph, wait a
 second, then File → Save again.** *The "Saved, but" message is back, though
 you had closed it.*
-
-**With a screen reader on (VoiceOver: Cmd+F5 on a Mac; NVDA or Narrator
-elsewhere), press Ctrl/Cmd+Z until `Next line` is a paragraph of its own,
-wait for the message to go, then press Ctrl/Cmd+Shift+Z until they are
-joined, and stop.** *The reader announces the message once, after the
-pause.*
 
 **Press Ctrl/Cmd+Z until `Next line` is a paragraph of its own, wait until
 the message has gone, File → Save, and `diff` the scratch copy against your

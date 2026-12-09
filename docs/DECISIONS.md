@@ -2435,3 +2435,19 @@ Source: [tasks/write-read-back-check.md](../tasks/write-read-back-check.md)
 **Why** — the design reader's second reading named both as defensible: the first is rare and both its messages are true, and the second is the closed-stays-closed rule; a Save says it again either way.
 
 Source: [tasks/write-read-back-check.md](../tasks/write-read-back-check.md)
+
+## D154 · 2026-12-09 · The hand check does not ask a screen reader about the warning
+
+**Decision** — section 10 of tests/fixtures/hand-check.md checks the warning on a document in daily use and nothing else. Whether a polite toast is heard is section 5's, which checks it with VoiceOver; what the warning has that section 5 does not hear — its Show button inside the toast's atomic live region, and its words updated in place — goes to the accessibility phase after 1.0, a section of docs/ROADMAP.md, and is unchecked until then.
+**Rejected** — a screen-reader step of the warning's own, as the section was first written, which repeats section 5 for most of what it asks, and checks the warning's two new shapes alone, apart from every other toast that will have them.
+**Why** — Erez's call of 2026-12-09, and his asking the same day for an accessibility phase after everything else: the warning's toast is `notify`'s, with no live-region code of its own, so how its shapes are read is a question about the toast, asked once for all of them there.
+
+Source: [tasks/write-read-back-check.md](../tasks/write-read-back-check.md)
+
+## D155 · 2026-12-09 · Accessibility is a phase after 1.0
+
+**Decision** — accessibility, taken as a whole, is a section of docs/ROADMAP.md, "Accessibility, taken as a whole", after 1.0; it holds the two shapes of the save warning's toast the hand check does not hear, and becomes a task file with its plan when it is picked up.
+**Rejected** — a numbered task, 7.1, as the last step of 1.0 in docs/PLAN.md, as first drafted, which made it 1.0 work and still listed the unnumbered fixes after it.
+**Why** — Erez's answer of 2026-12-09, asked when the reader found the draft's place against 1.0 unsettled: "after we get finished with everything else" means after 1.0.
+
+Source: [tasks/write-read-back-check.md](../tasks/write-read-back-check.md)

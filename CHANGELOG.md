@@ -13100,7 +13100,7 @@ answer is unchanged.
 
 Also fills `0a9e178` into the previous entry's header.
 
-## 2026-12-09 — The save warning measured, written up, and handed to the hand check
+## 2026-12-09 — `c107aad` — The save warning measured, written up, and handed to the hand check
 
 The warning's third and last stage (tasks/write-read-back-check.md). The cost
 spec now also times what the warning adds to a pause, the parse and walk of
@@ -13121,3 +13121,16 @@ nothing. The decision now names Open, Reload and closing a tab; the entry is
 left as written.
 
 Also fills `2caa341` into the previous entry's header.
+
+## 2026-12-09 — The save warning's hand check asks no screen reader, and accessibility goes on the roadmap
+
+Section 10 of tests/fixtures/hand-check.md, the save warning on a document in
+daily use, no longer has a screen-reader step: section 5 already checks with
+VoiceOver that a polite toast is heard. What the warning has that section 5
+does not hear — a Show button inside the toast's live region, and words that
+change where it stands — goes to a new section of docs/ROADMAP.md,
+"Accessibility, taken as a whole": a phase Erez asked for the same day, after
+1.0, which holds those two questions so far and becomes a task when it is
+picked up. Both recorded as decisions in tasks/write-read-back-check.md.
+
+Also fills `c107aad` into the previous entry's header.

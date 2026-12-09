@@ -486,6 +486,18 @@ record that chose the warning.
 **Rejected** — taking the file-naming toast away when the document stays, which needs the guard to report whether its action went ahead; showing a closed paragraph again on return, which contradicts "one the user dismissed stays dismissed".
 **Why** — the design reader's second reading named both as defensible: the first is rare and both its messages are true, and the second is the closed-stays-closed rule; a Save says it again either way.
 
+### 2026-12-09 · The hand check does not ask a screen reader about the warning
+
+**Decision** — section 10 of tests/fixtures/hand-check.md checks the warning on a document in daily use and nothing else. Whether a polite toast is heard is section 5's, which checks it with VoiceOver; what the warning has that section 5 does not hear — its Show button inside the toast's atomic live region, and its words updated in place — goes to the accessibility phase after 1.0, a section of docs/ROADMAP.md, and is unchecked until then.
+**Rejected** — a screen-reader step of the warning's own, as the section was first written, which repeats section 5 for most of what it asks, and checks the warning's two new shapes alone, apart from every other toast that will have them.
+**Why** — Erez's call of 2026-12-09, and his asking the same day for an accessibility phase after everything else: the warning's toast is `notify`'s, with no live-region code of its own, so how its shapes are read is a question about the toast, asked once for all of them there.
+
+### 2026-12-09 · Accessibility is a phase after 1.0
+
+**Decision** — accessibility, taken as a whole, is a section of docs/ROADMAP.md, "Accessibility, taken as a whole", after 1.0; it holds the two shapes of the save warning's toast the hand check does not hear, and becomes a task file with its plan when it is picked up.
+**Rejected** — a numbered task, 7.1, as the last step of 1.0 in docs/PLAN.md, as first drafted, which made it 1.0 work and still listed the unnumbered fixes after it.
+**Why** — Erez's answer of 2026-12-09, asked when the reader found the draft's place against 1.0 unsettled: "after we get finished with everything else" means after 1.0.
+
 ## Review · 2026-12-07
 
 ### The harness check would not run after a keystroke
@@ -1582,3 +1594,44 @@ A second reading found the step's "press End" does not move the caret on a Mac, 
 
 The reader's note that the rise in stage 1's cost could as well be in `modelWriteRecords`, which both share, as in the parse is taken: the record now says "in the work the two share".
 
+## What was done
+
+2026-12-09, the hand check trimmed. Section 10 of
+`tests/fixtures/hand-check.md` loses its screen-reader step, and its opening
+says what section 5 checks and that the rest goes to the accessibility
+phase, a section this commit adds to docs/ROADMAP.md, after 1.0 (the two
+decisions above). The section's other steps are unchanged; its last step's undo now
+takes back both the word typed in another paragraph and the join, where the
+dropped step had undone them and redone the join, so the document ends as it
+did and the `diff` expectation is unchanged. No code changes and no suite was
+run.
+
+Reviewed by: a read-only reader subagent that had not seen the work, carrying out docs/reviewer.md against the staged diff and this file; it read twice, and its findings are in the Review below, with what answers each.
+
+## Review · 2026-12-09 · the hand check trimmed
+
+### Section 5 does not hear a toast with a button in it
+
+**Found** — the decision and section 10's opening said the warning is the toast section 5 checks, but the warning's Show button sits inside the atomic live region, and no toast section 5 raises has one.
+
+**Done when**
+
+- [x] The decision's statement of what is new in the warning → names the Show button inside the atomic live region, as well as the in-place update
+- [x] The warning's announcement with Show inside the region → recorded as left unchecked, owned by the accessibility section of docs/ROADMAP.md
+- [x] Section 10's opening sentence about section 5 → says no more than section 5 checks
+- [x] Section 5's existing three steps → unchanged
+
+**Not asked** — moving the actions row out of the live region, or any other change to notify.js.
+
+### The record's account of the last step's undo
+
+**Found** — the record said the last step's undo took back the word and the join "as before the step was dropped", when before it the last step took back the join alone.
+
+**Done when**
+
+- [x] The record's sentence about the last step → says its undo now takes back both, and that the end state and the `diff` expectation are unchanged
+- [x] The rest of the record → as it was
+
+**Not asked** — any change to section 10's steps.
+
+A second reading found the answers to hold, and the draft's task 7.1 placed as the last step of 1.0 with nothing saying whether that was meant. Erez answered that it is after 1.0, so the task file is gone and the phase is a section of docs/ROADMAP.md, with the decision above. That answer has not been read, as the stop rule has it.

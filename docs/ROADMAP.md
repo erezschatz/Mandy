@@ -713,3 +713,25 @@ because the editor rewrite (TODO 3.1, [REWRITE.md](REWRITE.md)) will settle it
 either way: a rewrite that holds the document as a model has a module boundary
 problem to solve regardless, and solving it twice would be the waste. If 3.1
 lands without settling it, this stays here.
+
+## Accessibility, taken as a whole
+
+Asked by Erez on 2026-12-09: a phase of its own for how Mandy is used
+without sight of the screen or without a mouse, taken as a whole rather than
+one check at a time inside other tasks, and placed after 1.0. When it is
+picked up it becomes a task file with its plan written first — what is
+checked, with which screen readers and browsers, in what stages. What is known
+to belong to it so far:
+
+- **A toast with a button inside its live region.** `notify` puts a toast's
+  actions inside the `role="status"` region it reads whole
+  (`aria-atomic="true"`), and the save warning's Show button is one
+  ([tasks/write-read-back-check.md](../tasks/write-read-back-check.md), stage
+  4). Section 5 of tests/fixtures/hand-check.md hears only toasts without
+  actions, so how a screen reader reads one with a button in it has not been
+  checked by anyone. The save warning's own screen-reader step was dropped
+  from the hand check on 2026-12-09, and its question is here.
+- **A toast whose words change where it stands.** The save warning updates
+  its quote in place at a pause, through `notify`'s `update`, which changes
+  the text of an atomic polite region: whether that is announced once, at
+  each change, or not at all is unchecked.
