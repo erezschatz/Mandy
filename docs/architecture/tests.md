@@ -323,7 +323,12 @@ and mouse, which are trusted, so the engine raises real `beforeinput`s (TODO
 `equation-typing` — and they cover what stage 4 reintegrated:
 `open-edit-save.spec.mjs` opens `tests/fixtures/break-test.md` through the file
 API, types into it and saves it to a scratch file, `exports.spec.mjs` makes each
-export and checks none carries the renderer's view markup, `tabs-model.spec.mjs`
+export and checks none carries the renderer's view markup, `word-export.spec.mjs`
+unzips the Word file made from `tests/fixtures/word-export.md` and reads its
+XML, with each shape the converter does not yet meet declared `test.fail`
+under the stage of [tasks/word-export-structure.md](../../tasks/word-export-structure.md)
+that fixes it and a control that the reader finds what it already writes,
+`tabs-model.spec.mjs`
 parks and adopts models, and `storage-conversion.spec.mjs` seeds old HTML
 autosaves captured from both cores and checks what they convert to.
 `drag-move.spec.mjs` moves a selection by drag and drop, and is the one spec

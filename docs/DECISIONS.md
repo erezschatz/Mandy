@@ -2459,3 +2459,11 @@ Source: [tasks/write-read-back-check.md](../tasks/write-read-back-check.md)
 **Why** — Erez's answer of 2026-12-09, asked once the export pass had found them: the stop rule keeps a reader from chasing faults its change did not make, and these are a shipped export losing most of a document's structure, which anyone opening a Word file made by Mandy would meet at once.
 
 Source: [tasks/word-export-structure.md](../tasks/word-export-structure.md)
+
+## D157 · 2026-12-09 · The Word-file spec runs with the render verify off
+
+**Decision** — `tests/browser/word-export.spec.mjs` opens its fixture with the render verify off, and its console check watches errors and write divergences only.
+**Rejected** — leaving the item holding a fence out of the fixture, which drops a shape the task names; and keeping the verify on with the item's divergence listed as known, which needs a known-list for render divergences that `model-page.mjs` does not have, built for an older fault that has no task.
+**Why** — what the spec checks is the file the export writes, which the render verify does not judge, and the fence's divergence is the older fault docs/older-faults.md already records: the screen is right. Every other model spec keeps the verify on.
+
+Source: [tasks/word-export-structure.md](../tasks/word-export-structure.md)

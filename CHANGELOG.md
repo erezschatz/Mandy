@@ -13153,7 +13153,7 @@ the hand run reports only what is new.
 
 Also fills `9d431c7` into the previous entry's header.
 
-## 2026-12-09 — A task for the Word export's lost structure
+## 2026-12-09 — `0044355` — A task for the Word export's lost structure
 
 tasks/word-export-structure.md takes up what the export pass found in the
 Word export: list items and quotes flattened into one paragraph, only the outer format
@@ -13165,3 +13165,26 @@ formats, lists, quotes, and headings, pictures and tables, each its own
 stage. Section 11 of the hand check points at it.
 
 Also fills `cf0cfba` into the previous entry's header.
+
+## 2026-12-09 — The Word file read back, its known shapes declared
+
+Stage 1 of tasks/word-export-structure.md. A new Playwright spec,
+`tests/browser/word-export.spec.mjs`, opens a new fixture holding one of each
+shape the task names, makes the Word document through the Export menu's own
+action, unzips what downloads and reads its XML: paragraphs, runs and their
+formats, links and where they point, tables, pictures and the bytes they
+embed, and how each list is numbered. The zip reader is the spec's own, a few
+dozen lines over Node's raw inflate, so nothing is added to the browser
+tests' dependencies. Each case is written as what the file
+should hold and declared failing under the stage that fixes it, so the run
+passes today and fails the moment a stage meets a case without taking its
+declaration off. A control beside them checks the reader finds what the
+converter already writes — a format, the code font, a link's target, an
+indent, a numbering level — since a reader that found nothing would fail every
+declared case just the same; each of those broken in the reader on purpose
+fails it. Run undeclared, each case failed for the reason its title gives. The
+fixture opens with the render verify off, because an item holding a fence
+trips its older fault on opening and what the spec judges is the file.
+Nothing in `front/` changes.
+
+Also fills `0044355` into the previous entry's header.

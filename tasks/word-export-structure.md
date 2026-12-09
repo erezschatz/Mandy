@@ -73,11 +73,11 @@ The plan, in stages. Each lands as its own commit with its record.
    shape from its known list as the stage that fixes it lands, and once all
    have, the hand run of section 11's Word step closes this task's last box.
 
-- [ ] Stage 1: the Word-file spec run in Chromium, Firefox and WebKit → one case per confirmed shape above, each failing today as declared
-- [ ] Stage 2: bold italic in both spellings, a link holding bold or code, bold holding a link, an equation inside bold and inside a link, and struck text → each case passes in three engines
-- [ ] Stage 3: a nested list, an item's second paragraph and blocks, and three separate numbered lists → each case passes in three engines, each list numbered from its own start with its own delimiter
+- [x] Stage 1: the Word-file spec run in Chromium, Firefox and WebKit → one case per confirmed shape above, each failing today as declared
+- [ ] Stage 2: bold italic in both spellings, a link holding bold or code, bold holding a link, an equation inside bold and inside a link, a line break inside bold, and struck text → each case passes in three engines
+- [ ] Stage 3: a nested list, an item's second paragraph, a fence, a quote, a table and a heading in an item, and three separate numbered lists → each case passes in three engines, each list numbered from its own start with its own delimiter
 - [ ] Stage 4: a heading, list, table and fence inside a quote → each case passes in three engines
-- [ ] Stage 5: headings 5 and 6, a picture that loads, a picture that does not, and an aligned table → each case passes in three engines
+- [ ] Stage 5: headings 5 and 6, a picture that loads, a picture inside bold, a picture that does not, and an aligned table → each case passes in three engines
 - [ ] Section 11's Word step of tests/fixtures/hand-check.md run in Word, Pages or LibreOffice → no shape listed here seen, and the app named in the record
 
 ## Decisions
@@ -87,6 +87,12 @@ The plan, in stages. Each lands as its own commit with its record.
 **Decision** — the Word export's shapes found by the export pass are fixed before 1.0, as this task, in the stages above. The stop rule stands: this is one exception, at Erez's asking, and its lines in docs/older-faults.md point here.
 **Rejected** — leaving them as lines in docs/older-faults.md with no task, no fix and no further reader, as tasks/fault-hunt-stop-rule.md has it for a fault older than the change that finds it.
 **Why** — Erez's answer of 2026-12-09, asked once the export pass had found them: the stop rule keeps a reader from chasing faults its change did not make, and these are a shipped export losing most of a document's structure, which anyone opening a Word file made by Mandy would meet at once.
+
+### 2026-12-09 · The Word-file spec runs with the render verify off
+
+**Decision** — `tests/browser/word-export.spec.mjs` opens its fixture with the render verify off, and its console check watches errors and write divergences only.
+**Rejected** — leaving the item holding a fence out of the fixture, which drops a shape the task names; and keeping the verify on with the item's divergence listed as known, which needs a known-list for render divergences that `model-page.mjs` does not have, built for an older fault that has no task.
+**Why** — what the spec checks is the file the export writes, which the render verify does not judge, and the fence's divergence is the older fault docs/older-faults.md already records: the screen is right. Every other model spec keeps the verify on.
 
 ## What was done
 
@@ -142,3 +148,66 @@ Reviewed by: a read-only reader subagent that had not seen the work, carrying ou
 - [x] The stop rule's own entry → unchanged
 
 **Not asked** — a change to the stop rule.
+
+## What was done
+
+2026-12-09, stage 1 **done and tested**: `tests/browser/word-export.spec.mjs`
+over `tests/fixtures/word-export.md`, run in Chromium, Firefox and WebKit,
+every case failing as declared and the control passing; run once with the
+declarations off, each case failed on the shape its title names (a run bold
+but not italic, an item's text run into the next, one numbering instance for
+three lists, Heading4 for levels 5 and 6, no drawing for the picture). The
+fixture's top-level table and display equation are there for the control
+alone. The spec opens the fixture with the render verify off (the decision
+above). After the first reading the control checks bold, italic, the code
+font, a link's target, a paragraph's indent and a numbering level's text and
+indent, and each of those broken in the reader on purpose failed it; strike
+has no control, since the converter never writes it. Stages 2 to 5 **not
+started**. The CHANGELOG entry carries the prose.
+
+Reviewed by: a read-only reader subagent that had not seen the work, carrying out docs/reviewer.md against the staged diff and this file; its findings are in the Review below, with what answers each, and the answers have not been read again.
+
+## Review · 2026-12-09 · stage 1, the Word-file spec
+
+### The control did not show the reader finds formats, links or indents
+
+**Found** — the control checked one plain run, which holds even if the toggles, the code font, the link targets and the indents are never read, so every stage 2 case and the indent half of two stage 3 cases could fail because of the reader.
+
+**Done when**
+
+- [x] The reader's `on()` cannot match `<w:b/>` → the control fails
+- [x] The reader's `on()` cannot match `<w:i/>` → the control fails
+- [x] The reader cannot see the code font → the control fails
+- [x] The reader cannot resolve a hyperlink's `r:id` to its target → the control fails
+- [x] The reader cannot read a paragraph's `w:ind` left, or a numbering level's → the control fails
+- [x] The reader cannot read a numbering level's `lvlText` → the control fails
+- [x] The reader works as it does today → the control passes, and every declared case still fails as declared in three engines
+- [x] Strike, which the converter never writes → no control claimed for it, and the record says so
+
+**Not asked** — any change to `front/docx-export.js`; a second reader or a zip library.
+
+### Shapes in the Context with no case
+
+**Found** — a picture and a line break inside a span, and a quote, a table and a heading after a list item's first line, were confirmed shapes with no case.
+
+**Done when**
+
+- [x] A picture inside bold in the fixture → a declared case that fails today because the picture is lost, under stage 5 rather than 2, since a picture is lost anywhere until stage 5 embeds one
+- [x] A line break inside bold → a declared case under stage 2 that fails today, because the break is lost
+- [x] A quote, a table and a heading after a list item's first line → declared cases under stage 3 that fail today, because each is run into the item's line
+- [x] Shapes the spec already cases → unchanged, still failing as declared
+- [x] The stage boxes → name the new cases
+
+**Not asked** — fixing any of these shapes now; cases for table alignment and header bold, which wait for stage 5.
+
+### The record left out that the spec turns off the render verify
+
+**Found** — the spec calls `modelVerifySetEnabled(false)`, so its console check watches less than the other model specs', and neither the record nor a decision said so.
+
+**Done when**
+
+- [x] The task's stage 1 record → says the render verify is off for this spec, and why
+- [x] The choice → an entry under `## Decisions` naming the rejected alternatives
+- [x] The spec's behaviour → unchanged
+
+**Not asked** — fixing the render verify's fence fault, an older fault with its own line.
