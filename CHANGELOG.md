@@ -13122,7 +13122,7 @@ left as written.
 
 Also fills `2caa341` into the previous entry's header.
 
-## 2026-12-09 — The save warning's hand check asks no screen reader, and accessibility goes on the roadmap
+## 2026-12-09 — `9d431c7` — The save warning's hand check asks no screen reader, and accessibility goes on the roadmap
 
 Section 10 of tests/fixtures/hand-check.md, the save warning on a document in
 daily use, no longer has a screen-reader step: section 5 already checks with
@@ -13134,3 +13134,21 @@ change where it stands — goes to a new section of docs/ROADMAP.md,
 picked up. Both recorded as decisions in tasks/write-read-back-check.md.
 
 Also fills `c107aad` into the previous entry's header.
+
+## 2026-12-09 — The export pass written up as a hand check
+
+The export pass owed since the editing core's closing pass, every export made
+from one document, is now section 11 of tests/fixtures/hand-check.md: Copy
+markdown, the HTML page, the PDF, the Word document and the editable copy,
+each made from `tests/fixtures/torture.md` and opened where it is read. Each
+was first made from that file in Chromium, Firefox and WebKit with the real
+libraries, so the section leaves only what no engine judges, the files in
+their own apps, a real clipboard and a real download. That run, and the reading of it,
+found nine older faults: the Word export flattens what a list item or a quote
+holds, keeps one format on a span, numbers every list as one run, drops
+pictures, and writes levels 5 and 6 as level 4 and struck text as plain; the
+PDF can cut a line at a page break; and two smaller ones. Each
+is one line in docs/older-faults.md, and the section names them as known, so
+the hand run reports only what is new.
+
+Also fills `9d431c7` into the previous entry's header.

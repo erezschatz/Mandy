@@ -303,6 +303,92 @@ paragraphs.*
 **In the console, run `modelVerifySetEnabled(true)`** if another section
 follows.
 
+## 11. Every export, made from one document
+
+Closes the export pass in tasks/3.1-editing-core-rewrite.md, due since the
+editing core's closing pass: every export made from one document, opened
+where it is meant to be read. The machine half is done. Each export is
+checked at the hand-over in Chromium, Firefox and WebKit
+(tests/browser/exports.spec.mjs), and on 2026-12-09 each was made from
+`tests/fixtures/torture.md` with the real libraries in the three engines,
+the Word file's text read back, and the editable copy opened from disk. What
+is left is what no engine judges: the files in their own apps, a real
+clipboard, a real download. Any browser; say which, and which app opened each
+file.
+
+Known before you start, and not to report:
+
+- The file's three pictures point at made-up `example.org` addresses, so
+  every export lacks them, and the console may print lines, some of them
+  red, saying they did not load, at opening and at each export: in Safari
+  these can read "due to access control checks" or name a service worker's
+  opaque response, or an uncaught `[object Event]` (docs/older-faults.md).
+- The PDF export prints its renderer's progress lines, "Starting document
+  clone", "Finished rendering" and others like them, about ten.
+- The PDF is cut into pages at a fixed height, so a page break can run
+  through a line of text, top half on one page and bottom on the next
+  (docs/older-faults.md).
+- The Word file is built simply, and these are how it is built
+  (docs/older-faults.md):
+  - anything in a list item after its first line, a second paragraph, a
+    nested list, a fence, a quote, a table or a heading, is run into the
+    item's line with no space between them;
+  - in a quote, a heading is a plain paragraph, and a list, a table or a
+    fence is run into one paragraph;
+  - a word both bold and italic is italic only, and a link holding bold or
+    code is a plain link;
+  - every numbered list continues the numbering of the one before it, from
+    1 at the first, whatever number or `)` the file wrote;
+  - the pictures are dropped with their alt text; headings at levels 5 and
+    6 are level 4; struck text is plain.
+
+**In the console, run `modelVerifySetEnabled(false)`.** *It answers
+`undefined`.* The verify misreads this file's fence inside a list item as a
+difference (docs/older-faults.md); with it off, *the console prints nothing
+in this section but the image lines and the PDF's progress lines above*, and,
+in Firefox, if MathJax first loads during the section, one warning that
+`mathvariant='double-struck'` is deprecated.
+
+**File → Open… `tests/fixtures/torture.md`.** *It opens on a rule and a
+heading reading "title: The Bexley Valley Survey author: M. Ardenne …", the
+file's front matter, which Mandy does not parse yet, and then the title; the
+three pictures are drawn as broken.* Do not save it.
+
+**Export → Copy markdown, then in a terminal run `pbpaste | diff
+tests/fixtures/torture.md -`** (on Windows or Linux, paste into a plain-text
+file and `diff` that). *It prints nothing: the clipboard holds the file's
+bytes.*
+
+**Export → HTML page…, and open the downloaded `.html` file by
+double-clicking it.** *It opens in the browser as a page with no menu bar,
+and nothing in it is editable. The headings, the quote nested three deep,
+the code in a fixed-width font, the tables' columns aligned as each is
+written (in "2. Sites": left, left, right, centred), display maths drawn
+centred and inline maths drawn as maths, the struck word struck. The `$` in
+`$HOME` and the prices `$40` and `$5` are plain text.*
+
+**Export → PDF…, and open the downloaded `.pdf` in your PDF viewer.** *The
+same document as the HTML page, over several pages, the maths drawn. Its
+text may not be selectable: the PDF is a picture of the page.*
+
+**Export → Word document…, and open the downloaded `.docx` in Word, Pages or
+LibreOffice.** *Outside quotes, headings are the app's headings and the tables
+are tables; code is in Courier New; bold, italic and links are kept where
+each stands alone; the equations are pictures, the display one centred.*
+
+**Export → Editable copy…, and open the downloaded file, whose name ends
+`-editable-` and a number, by double-clicking it.** *It opens from disk, with no server, at the same
+document; its File menu has Open… and Download markdown, and no Save. Its
+console may print a line saying `favicon.svg` was not found, beside the image
+lines.*
+
+**In the editable copy, change one word in a paragraph of plain prose, File → Download
+markdown, and `diff tests/fixtures/torture.md` against the download.** *Only
+that paragraph differs.*
+
+**In the app's console, run `modelVerifySetEnabled(true)`** if another
+section follows.
+
 ## What to send back
 
 For each section: the browser and its version, and whether every italic line
