@@ -329,14 +329,16 @@ Known before you start, and not to report:
   through a line of text, top half on one page and bottom on the next
   (docs/older-faults.md).
 - The Word file is built simply, and these are how it is built
-  (docs/older-faults.md):
+  (docs/older-faults.md; tasks/word-export-structure.md is fixing them):
   - anything in a list item after its first line, a second paragraph, a
     nested list, a fence, a quote, a table or a heading, is run into the
     item's line with no space between them;
   - in a quote, a heading is a plain paragraph, and a list, a table or a
     fence is run into one paragraph;
-  - a word both bold and italic is italic only, and a link holding bold or
-    code is a plain link;
+  - a span keeps only its outer format: a word both bold and italic is
+    italic or bold by how it was written, a link holding bold or code is a
+    plain link, and a link inside bold is plain text; an equation inside
+    bold, italic or a link is dropped;
   - every numbered list continues the numbering of the one before it, from
     1 at the first, whatever number or `)` the file wrote;
   - the pictures are dropped with their alt text; headings at levels 5 and

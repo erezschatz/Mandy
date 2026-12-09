@@ -2451,3 +2451,11 @@ Source: [tasks/write-read-back-check.md](../tasks/write-read-back-check.md)
 **Why** — Erez's answer of 2026-12-09, asked when the reader found the draft's place against 1.0 unsettled: "after we get finished with everything else" means after 1.0.
 
 Source: [tasks/write-read-back-check.md](../tasks/write-read-back-check.md)
+
+## D156 · 2026-12-09 · The Word export's older faults get a task of their own
+
+**Decision** — the Word export's shapes found by the export pass are fixed before 1.0, as this task, in the stages above. The stop rule stands: this is one exception, at Erez's asking, and its lines in docs/older-faults.md point here.
+**Rejected** — leaving them as lines in docs/older-faults.md with no task, no fix and no further reader, as tasks/fault-hunt-stop-rule.md has it for a fault older than the change that finds it.
+**Why** — Erez's answer of 2026-12-09, asked once the export pass had found them: the stop rule keeps a reader from chasing faults its change did not make, and these are a shipped export losing most of a document's structure, which anyone opening a Word file made by Mandy would meet at once.
+
+Source: [tasks/word-export-structure.md](../tasks/word-export-structure.md)

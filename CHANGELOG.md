@@ -13135,7 +13135,7 @@ picked up. Both recorded as decisions in tasks/write-read-back-check.md.
 
 Also fills `c107aad` into the previous entry's header.
 
-## 2026-12-09 — The export pass written up as a hand check
+## 2026-12-09 — `cf0cfba` — The export pass written up as a hand check
 
 The export pass owed since the editing core's closing pass, every export made
 from one document, is now section 11 of tests/fixtures/hand-check.md: Copy
@@ -13152,3 +13152,16 @@ is one line in docs/older-faults.md, and the section names them as known, so
 the hand run reports only what is new.
 
 Also fills `9d431c7` into the previous entry's header.
+
+## 2026-12-09 — A task for the Word export's lost structure
+
+tasks/word-export-structure.md takes up what the export pass found in the
+Word export: list items and quotes flattened into one paragraph, only the outer format
+kept on a span, every numbered list numbered as one run, pictures dropped and
+the two smallest heading levels merged. Erez asked for it to be fixed before
+1.0 rather than left as older faults. The plan is written and nothing is
+built: a machine check that reads the Word file's XML first, then inline
+formats, lists, quotes, and headings, pictures and tables, each its own
+stage. Section 11 of the hand check points at it.
+
+Also fills `cf0cfba` into the previous entry's header.
