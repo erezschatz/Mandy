@@ -567,6 +567,21 @@ verify off nothing is written or parsed.
 The `write-fuzz` suite asks it of random edits made through the input layer
 over the fixtures (stage 3; see [tests.md](tests.md)).
 
+**The running app asks the same question, always on**, through
+`modelWriteFirstDifference(doc, md, written, pass)` — stage 4, the warning
+([documents.md](documents.md) says what the user sees). It walks the same
+`modelWriteRecords` sequences as the verify but to the first pair that
+differs and no further, since everything before it reads back right and
+nothing after it is known once a merge or a split has put the two out of
+step; and it takes a paragraph drawn tight and one drawn loose as the same,
+since list spacing alone raises no message. `pass` lets the caller walk on
+past a pair — the warning passes a paragraph whose message the user closed —
+and is asked only where the pair is in step: in one container chain, with
+the pair after it reading back whole, or both sequences ending there, or the
+two of one length. The verify and its log lines are untouched by it. The
+cost of the parse and walk alone, on the longest fixture, is printed by
+`tests/browser/write-check-cost.spec.mjs` and recorded in the task file.
+
 ### The selection mapping
 
 `(block, offset)` maps to a DOM position and back through `modelDomText`,

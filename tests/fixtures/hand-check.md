@@ -247,6 +247,66 @@ console stays empty.*
 *The only changed line is `code here`, now followed by that word, inside the
 fence.*
 
+## 10. The save warning on a document in daily use
+
+Closes the hand half of tasks/write-read-back-check.md's stage 4: the
+warning is driven in Chromium, Firefox and WebKit, but only a real document
+shows whether it stays quiet when nothing is wrong, and only a screen reader
+whether it is heard. Any browser; say which. Safari's run waits for
+tests/fixtures/safari-check.md.
+
+**In the console, run `modelVerifySetEnabled(false)`.** *It answers
+`undefined`.* The verify logs every difference this section makes on purpose;
+with it off, *the console stays empty for the whole section*, and the warning
+works the same either way.
+
+**Open a document you use daily, File → Save As… a scratch copy, and edit the
+scratch copy for a few minutes as you ordinarily would: add sentences,
+delete some, bold a word, add a list item, paste a line from elsewhere.**
+*No message saying "will not reopen as it looks" appears.* If one does, it
+is wanted either way, as a fault the suites miss or as a false alarm: note
+its quoted words, press Show, and send the paragraph it took you to with
+what you had just done.
+
+**Make a new paragraph `See Note.`, select `Note.` and press Ctrl/Cmd+I,
+press → to leave the selection at its end, press Enter, type `Next line`, put the caret at the start of `Next
+line`, press Backspace, and stop typing.** *`Note.` is italic before the
+join. About a second after the Backspace one message appears in the corner:
+"This will not reopen as it looks:" with "See Note.Next line" and a Show
+button. The edit stays as you made it, the italic still drawn.* The join is
+a fault still open (tasks/mark-edge-punctuation.md), which is what makes it a
+reliable way to raise the message.
+
+**Type a few words at the end of that paragraph and stop.** *Still one
+message, not a second.*
+
+**Press Ctrl/Cmd+Z until `Next line` is a paragraph of its own again.** *The
+message goes, about a second after the last undo.*
+
+**Press Ctrl/Cmd+Shift+Z until the paragraphs are joined again, wait for the
+message, then File → Save.** *Beside the "Saved" toast, the message now
+begins "Saved, but this will not reopen as it looks:", and it is the only
+such message.*
+
+**Close the message with its ×, type a word in another paragraph, wait a
+second, then File → Save again.** *The "Saved, but" message is back, though
+you had closed it.*
+
+**With a screen reader on (VoiceOver: Cmd+F5 on a Mac; NVDA or Narrator
+elsewhere), press Ctrl/Cmd+Z until `Next line` is a paragraph of its own,
+wait for the message to go, then press Ctrl/Cmd+Shift+Z until they are
+joined, and stop.** *The reader announces the message once, after the
+pause.*
+
+**Press Ctrl/Cmd+Z until `Next line` is a paragraph of its own, wait until
+the message has gone, File → Save, and `diff` the scratch copy against your
+original.** *No "will not reopen" message is on screen. The `diff` shows only
+the edits you meant to make, and `See Note.` and `Next line` as two
+paragraphs.*
+
+**In the console, run `modelVerifySetEnabled(true)`** if another section
+follows.
+
 ## What to send back
 
 For each section: the browser and its version, and whether every italic line

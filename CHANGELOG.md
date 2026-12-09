@@ -13072,7 +13072,7 @@ answered in the change. The reminder at Save is the next stage.
 
 Also fills `1fe8fbc` into the previous entry's header.
 
-## 2026-12-09 — Save says so when the file will not reopen as it looks
+## 2026-12-09 — `2caa341` — Save says so when the file will not reopen as it looks
 
 The warning's second stage (tasks/write-read-back-check.md). Save and Save As
 go through as before, and where the bytes just written would not read back as
@@ -13099,3 +13099,25 @@ first build's reminder taken away by that document at once. What the saves
 answer is unchanged.
 
 Also fills `0a9e178` into the previous entry's header.
+
+## 2026-12-09 — The save warning measured, written up, and handed to the hand check
+
+The warning's third and last stage (tasks/write-read-back-check.md). The cost
+spec now also times what the warning adds to a pause, the parse and walk of
+bytes the autosave has already written, on the longest fixture in Chromium,
+Firefox and WebKit; the figures are in the task file's record, and stage 1's
+own measurement, run again beside it, has grown since it was first taken, in
+work the two share. The whole Playwright run passes with the warning on.
+docs/architecture/documents.md gains a section on the save warning, what the
+user sees at a pause and at Save, and model.md says what the walk does beside
+the verify. tests/fixtures/hand-check.md gains a section for a document in
+daily use, the one place a false alarm can be seen, and for a screen reader;
+its join, made with Ctrl/Cmd+I since a typed asterisk is text, is driven with
+keys in the save-warning spec as well.
+
+The previous entry, and the decision behind it, named New among the actions
+the unsaved-work question guards; in the app New opens a tab and asks
+nothing. The decision now names Open, Reload and closing a tab; the entry is
+left as written.
+
+Also fills `2caa341` into the previous entry's header.

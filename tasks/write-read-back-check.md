@@ -308,7 +308,7 @@ record that chose the warning.
 - [x] An edit whose save reads back as the tree, then a pause → no message
 - [x] A list whose only difference is tightness, then a pause → no message
 - [ ] Another tab opened and the first returned to → a paragraph already reported there is not reported again
-- [ ] The full Playwright run in three engines with the warning on → passes, and the measured cost is in this file's record
+- [x] The full Playwright run in three engines with the warning on → passes, and the measured cost is in this file's record
 
 ## Decisions
 
@@ -470,7 +470,7 @@ record that chose the warning.
 
 ### 2026-12-09 · A save chosen at the unsaved-work question names the file, in a message that outlives the document
 
-**Decision** — where Save is chosen at the question that guards Open, New, Reload and closing a tab, and what it saved will not reopen as it looked, the reminder is a toast of its own: "Saved", the file's name, that it will not reopen as it looked, and the paragraph's first words; no Show button, since the paragraph is about to leave the screen; it stays until closed and is not taken away by the document that replaces it. A save from the menu reminds as before. The question's Save reaches it through `saveBeforeDiscard`, its own entry point, since `saveCurrentOrPrompt` is a toolbar handler and is called with the item clicked.
+**Decision** — where Save is chosen at the question that guards Open, Reload and closing a tab, and what it saved will not reopen as it looked, the reminder is a toast of its own: "Saved", the file's name, that it will not reopen as it looked, and the paragraph's first words; no Show button, since the paragraph is about to leave the screen; it stays until closed and is not taken away by the document that replaces it. A save from the menu reminds as before. The question's Save reaches it through `saveBeforeDiscard`, its own entry point, since `saveCurrentOrPrompt` is a toolbar handler and is called with the item clicked.
 **Rejected** — the slot's reminder, as built first, which the next document took away within a fetch, so the user never saw it at the moment the file was left as written; saying only "Saved" there, which leaves the pause's message, perhaps closed, as the only notice.
 **Why** — Erez's choice of 2026-12-09, asked after both readers found the first build's reminder put up and taken away in one turn. It bends "a message belongs to its document", and only for this case: the message is about the file, not a paragraph on screen.
 
@@ -1496,3 +1496,89 @@ has not been read.
 - [x] This file's decisions → say each is accepted, and why
 
 **Not asked** — any change for either.
+
+## What was done
+
+2026-12-09, stage 4's third stage: measured and described. **Done and
+tested** for the measurement and the whole run; the hand check is written
+and **not yet run**, which is Erez's.
+
+- **The cost.** `tests/browser/write-check-cost.spec.mjs` gains a second
+  test, which times what the warning adds to a pause: the parse and walk of
+  bytes already written (`modelWriteFirstDifference`), the write made once
+  outside the clock, as the autosave makes it. On
+  `tests/fixtures/corpus/claude.md` (108,490 bytes, wrap width 80), one
+  paragraph typed into, 15 timed runs after 3 untimed, one engine at a time:
+  median 27.6 ms in Chromium, 38.0 ms in Firefox, 29.0 ms in WebKit (slowest
+  32.8, 39.0, 32.0). Measured 2026-12-09 on Erez's Mac under Playwright's
+  engines, not Safari as shipped. In the same run stage 1's own measurement,
+  write, parse and compare together, came to medians of 28.3, 37.0 and
+  29.0 ms, about twice what it measured on 2026-12-07 (14.9, 18.0, 16.0): the
+  rise is in the work it shares with the warning, the parse and the record
+  walk, not in this stage, and whether it is the machine or the code's
+  changes since is not found here.
+  The write itself is small beside the rest. It is paid once per pause, a
+  second after the last keystroke, never on one.
+- **The whole Playwright run** with the warning on, as it always is now,
+  passed in Chromium, Firefox and WebKit with nothing failed; the one test
+  marked as Firefox's expected failure (tasks/firefox-composition-undo.md)
+  failed as expected. No message on screen got in a spec's way.
+- **The hand check.** `tests/fixtures/hand-check.md` gains section 10, the
+  save warning on a document in daily use: a few minutes of ordinary editing
+  with no message, the `*Note.*` join raising one (the italic made with
+  Ctrl/Cmd+I, since a typed `*` is text; the spec drives that path with keys,
+  in three engines), undo taking it away, Save
+  saying "Saved, but", a closed message coming back at Save, a screen reader
+  hearing it, and a `diff` at the end. It is the one place a false alarm on a
+  real document can be seen.
+- **The documents.** `docs/architecture/documents.md` gains "The save
+  warning", what the user sees at a pause and at Save and where each part
+  lives; `docs/architecture/model.md` says what `modelWriteFirstDifference`
+  walks and how it differs from the verify.
+- **A correction.** Stage 2's decision on a save at the unsaved-work question
+  named New among the actions that ask; in the app New makes a tab and asks
+  nothing (documents.md, "The unsaved-work guard"), so the decision now names
+  Open, Reload and closing a tab. Its CHANGELOG entry is left as written and
+  this stage's says so.
+
+No source in `front/` changes, so there is no design reader; `npm test` was
+not run, since no suite reads what changed.
+
+Stage 4's boxes still open: "Another tab opened and the first returned to → …
+not reported again", Erez's to strike or keep, as stage 1 recorded; and the
+hand check, which closes when section 10 has been run.
+
+- [ ] tests/fixtures/hand-check.md section 10 run in a browser on a document in daily use → every italic line held, with the browser named in the record
+
+Reviewed by: a read-only reader subagent that had not seen the work, carrying out docs/reviewer.md against the staged diff and this file, which ran the cost spec; it read twice, and its findings are in the Review below, with what answers each. No design reader: the commit changes no source in `front/` or `server/`.
+
+## Review · 2026-12-09 · stage 4, measured and described
+
+### The hand check had the tester type the asterisks
+
+**Found** — section 10 asked for `See *Note.*` typed; a typed `*` is text, escaped on save, so the join read back as the tree and no message came, and every step after it failed with it.
+
+**Done when**
+
+- [x] Section 10's join step followed as written → the paragraph holds an italic `Note.` before the join, and after the Backspace and a pause one "will not reopen" message appears; driven with keys in `save-warning.spec.mjs` in three engines
+- [x] Every later step that names "the message" → follows from a state the earlier steps produce
+- [x] The opening step and the final `diff` step → unchanged in what they ask and expect
+
+**Not asked** — any input rule that turns typed asterisks into emphasis.
+
+### The section named the expected console lines only at the join
+
+**Found** — with the verify on, every edit made while the paragraph is joined prints `[model] write diverged` lines, which "Before you start" calls a failure; and two steps undid one step too few or saved before the pause had passed.
+
+**Done when**
+
+- [x] Each step of section 10 → says what the console shows: the section turns the verify off at its start, says the console stays empty throughout, and turns it on again at its end
+- [x] The screen-reader step followed as written → the join is undone, by undoing until the paragraphs are apart, before the step says the message goes
+- [x] The final Save → made after the message has gone, as the step now says
+
+**Not asked** — any change to how or when the verify logs.
+
+A second reading found the step's "press End" does not move the caret on a Mac, where Enter then replaced the selected `Note.`, and that the spec pressed Cmd+→ there instead; both now press →, which collapses the selection at its end on every platform, and the spec drives the key the protocol names. That answer has not been read, as the stop rule has it.
+
+The reader's note that the rise in stage 1's cost could as well be in `modelWriteRecords`, which both share, as in the parse is taken: the record now says "in the work the two share".
+

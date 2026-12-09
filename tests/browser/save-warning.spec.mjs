@@ -512,3 +512,26 @@ test("a re-opened paragraph stands past an edit elsewhere, and closing the remin
   await page.waitForTimeout(PAUSE);
   await expect(warnings(page)).toHaveCount(0);
 });
+
+// The hand check's own path (tests/fixtures/hand-check.md, section 10), with
+// trusted keys: the italic made with the shortcut, since a typed `*` is text.
+test("the hand check's join, made with keys, raises the message", async ({ page }) => {
+  const MOD = process.platform === "darwin" ? "Meta" : "Control";
+  await open(page, "Start\n");
+  await paragraph(page, 0).click();
+  await page.keyboard.press(LINE_END);
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("See Note.");
+  for (let i = 0; i < "Note.".length; i++) await page.keyboard.press("Shift+ArrowLeft");
+  await page.keyboard.press(`${MOD}+i`);
+  // → collapses the selection at its end, on every platform; End does not
+  // move the caret on a Mac.
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Next line");
+  await page.keyboard.press(process.platform === "darwin" ? "Meta+ArrowLeft" : "Home");
+  await page.keyboard.press("Backspace");
+  await expect(warnings(page)).toHaveCount(1, { timeout: 4000 });
+  await expect(warnings(page)).toContainText("“See Note.Next line”");
+  expect(await page.locator("#editor em").textContent()).toBe("Note.");
+});

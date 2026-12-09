@@ -257,6 +257,55 @@ primitive an exported document's New still calls. `file-api.js`'s `"new"` hook
 returns early when `tabs.js` is loaded: it exists to drop the file association
 after an in-place reset, and there is no in-place reset left for it to follow.
 
+## The save warning
+
+The screen is drawn from the model, so it always looks right; what a save
+writes is read back only when the file is next opened. Where the two would
+part, the app says so, and saves anyway
+([tasks/write-read-back-check.md](../../tasks/write-read-back-check.md),
+stage 4). It never refuses or undoes an edit, never stops a save, and never
+changes what a save answers or when the autosave writes.
+
+**At a pause.** The autosave's timer in `app.js`, a second after the last
+`input`, calls `autosaveAtPause`: `flushAutosave` writes the document and
+hands back the bytes, and `warnIfWriteDiverges` reads them back with
+`modelWriteFirstDifference` (see [model.md](model.md)). The document is
+written once for both. The flushes at a tab switch, a load and the window
+closing check nothing, and nothing is checked while a composition is open:
+the timer is not held by one, so the warning asks `modelInputComposing()`
+itself, and the composition's end sets the timer again.
+
+**One message, for the first paragraph that differs**: a `warn` toast that
+stays (`timeout: 0`), quoting the paragraph's first words, with a Show button
+that puts the caret in it. The app takes it away when the paragraph reads
+back right, and brings its words up to date in place, through the `update` on
+`notify`'s handle, when they change. What is remembered is the block ids
+reported in the open document and, for each, whether the user closed its
+message (`notify`'s `onDismiss`): a closed paragraph is not reported again
+and the walk goes past it while the file is in step; one whose message the
+app took away — by Show, by another paragraph coming first, or by its tab
+being left — is shown again when it is next the first difference. Both doors
+empty the set, `tabs.js` parks and adopts it with the tab, and a tab come
+back is checked at once, unless a `busy()` cover is up, as Reload all's is;
+`reloadAllTabs` checks the tab it ends on once the cover is down.
+
+**At Save.** `saveFileBody`, where both saves end, walks the bytes it is about
+to write with `writeWarningAtSave` and, after the write succeeds and only while
+the tab that saved is still on screen, `writeWarningRemind` puts up "Saved,
+but this will not reopen as it looks", with no count. It takes the place of
+any message standing and from then on is the pause's message, its
+"Saved, but" kept; a paragraph whose message the user had closed is re-opened
+by it. A save refused, cancelled at the overwrite question or failed at the
+server says nothing more, and one the overwrite question sends to Save As
+reminds once. **Save chosen at the unsaved-work question** goes through
+`saveBeforeDiscard`, threading `leaving` down the save, and there the reminder
+is a toast of its own naming the file, with no Show, which the document that
+replaces it does not take away.
+
+The editable export carries `app.js`, `model.js` and `notify.js` and runs the
+same timer, so the pause's warning reaches an exported document; it has no
+`file-api.js`, so no Save and no reminder.
+
 ## Lazy loading
 
 MathJax, html2pdf, docx and FileSaver load on first actual

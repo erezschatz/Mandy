@@ -13,6 +13,11 @@
 // every block. Each is run a few times untimed first, so the engine has
 // compiled the code, and then timed; the median and the slowest are printed.
 //
+// **The warning's cost** (stage 4's third stage) is the second test: the app
+// writes the document once, for the autosave, and the warning adds one parse
+// and one walk of those bytes (`modelWriteFirstDifference`), so the write is
+// made once, outside the clock, and only the parse and walk are timed.
+//
 // The figures go to the spec's output and into the task file's record, not
 // into prose anywhere else. What is asserted is only that the check ran and,
 // for the one edited paragraph, that it found nothing.
@@ -90,4 +95,40 @@ test("the write check's cost on the longest fixture", async ({ page }, testInfo)
 
   expect(result.one.found, "one typed paragraph reads back as the tree").toBeNull();
   expect(result.one.median).toBeGreaterThan(0);
+});
+
+
+test("the save warning's added cost — parse and walk alone — on the longest fixture", async ({ page }, testInfo) => {
+  const fixture = longestFixture();
+  await open(page, readFileSync(fixture.path, "utf8"));
+
+  const result = await page.evaluate(() => {
+    const WARM = 3;
+    const RUNS = 15;
+    const doc = modelCurrentDocument();
+    const paragraphs = modelFlatten(doc).filter((block) => block.kind === "paragraph" && modelInlineText(block.inlines).length > 20);
+    modelInlineSplice(paragraphs[Math.floor(paragraphs.length / 2)], 5, 5, "x");
+    // The autosave's write, made once, as the pause makes it.
+    const bytes = currentModelMarkdown();
+    for (let i = 0; i < WARM; i++) modelWriteFirstDifference(doc, md, bytes);
+    const times = [];
+    let found = null;
+    for (let i = 0; i < RUNS; i++) {
+      const start = performance.now();
+      found = modelWriteFirstDifference(doc, md, bytes);
+      times.push(performance.now() - start);
+    }
+    times.sort((a, b) => a - b);
+    return { width: markdownStyle.wrapWidth, median: times[Math.floor(times.length / 2)], slowest: times[times.length - 1], runs: RUNS, found };
+  });
+
+  const ms = (n) => `${n.toFixed(1)} ms`;
+  const line = `[save warning] ${testInfo.project.name}: ${fixture.path.slice(FIXTURES.length)} ` +
+    `(${fixture.size} bytes, wrap width ${result.width}) — one paragraph typed into, parse and walk of the ` +
+    `autosave's bytes: median ${ms(result.median)}, slowest ${ms(result.slowest)} (${result.runs} timed runs)`;
+  console.log(line);
+  testInfo.annotations.push({ type: "save warning cost", description: line });
+
+  expect(result.found, "one typed paragraph reads back as the tree").toBeNull();
+  expect(result.median).toBeGreaterThan(0);
 });
