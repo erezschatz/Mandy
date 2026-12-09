@@ -13267,7 +13267,7 @@ the task's last box.
 
 Also fills `09bdeac` into the previous entry's header.
 
-## 2026-12-09 — A reported paragraph is reported again on returning to its tab
+## 2026-12-09 — `da7adaa` — A reported paragraph is reported again on returning to its tab
 
 The save warning's plan had kept one line open for Erez: whether a paragraph
 already reported in a tab is reported again when the tab is returned to. The
@@ -13278,3 +13278,14 @@ is rewritten to what is built and ticked, with the decision in
 tasks/write-read-back-check.md. No code changes.
 
 Also fills `2dd8930` into the previous entry's header.
+
+## 2026-12-09 — A struck line in the repeated-toasts task
+
+tasks/4.15-repeated-error-toasts.md kept one review line open that asked for
+the opposite of its own decision: that a merged toast go as soon as any one
+of the calls that raised it lets go, where the decision keeps it until all
+have, so a second export's progress notice is not taken away while it runs.
+Erez struck it. The line is ticked as replaced by the decision, and the task's
+three screen-reader lines stay open for the hand check. No code changes.
+
+Also fills `da7adaa` into the previous entry's header.
