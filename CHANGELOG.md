@@ -13227,7 +13227,7 @@ docs/older-faults.md and in section 11's known list.
 
 Also fills `97b098e` into the previous entry's header.
 
-## 2026-12-09 — Word draws a quote's blocks as it draws the document's
+## 2026-12-09 — `09bdeac` — Word draws a quote's blocks as it draws the document's
 
 Stage 4 of tasks/word-export-structure.md. A quote in the Word export held
 only paragraphs: a heading in one was written as a plain paragraph, and a
@@ -13243,3 +13243,26 @@ quotes read back nested and whole. Section 11 of the hand check drops the
 shape from its known list.
 
 Also fills `b05500f` into the previous entry's header.
+
+## 2026-12-09 — Word gets the pictures, the small headings and the tables' alignment
+
+Stage 5 of tasks/word-export-structure.md, the last that changes the export.
+Headings at levels 5 and 6 were written as level 4 and are now Word's own 5
+and 6. Pictures other than equations were dropped, alt text and all; now each
+is read before the conversion and embedded at its own size, narrowed to the
+page, and one the export cannot read — gone, broken, or on a site that does
+not let other pages read it — is an italic "[Picture: its alt text]" where it
+stood, which is Erez's call. A picture in a format Word does not take, such as
+SVG, is redrawn as a PNG, an SVG at the size it writes or its viewBox's. A
+picture written as a path to a file beside the document is still a
+placeholder, since the editor itself looks for it on the app's server, an
+older fault now on the list. The two things the task had left to check were
+both so: a table's cells lost their column's alignment, and its header was
+not bold, since the bold was set where docx ignores it. Both are fixed. The
+Word-file spec now declares nothing failing and passes in three engines.
+Section 11 of the hand check has no Word shape left on its known list but the
+empty line closing each code block, names the console lines the refused
+picture fetches print, and says what Word should now show; its hand run is
+the task's last box.
+
+Also fills `09bdeac` into the previous entry's header.

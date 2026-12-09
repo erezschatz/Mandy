@@ -80,7 +80,7 @@ The plan, in stages. Each lands as its own commit with its record.
 - [x] Stage 2: bold italic in both spellings, a link holding bold or code, bold holding a link, an equation inside bold and inside a link, a line break inside bold, and struck text → each case passes in three engines
 - [x] Stage 3: a nested list, an item's second paragraph, a fence, a quote, a table and a heading in an item, and three separate numbered lists → each case passes in three engines, each list numbered from its own start with its own delimiter
 - [x] Stage 4: a heading, list, table and fence inside a quote → each case passes in three engines
-- [ ] Stage 5: headings 5 and 6, a picture that loads, a picture inside bold, a picture that does not, and an aligned table → each case passes in three engines
+- [x] Stage 5: headings 5 and 6, a picture that loads, a picture inside bold, a picture that does not, and an aligned table → each case passes in three engines
 - [ ] Section 11's Word step of tests/fixtures/hand-check.md run in Word, Pages or LibreOffice → no shape listed here seen, and the app named in the record
 
 ## Decisions
@@ -120,6 +120,18 @@ The plan, in stages. Each lands as its own commit with its record.
 **Decision** — a list in a quote is written with each line at its own indent and the quote's border on each line, so Word draws the bar at each line's indent: it steps in beside the list and out after it. Section 11 of the hand check says so.
 **Rejected** — moving the bar back to the quote's edge with the border's `space`, which Word caps at 31 points, less than a list level's 36, and whose drawing beside a hanging indent no engine here can check; and drawing a quote as a one-cell table with a left border, which changes how every quote is written to straighten the one case.
 **Why** — the bar marks what is quoted, and a stepped bar still marks every line of the list; a straight one is a larger change for a look nothing here can confirm.
+
+### 2026-12-09 · A picture Word cannot be given is a marked placeholder
+
+**Decision** — a picture whose bytes the export cannot read or decode is written as an italic `[Picture: its alt text]` where it stood (`[Picture]` when it has none).
+**Rejected** — its alt text alone, which reads as the document's own prose and hides that a picture was meant to be there; and nothing, which is what the export did and loses the picture without a trace.
+**Why** — Erez's answer of 2026-12-09, asked at stage 5: a reader of the Word file should see that something is missing, and what.
+
+### 2026-12-09 · A picture from a site that refuses to share it is a placeholder in Word
+
+**Decision** — the Word export reads a picture's bytes with the browser's `fetch`, so a picture on another site that does not allow other pages to read it (no CORS header) becomes the marked placeholder, though the editor shows it.
+**Rejected** — fetching such pictures through the local server, which would add a server route that reaches anywhere on the network at a page's asking, to a server whose file API is already kept to `127.0.0.1` for what it can reach; and drawing the editor's own loaded `<img>` onto a canvas, which the browser forbids reading back for the same pictures.
+**Why** — the placeholder names what is missing, which is Erez's call for a picture the export cannot read; a picture in a `data:` address, on the app's own origin, or on a site that shares its pictures is embedded, and widening the server is a decision of its own, not this task's. A picture written as a path to a file on disk is a placeholder too, since the editor resolves it against the app's server rather than the document's folder, which is older (docs/older-faults.md).
 
 ## What was done
 
@@ -400,3 +412,87 @@ Reviewed by: a read-only reader subagent that had not seen the work, carrying ou
 - [x] The Word-file spec's table, list and fence cases in a quote → check the indent, and the table's bar, so a block at the margin fails
 
 **Not asked** — a bar for each level of a nested quote, an older fault now in docs/older-faults.md with the table's width.
+
+## What was done
+
+2026-12-09, stage 5 **done and tested**. In `front/docx-export.js`: headings 5
+and 6 are Word's heading 5 and 6. Every picture that is not an equation is
+fetched before the conversion (`loadDocxPictures`), decoded for its size,
+and kept as its own bytes when it is PNG, JPEG, GIF or BMP or redrawn as a
+PNG on a canvas when not (an SVG through an image element, which Chromium's
+`createImageBitmap` refuses); `pictureRun` embeds it at its own size, narrowed
+to the page's text width, inside whatever formats or link hold it. A picture
+that cannot be fetched or decoded, each fetch given ten seconds, is an italic
+`[Picture: alt]` (the decisions above). The two items the Context left to
+check were confirmed from the file before the fix: table cells carried no
+alignment, and a header cell's bold was set on the paragraph, where docx
+drops it, so the header was not bold. Each cell now takes its column's
+`text-align` as Word's alignment, and a header's bold goes on its runs. The
+fixture gained an aligned table and a picture that will not decode, and the
+spec three cases for them; every case in the spec has its declaration off and
+passes in Chromium, Firefox and WebKit with `exports.spec.mjs`.
+`torture.md` exported in three engines with no error, its three
+`example.org` pictures placeholders; the refused fetches print console lines,
+which section 11 now names, engine by engine, among what is known. After the
+reading: an SVG is drawn at the size it writes, or its viewBox's when it
+writes none, since the size an engine gives an unsized SVG differs by engine
+(the fixture's SVG is served by the spec's route from
+`tests/fixtures/word-export-drawing.svg`, markdown-it taking no `data:`
+address for one); a picture redrawn as a PNG is drawn at twice the page's
+width at most; and a picture written as a path on disk is a placeholder,
+since the editor resolves it against the app's server, an older fault. Section 11 drops the last
+Word shapes from its known list and says what the headings, tables and
+pictures should look like in Word. `VERSION` in `front/sw.js` is bumped.
+Opened in Word, Pages or LibreOffice: **not yet**; that is the task's last
+open box, section 11's hand run.
+
+Reviewed by: a read-only reader subagent that had not seen the work, carrying out docs/reviewer.md against the staged diff and this file; its findings are in the Review below, with what answers each, and the answers have not been read again.
+
+## Review · 2026-12-09 · stage 5, headings, pictures and tables
+
+### The decision said pictures on the user's disk are embedded, and none are
+
+**Found** — the picture is fetched against the app's server, which serves only `front/`, so a path beside the document or an absolute one is a 404 and a placeholder.
+
+**Done when**
+
+- [x] The decision's Why → names only what is embedded: `data:` addresses, the app's own origin, and sites that allow other pages to read them
+- [x] A picture written as a path beside the document or as an absolute path → the record says it is a placeholder in Word
+- [x] The decision's Decision and Rejected lines → unchanged
+
+**Not asked** — a server route or path resolution to make disk pictures load.
+
+### Section 11 miscounted the console lines the Word export adds
+
+**Found** — each refused picture prints two lines in Chromium, three in WebKit with an uncaught "due to access control checks", and one in Firefox, where section 11 said one each and three Firefox warnings.
+
+**Done when**
+
+- [x] The Word export's lines in Chromium → section 11 states their count and wording
+- [x] The Word export's lines in Safari/WebKit → section 11 names the "due to access control checks" uncaught error among them
+- [x] The Word export's lines in Firefox → section 11 states the error and no warnings of the export's own
+- [x] The opening and other exports' lines → unchanged
+
+**Not asked** — silencing the lines in code.
+
+### An SVG with only a viewBox was drawn at a size each engine invents
+
+**Found** — an unsized SVG took the engine's default size, 150 or 300 pixels, so the Word file differed by engine.
+
+**Done when**
+
+- [x] An SVG with only a viewBox → its viewBox's size in Chromium, Firefox and WebKit, checked by the spec
+- [x] An SVG with width and height, a PNG, JPEG, GIF, BMP or WebP → unchanged
+
+**Not asked** — rasterizing every picture at a higher resolution.
+
+### The spec kept a comment for a constant it removed
+
+**Found** — the stage constants' comment stood over nothing, and the last section rule ran past the others' width.
+
+**Done when**
+
+- [x] The spec's constants block → no comment without the thing it describes, and the section rules one width
+- [x] The spec's cases → unchanged
+
+**Not asked** — rewriting the header comment's account of `test.fail`, which still describes the mechanism.

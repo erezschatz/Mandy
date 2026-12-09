@@ -2499,3 +2499,19 @@ Source: [tasks/word-export-structure.md](../tasks/word-export-structure.md)
 **Why** — the bar marks what is quoted, and a stepped bar still marks every line of the list; a straight one is a larger change for a look nothing here can confirm.
 
 Source: [tasks/word-export-structure.md](../tasks/word-export-structure.md)
+
+## D162 · 2026-12-09 · A picture Word cannot be given is a marked placeholder
+
+**Decision** — a picture whose bytes the export cannot read or decode is written as an italic `[Picture: its alt text]` where it stood (`[Picture]` when it has none).
+**Rejected** — its alt text alone, which reads as the document's own prose and hides that a picture was meant to be there; and nothing, which is what the export did and loses the picture without a trace.
+**Why** — Erez's answer of 2026-12-09, asked at stage 5: a reader of the Word file should see that something is missing, and what.
+
+Source: [tasks/word-export-structure.md](../tasks/word-export-structure.md)
+
+## D163 · 2026-12-09 · A picture from a site that refuses to share it is a placeholder in Word
+
+**Decision** — the Word export reads a picture's bytes with the browser's `fetch`, so a picture on another site that does not allow other pages to read it (no CORS header) becomes the marked placeholder, though the editor shows it.
+**Rejected** — fetching such pictures through the local server, which would add a server route that reaches anywhere on the network at a page's asking, to a server whose file API is already kept to `127.0.0.1` for what it can reach; and drawing the editor's own loaded `<img>` onto a canvas, which the browser forbids reading back for the same pictures.
+**Why** — the placeholder names what is missing, which is Erez's call for a picture the export cannot read; a picture in a `data:` address, on the app's own origin, or on a site that shares its pictures is embedded, and widening the server is a decision of its own, not this task's. A picture written as a path to a file on disk is a placeholder too, since the editor resolves it against the app's server rather than the document's folder, which is older (docs/older-faults.md).
+
+Source: [tasks/word-export-structure.md](../tasks/word-export-structure.md)

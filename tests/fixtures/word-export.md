@@ -107,6 +107,14 @@ Then one from nought.
 
 Before the picture ![a red dot](data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==) after it.
 
+Before a drawing ![a drawing with a viewBox](/word-export-drawing.svg) after it.
+
+Before a broken one ![a picture that will not decode](data:image/png;base64,AAAA) after it.
+
+| Left col | Centre col | Right col |
+| :------- | :--------: | --------: |
+| left cell | centre cell | right cell |
+
 ## What already holds
 
 | Top | Table |

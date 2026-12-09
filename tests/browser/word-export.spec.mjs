@@ -24,8 +24,6 @@ import { modelProblem } from "./model-page.mjs";
 
 const FIXTURE = readFileSync(new URL("../fixtures/word-export.md", import.meta.url), "utf8");
 
-// The stage of tasks/word-export-structure.md that fixes each case.
-const STAGE_5 = "tasks/word-export-structure.md, stage 5: headings, pictures, tables";
 
 // ---- The zip -------------------------------------------------------------
 
@@ -99,6 +97,8 @@ function runsOf(p, rels) {
     if (token === "</w:hyperlink>") { link = null; continue; }
     const props = attr(token, /<w:rPr>([\s\S]*?)<\/w:rPr>/) ?? "";
     const blip = attr(token, /<a:blip\b[^>]*r:embed="([^"]*)"/);
+    // A drawing's size, from EMUs (9525 to the pixel) to pixels.
+    const extent = token.match(/<wp:extent cx="(\d+)" cy="(\d+)"/);
     runs.push({
       text: unescape([...token.matchAll(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g)].map((m) => m[1]).join("")),
       bold: on(props, "b"),
@@ -108,6 +108,7 @@ function runsOf(p, rels) {
       break: /<w:br\b/.test(token),
       link,
       picture: blip ? rels.get(blip) ?? "(no target)" : null,
+      size: extent ? [Math.round(extent[1] / 9525), Math.round(extent[2] / 9525)] : null,
     });
   }
   return runs;
@@ -135,6 +136,7 @@ function paragraphsOf(xml, rels) {
       text: runs.map((r) => r.text).join(""),
       runs,
       style: attr(props, /<w:pStyle w:val="([^"]*)"/) ?? null,
+      align: attr(props, /<w:jc w:val="([^"]*)"/) ?? null,
       level: props.includes("<w:numPr>") ? Number(attr(props, /<w:ilvl w:val="(\d+)"/)) : null,
       numId: attr(props, /<w:numId w:val="(\d+)"/) ?? null,
       indent: Number(attr(props, /<w:ind\b[^>]*w:left="(\d+)"/) ?? 0),
@@ -181,6 +183,13 @@ test.beforeAll(async ({ browser }, testInfo) => {
     if (modelProblem(msg.type(), msg.text())) problems.push(`${msg.type()}: ${msg.text()}`);
   });
   page.on("pageerror", (err) => problems.push(`pageerror: ${err.message}`));
+  // The fixture's SVG, an address on the app's own origin that the server
+  // does not have, answered from tests/fixtures/: markdown-it takes no
+  // `data:` address for an SVG.
+  await page.route("**/word-export-drawing.svg", (route) => route.fulfill({
+    contentType: "image/svg+xml",
+    body: readFileSync(new URL("../fixtures/word-export-drawing.svg", import.meta.url)),
+  }));
   await page.goto("/");
   await page.waitForFunction(() =>
     typeof loadDocumentMarkdown === "function" && typeof modelCurrentDocument === "function");
@@ -260,7 +269,7 @@ test("the reader finds what the converter already writes", () => {
   expect(word.zip.get(`word/${equation}`)?.subarray(1, 4).toString("latin1"), "a PNG part").toBe("PNG");
 });
 
-// ---- Inline formats: stage 2, met ---------------------------------------------
+// ---- Inline formats: stage 2, met ----------------------------------------
 
 test.describe("inline formats", () => {
   test("***x*** is bold and italic", () => {
@@ -305,7 +314,7 @@ test.describe("inline formats", () => {
   });
 });
 
-// ---- Lists: stage 3, met ------------------------------------------------------
+// ---- Lists: stage 3, met -------------------------------------------------
 
 test.describe("lists", () => {
   test("a nested item is its own paragraph, one level in", () => {
@@ -364,7 +373,7 @@ test.describe("lists", () => {
   });
 });
 
-// ---- Quotes: stage 4, met -----------------------------------------------------
+// ---- Quotes: stage 4, met ------------------------------------------------
 
 test.describe("quotes", () => {
   test("a heading in a quote is a heading", () => {
@@ -391,11 +400,9 @@ test.describe("quotes", () => {
   });
 });
 
-// ---- Headings and pictures: stage 5 --------------------------------------
+// ---- Headings, pictures and tables: stage 5, met -------------------------
 
-test.describe("headings and pictures", () => {
-  test.fail(true, STAGE_5);
-
+test.describe("headings, pictures and tables", () => {
   test("a level 5 heading is Word's heading 5", () => {
     expect(paragraph("Heading five").style).toBe("Heading5");
   });
@@ -409,6 +416,28 @@ test.describe("headings and pictures", () => {
     expect(picture, "a drawing in the paragraph").toBeTruthy();
     const png = Buffer.from(FIXTURE.match(/a red dot\]\(data:image\/png;base64,([^)]*)\)/)[1], "base64");
     expect(word.zip.get(`word/${picture}`)?.equals(png), "the embedded part is the picture").toBe(true);
+  });
+
+  test("an SVG with only a viewBox is drawn at its viewBox's size, as a PNG", () => {
+    const drawing = paragraph("Before a drawing").runs.find((r) => r.picture);
+    expect(drawing?.size).toEqual([200, 100]);
+    expect(word.zip.get(`word/${drawing.picture}`)?.subarray(1, 4).toString("latin1")).toBe("PNG");
+  });
+
+  test("a picture that cannot be read is a marked placeholder", () => {
+    const p = paragraph("Before a broken one");
+    expect(p.runs.some((r) => r.picture), "no drawing").toBe(false);
+    expect(run("[Picture: a picture that will not decode]")).toMatchObject({ italic: true });
+  });
+
+  test("a table cell keeps its column's alignment", () => {
+    expect(paragraph("left cell").align).toBe("left");
+    expect(paragraph("centre cell").align).toBe("center");
+    expect(paragraph("right cell").align).toBe("right");
+  });
+
+  test("a header cell is bold", () => {
+    for (const text of ["Left col", "Centre col", "Right col"]) expect(run(text).bold, text).toBe(true);
   });
 
   // Stage 5's and not stage 2's: the picture is lost inside bold as it is

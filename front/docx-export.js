@@ -56,11 +56,11 @@ const DOCX_INLINE_FORMATS = {
 // the span's text (tasks/word-export-structure.md, stage 2). A link wraps the
 // runs of everything inside it; a run inside one takes the Hyperlink style
 // alongside its own formats.
-function parseInlineContent(element) {
-  return parseInlineNodes(element.childNodes);
+function parseInlineContent(element, base = {}) {
+  return parseInlineNodes(element.childNodes, base);
 }
 
-function parseInlineNodes(nodes) {
+function parseInlineNodes(nodes, base = {}) {
   function walk(node, format, inLink) {
     if (node.nodeType === Node.TEXT_NODE) {
       const text = node.textContent;
@@ -69,7 +69,8 @@ function parseInlineNodes(nodes) {
     if (node.nodeType !== Node.ELEMENT_NODE) return [];
     const tagName = node.tagName.toLowerCase();
     if (tagName === "img") {
-      return node.hasAttribute("data-equation") ? [equationRun(node)] : [];
+      if (node.hasAttribute("data-equation")) return [equationRun(node)];
+      return [pictureRun(node, format)];
     }
     if (tagName === "br") return [new docx.TextRun({ ...format, break: 1 })];
     if (tagName === "a" && !inLink) {
@@ -84,7 +85,7 @@ function parseInlineNodes(nodes) {
     return Array.from(node.childNodes).flatMap((child) => walk(child, format, inLink));
   }
 
-  return Array.from(nodes).flatMap((node) => walk(node, {}, false));
+  return Array.from(nodes).flatMap((node) => walk(node, base, false));
 }
 
 /**
@@ -110,6 +111,133 @@ function equationRun(img) {
     run.properties.root.push(new docx.ImportedXmlComponent("w:position", { "w:val": -lower }));
   }
   return run;
+}
+
+// A table cell's `text-align` to Word's alignment, by the name docx gives it.
+const DOCX_CELL_ALIGNMENT = { left: "LEFT", center: "CENTER", right: "RIGHT" };
+
+// The pictures of the document being exported, each `<img>` to what
+// `loadDocxPictures` read of it: its bytes and the size to draw it at, or
+// nothing when it could not be read.
+let docxPictures = new Map();
+
+// The widest a picture is drawn, in pixels: the page's text width, 6.5 inches
+// at 96 to the inch.
+const DOCX_PICTURE_WIDTH = 624;
+
+/**
+ * A picture as an inline image run at its own size, narrowed to the page's
+ * text width; or, when its bytes could not be read, an italic placeholder
+ * naming it, so the reader sees what is missing (tasks/word-export-structure.md,
+ * stage 5, Erez's call).
+ */
+function pictureRun(img, format) {
+  const picture = docxPictures.get(img);
+  if (!picture) {
+    const alt = (img.getAttribute("alt") || "").trim();
+    return new docx.TextRun({ ...format, italics: true, text: alt ? `[Picture: ${alt}]` : "[Picture]" });
+  }
+  const scale = Math.min(1, DOCX_PICTURE_WIDTH / picture.width);
+  return new docx.ImageRun({
+    data: picture.data,
+    transformation: {
+      width: Math.round(picture.width * scale),
+      height: Math.round(picture.height * scale),
+    },
+  });
+}
+
+// The formats Word reads as they are, by their first bytes: PNG, JPEG, GIF
+// and BMP. Anything else is redrawn as a PNG.
+function docxPictureFormat(bytes) {
+  const at = (i, ...values) => values.every((v, k) => bytes[i + k] === v);
+  return at(0, 0x89, 0x50, 0x4e, 0x47) || at(0, 0xff, 0xd8, 0xff) ||
+    at(0, 0x47, 0x49, 0x46, 0x38) || at(0, 0x42, 0x4d);
+}
+
+// A picture's bytes decoded, for its size and for a canvas to redraw it on.
+// `createImageBitmap` takes no SVG in Chromium, so an image element decodes
+// what it refuses.
+async function decodeDocxPicture(blob) {
+  try {
+    return await createImageBitmap(blob);
+  } catch {
+    const url = URL.createObjectURL(blob);
+    try {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      return image;
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+}
+
+// An SVG's size in pixels: its root's `width` and `height` when both are
+// plain numbers or pixels, otherwise its viewBox's; null when it has neither.
+function svgSize(text) {
+  const svg = new DOMParser().parseFromString(text, "image/svg+xml").documentElement;
+  if (!svg || svg.localName !== "svg") return null;
+  const px = (name) => {
+    const m = /^\s*([\d.]+)\s*(px)?\s*$/.exec(svg.getAttribute(name) || "");
+    return m ? Number(m[1]) : 0;
+  };
+  if (px("width") && px("height")) return { width: px("width"), height: px("height") };
+  const box = (svg.getAttribute("viewBox") || "").trim().split(/[\s,]+/).map(Number);
+  if (box.length === 4 && box[2] > 0 && box[3] > 0) return { width: box[2], height: box[3] };
+  return null;
+}
+
+/**
+ * Read every picture in `root` that is not an equation, before the
+ * conversion, which cannot wait. Each is fetched, decoded for its size, and
+ * kept as its own bytes when Word reads its format, or redrawn on a canvas as
+ * a PNG when it does not (SVG, WebP). A picture that cannot be fetched — gone,
+ * refused by its server, or from another site that does not allow it — or
+ * that does not decode is left out, and becomes `pictureRun`'s placeholder.
+ * Each fetch gives up after ten seconds.
+ */
+async function loadDocxPictures(root) {
+  docxPictures = new Map();
+  const pictures = Array.from(root.querySelectorAll("img:not([data-equation])"));
+  await Promise.all(pictures.map(async (img) => {
+    const src = img.getAttribute("src");
+    if (!src) return;
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), 10_000);
+    try {
+      const response = await fetch(new URL(src, document.baseURI), { signal: abort.signal });
+      if (!response.ok) return;
+      const blob = await response.blob();
+      const bitmap = await decodeDocxPicture(blob);
+      // An SVG's size is the one it writes; the engine's own for one that
+      // writes none differs by engine, so its viewBox stands in.
+      const written = /svg/.test(blob.type) ? svgSize(await blob.text()) : null;
+      const width = written ? written.width : bitmap.naturalWidth || bitmap.width;
+      const height = written ? written.height : bitmap.naturalHeight || bitmap.height;
+      if (!width || !height) return;
+      let data = new Uint8Array(await blob.arrayBuffer());
+      if (!docxPictureFormat(data)) {
+        // Redrawn at its size, or at twice the page's width when larger, so a
+        // vector picture is sharp at the width Word shows it and a huge one
+        // is not a huge canvas.
+        const scale = Math.min(1, (2 * DOCX_PICTURE_WIDTH) / width);
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(width * scale));
+        canvas.height = Math.max(1, Math.round(height * scale));
+        canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        const png = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+        if (!png) return;
+        data = new Uint8Array(await png.arrayBuffer());
+      }
+      docxPictures.set(img, { data, width, height });
+    } catch {
+      // Left out: the placeholder says so in the file.
+    } finally {
+      clearTimeout(timer);
+    }
+  }));
 }
 
 /**
@@ -284,7 +412,7 @@ function htmlElementToDocx(element, ctx = DOCX_TOP) {
       paragraphs.push(
         docxParagraph(ctx, {
           children: parseInlineContent(element),
-          heading: docx.HeadingLevel.HEADING_4,
+          heading: docx.HeadingLevel[`HEADING_${tagName[1]}`],
           spacing: { before: 200, after: 100 },
         })
       );
@@ -360,9 +488,14 @@ function htmlElementToDocx(element, ctx = DOCX_TOP) {
           cells.push(
             new docx.TableCell({
               children: [
+                // A header cell's bold goes on its runs, where Word reads
+                // it; and each cell takes its column's alignment, which
+                // markdown-it writes on it as `text-align`.
                 new docx.Paragraph({
-                  children: parseInlineContent(cell),
-                  ...(isHeader ? { bold: true } : {}),
+                  children: parseInlineContent(cell, isHeader ? { bold: true } : {}),
+                  ...(DOCX_CELL_ALIGNMENT[cell.style.textAlign]
+                    ? { alignment: docx.AlignmentType[DOCX_CELL_ALIGNMENT[cell.style.textAlign]] }
+                    : {}),
                 }),
               ],
               shading: isHeader ? { fill: "F5F5F5" } : {},
@@ -512,6 +645,7 @@ async function generateDOCX() {
   const root = modelExportClone(editor, modelGapIds(modelCurrentDocument(), md));
   markListDelimiters(editor, root, modelCurrentDocument());
   await exportEquationImages(root, { fallback: "source" });
+  await loadDocxPictures(root);
   const docxElements = convertHtmlToDocxElements(root);
 
   const doc = new docx.Document({

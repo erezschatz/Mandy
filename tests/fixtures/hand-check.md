@@ -323,16 +323,20 @@ Known before you start, and not to report:
   red, saying they did not load, at opening and at each export: in Safari
   these can read "due to access control checks" or name a service worker's
   opaque response, or an uncaught `[object Event]` (docs/older-faults.md).
+  The Word export asks for each of them again and is refused, which prints
+  more red lines for each picture: in Chrome two, "Access to fetch … has been
+  blocked by CORS policy" and "Failed to load resource: net::ERR_FAILED"; in
+  Safari three, "Origin … is not allowed by Access-Control-Allow-Origin",
+  "Failed to load resource: Origin … is not allowed …" and an uncaught
+  "… due to access control checks"; in Firefox one, "Cross-Origin Request
+  Blocked".
 - The PDF export prints its renderer's progress lines, "Starting document
   clone", "Finished rendering" and others like them, about ten.
 - The PDF is cut into pages at a fixed height, so a page break can run
   through a line of text, top half on one page and bottom on the next
   (docs/older-faults.md).
-- The Word file is built simply, and these are how it is built
-  (docs/older-faults.md; tasks/word-export-structure.md is fixing them):
-  - every code block ends in an empty code line;
-  - the pictures are dropped with their alt text; headings at levels 5 and
-    6 are level 4.
+- The Word file ends every code block in an empty code line
+  (docs/older-faults.md).
 
 **In the console, run `modelVerifySetEnabled(false)`.** *It answers
 `undefined`.* The verify misreads this file's fence inside a list item as a
@@ -376,7 +380,12 @@ nest as the file nests them, each item's later paragraphs, fences, quotes,
 tables and headings drawn under the item's text rather than run into its
 line, and each numbered list counts from its own first number with its own
 `.` or `)`: the list of observations from 4 to 9, its `1.` lines going on from the `6.` above them as markdown reads them, and the parenthesis list
-`1)` and `2)`.*
+`1)` and `2)`. The headings "The fifth level" and "The sixth level, which
+only the Format menu reaches" are Word's headings 5 and 6, the tables'
+columns are aligned as in the HTML page, and their header rows are bold. The
+three pictures, which the export cannot read from `example.org`, are each a
+placeholder in italics where it stood: "[Picture: An image]", "[Picture:
+with a title]" and "[Picture: by reference]".*
 
 **In the Word file, look at the document's first paragraph ("A deliberately
 messy document…") where its first line ends after "and it", and at the
