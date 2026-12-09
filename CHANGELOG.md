@@ -13039,7 +13039,7 @@ Playwright run under it, the hand check and the architecture documents.
 
 Also fills `0b433d6` into the previous entry's header.
 
-## 2026-12-09 — The app says when a paragraph will not reopen as it looks
+## 2026-12-09 — `0a9e178` — The app says when a paragraph will not reopen as it looks
 
 The first of the warning's three stages (tasks/write-read-back-check.md). About
 a second after a pause in typing, the autosave writes the document as before,
@@ -13071,3 +13071,31 @@ closing, stale words, messages flashing under Reload all's cover — are
 answered in the change. The reminder at Save is the next stage.
 
 Also fills `1fe8fbc` into the previous entry's header.
+
+## 2026-12-09 — Save says so when the file will not reopen as it looks
+
+The warning's second stage (tasks/write-read-back-check.md). Save and Save As
+go through as before, and where the bytes just written would not read back as
+the screen shows them, one message says "Saved, but this will not reopen as it
+looks", names the first paragraph that differs by its first words, and offers
+the same Show button. It gives no count. It is said whether or not the
+paragraph's message was closed before, since the save is when the difference
+reaches the file, and it takes the place of any message standing, so there is
+one message about the document at a time. The bytes are checked when the save
+makes them, and the reminder is shown only once the write has succeeded and
+only if the tab that saved is still on screen. A save refused, cancelled at the
+overwrite question or failed at the server says nothing more than it did, and
+one the overwrite question sends to Save As reminds once. A reminder about a
+paragraph whose message was closed re-opens it, so from then on it is an
+ordinary warning until the reminder is closed in its turn, and one updated at
+the next pause still says it was saved. That is Erez's choice, made when the
+second readings found a third fault of one kind — a reminder over a paragraph
+the rest of the warning treated as silenced — and the work stopped to report
+it. Where Save is chosen at
+the unsaved-work question, before Open, New, Reload or a tab's close, the
+reminder names the file instead, has no Show button, and stays on screen past
+the document that replaces it: Erez's choice, after both readers found the
+first build's reminder taken away by that document at once. What the saves
+answer is unchanged.
+
+Also fills `0a9e178` into the previous entry's header.

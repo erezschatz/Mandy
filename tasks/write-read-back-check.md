@@ -462,6 +462,30 @@ record that chose the warning.
 **Rejected** — counting a message once shown as reported for good, which after a fault earlier in the document leaves a later one silent until Save, though the user never saw it.
 **Why** — "reported once" is there so the user is not told twice; a message the app took away before it could be read has not told them once. The plan said so for a tab returned to; the same holds in one tab.
 
+### 2026-12-09 · The reminder at Save is the warning's one message, saying it was saved
+
+**Decision** — the reminder goes up through the same slot as the pause's message, taking the place of any message standing, so one message about the document stands at a time; it is shown whether or not the user closed that paragraph's message before, and from then on it is the pause's message in every way: put right, it is taken away; still differing at the next pause, its words become the pause's; it leaves with its document.
+**Rejected** — a second toast beside the pause's, which stacks two messages about the one paragraph; a toast that leaves by itself, as a `warn` does, which could go while the user is choosing a file name elsewhere; leaving out a paragraph the user closed, which would make Save silent about a file that has just been written wrong.
+**Why** — the decision that Save reminds once says it is a reminder, not a second report; the save is the moment the difference reaches the file, so it is said whatever was closed before, and one message keeps one set of rules for leaving.
+
+### 2026-12-09 · A save chosen at the unsaved-work question names the file, in a message that outlives the document
+
+**Decision** — where Save is chosen at the question that guards Open, New, Reload and closing a tab, and what it saved will not reopen as it looked, the reminder is a toast of its own: "Saved", the file's name, that it will not reopen as it looked, and the paragraph's first words; no Show button, since the paragraph is about to leave the screen; it stays until closed and is not taken away by the document that replaces it. A save from the menu reminds as before. The question's Save reaches it through `saveBeforeDiscard`, its own entry point, since `saveCurrentOrPrompt` is a toolbar handler and is called with the item clicked.
+**Rejected** — the slot's reminder, as built first, which the next document took away within a fetch, so the user never saw it at the moment the file was left as written; saying only "Saved" there, which leaves the pause's message, perhaps closed, as the only notice.
+**Why** — Erez's choice of 2026-12-09, asked after both readers found the first build's reminder put up and taken away in one turn. It bends "a message belongs to its document", and only for this case: the message is about the file, not a paragraph on screen.
+
+### 2026-12-09 · A reminder at Save re-opens a paragraph whose message the user had closed
+
+**Decision** — where the paragraph Save names is one whose message the user closed, the save clears that: the reminder is a new report, and from then on the paragraph is an ordinary one, which the pause does not walk past, whose quote follows its words, whose Show brings it back if the fix does not take, and which comes back with its tab, until the user closes the reminder in its turn.
+**Rejected** — keeping the closed state under the reminder and holding the reminder up by a special case at the pause, as built first, which the second readings found wrong three ways more (a stale quote, Show with a fix that did not take, a tab left and returned); leaving the closed state to win, so the reminder would be the last word on that paragraph until the next Save.
+**Why** — Erez's choice of 2026-12-09, after Claude stopped at the third fault of the one kind, by the stop rule, and reported their common cause: a message on screen about a paragraph the rest of the code treated as silenced. One state for both removes the special case rather than adding three.
+
+### 2026-12-09 · Two rare shapes of the warning are accepted as they are
+
+**Decision** — a save at the unsaved-work question whose swap then does not happen (Open's fetch fails, a tab's close is refused) leaves the file-naming toast beside the warning's own message about the same paragraph; and a paragraph whose message the user closed, with no save since, does not come back when its tab is returned to.
+**Rejected** — taking the file-naming toast away when the document stays, which needs the guard to report whether its action went ahead; showing a closed paragraph again on return, which contradicts "one the user dismissed stays dismissed".
+**Why** — the design reader's second reading named both as defensible: the first is rare and both its messages are true, and the second is the closed-stays-closed rule; a Save says it again either way.
+
 ## Review · 2026-12-07
 
 ### The harness check would not run after a keystroke
@@ -1038,10 +1062,10 @@ Reviewed by: the general-purpose subagent that read tasks/fault-hunt-stop-rule.m
 
 **Done when**
 
-- [ ] Save, then another tab shown before the write returns, the saved document diverging → no reminder about the tab now on screen
-- [ ] Save on a diverging document that stays on screen → one message, and the save answers true
-- [ ] Save refused by the emitter, cancelled at the overwrite question, or failed at the server → no reminder, the answer false, as now
-- [ ] Save routed to Save As by the overwrite question → one reminder, not two
+- [x] Save, then another tab shown before the write returns, the saved document diverging → no reminder about the tab now on screen
+- [x] Save on a diverging document that stays on screen → one message, and the save answers true
+- [x] Save refused by the emitter, cancelled at the overwrite question, or failed at the server → no reminder, the answer false, as now
+- [x] Save routed to Save As by the overwrite question → one reminder, not two
 
 **Not asked** — a change to what `saveFileBody` returns or to the "Saved" toast.
 
@@ -1330,3 +1354,145 @@ Both readers read the answers once more. Their findings are answered below and, 
 - [x] The decision → says a paragraph gone to by Show comes back at the next pause if it still differs
 
 **Not asked** — any change to the code.
+
+## What was done
+
+2026-12-09, stage 4's second stage: the reminder at Save. **Done and tested**
+under Playwright in Chromium, Firefox and WebKit, and in the `tabs` suite;
+not tried by hand.
+
+- **Where it is made.** `saveFileBody` in `front/file-api.js`, which both
+  saves end in, asks `writeWarningAtSave` of the bytes it is about to write,
+  as soon as `documentMarkdownFor` has made them, on the document they were
+  made from. After the write succeeds, and only while the tab that saved is
+  still on screen (`stillOnTab`), it hands the answer to `writeWarningRemind`,
+  after the "Saved" toast. A save the emitter refuses, one cancelled at the
+  overwrite question and one the server fails return before either; a save
+  the question sends to Save As goes round `saveFileBody` once more, and only
+  the inner pass reaches the end, so it reminds once. What `saveFileBody`,
+  `saveCurrentOrPrompt` and `saveFileAs` answer is unchanged.
+- **What it says.** "Saved, but this will not reopen as it looks:" and the same
+  naming as the pause's, with the same Show button and no count. It goes up
+  through `writeWarningShow`, which the pause now uses too, so it takes the
+  place of a standing message and leaves by the same rules (the decision
+  above). At the next pause its quote is brought up to date and it still
+  says it was saved. A paragraph whose message the user had closed is
+  re-opened by the reminder and is from then on an ordinary one (Erez's
+  choice, the decision above), which replaced a first answer that held the
+  reminder up by a special case at the pause.
+- **At the unsaved-work question.** Its Save now goes through
+  `saveBeforeDiscard`, which threads `leaving` down `saveCurrentOrPromptBody`,
+  `saveFileBody` and `saveFileAsBody`; there the reminder is a toast of its
+  own naming the file, with no Show, that the next document does not take
+  away (the decision above, Erez's choice).
+- **Tests.** `tests/browser/save-warning.spec.mjs`: a save of a differing
+  document answers true and reminds once, and a pause after it still shows
+  one message; a save that reads back reminds not at all; a save the server
+  fails answers false with no reminder; one cancelled at the overwrite
+  question answers false with no reminder; one the question routes to Save As
+  answers true and reminds once; a reminder about a paragraph whose message
+  was closed stands past an edit elsewhere and a pause, and goes when the
+  join is undone; and, re-opened, such a paragraph's reminder follows its
+  words, comes back after Show when the fix did not take, comes back with its
+  tab, and once closed again stays closed; Save at the unsaved-work question before a Reload names
+  the file in a message still there once the file is reloaded, with no Show
+  and no slot reminder, and so does Save there before a tab's close; Discard
+  there says nothing more; a reminder about a closed paragraph, with an
+  unclosed one differing after it, stays the one message. The server's failure is a Playwright route,
+  with the service worker blocked for that test, since in WebKit it answered
+  the request before the route could. The `tabs` suite: a save whose write
+  finishes after its tab has moved off screen answers true and reminds
+  nothing, beside one on screen that reminds once; the suite's `notify` stub
+  now hands back a handle, as the real one does. A save the emitter refuses is
+  checked by reading: it returns before the bytes are walked.
+- **`sw.js`** `VERSION` goes to v1.138.
+- **`npm test`** passes, and the whole Playwright run passed in three
+  engines with nothing failed.
+
+Stage 3, the cost, the whole run under the warning, the hand check and the
+architecture documents, is not started.
+
+Reviewed by: a read-only reader subagent that had not seen the work, carrying out docs/reviewer.md against the staged diff and this file, which ran `npm test` and the spec; and a design reader subagent that saw the staged source and tests and this file's Context only. Each read twice; their findings are in the two Reviews below, with what answers each, and the answer to the second reading, Erez's choice after the stop rule's report, has not been read, as the rule has it.
+
+## Review · 2026-12-09 · stage 4, the reminder at Save
+
+### A reminder about a paragraph the user had closed went at the next pause
+
+**Found** — both readers: the reminder names a closed paragraph, but the pause walks past a closed one, so with nothing else differing it took the reminder away, and with a later difference it put that one up instead, though the paragraph still differed.
+
+**Done when**
+
+- [x] A paragraph's message closed, Save, then an edit elsewhere and a pause, the paragraph still differing → the reminder stays on screen
+- [x] The same, with the paragraph put right before the pause → the reminder is taken away
+- [x] The same, with a second, unclosed paragraph differing further on → one message on screen, never two
+- [x] A paragraph never closed, Save, then a pause with it still differing → the reminder's quote is updated in place, and it still says it was saved
+
+**Not asked** — any change to when a closed paragraph's own pause message comes back.
+
+
+### Save chosen at the unsaved-work question: the reminder went up and the next document took it away
+
+**Found** — both readers: `confirmDiscard`'s Save raised the slot's reminder and the action it guarded replaced the document at once, so the user was not told at the moment the file was left as written.
+
+**Done when**
+
+- [x] Save chosen at the question before Reload, the document differing → a message naming the file still on screen once the file is reloaded, with no Show
+- [x] The same before a tab's close → the same
+- [x] Save or Save As from the menu, the document staying on screen → one reminder in the slot, as before
+- [x] Discard chosen at the question → no reminder
+
+**Not asked** — any change to the question's answer or its order.
+
+Answered by Erez's choice of 2026-12-09, the decision above. New and Open reach the same `confirmDiscard` and `saveBeforeDiscard` as Reload and a tab's close, and are not driven apart.
+
+### Design reading: a reminder's "Saved" became the pause's words a second later
+
+**Found** — a Save within a second of an edit left the autosave's timer to fire, and the pause rewrote the reminder's words to the pause's, so "Saved, but" was barely seen.
+
+**Done when**
+
+- [x] Save on a differing document, then a pause → the message still begins "Saved, but"
+
+**Not asked** — holding the autosave's timer at a save.
+
+## Review · 2026-12-09 · stage 4, the reminder at Save · second reading
+
+Both readers read the answers once more and found them to hold, and the
+reader found two more faults of the first item's kind, the third and fourth
+with the first answer's own; the design reader found two rare shapes. At the
+third of one kind Claude stopped and reported the common cause to Erez, who
+chose the fix: the decision that a reminder re-opens the paragraph. That fix
+has not been read.
+
+### A reminder about a closed paragraph kept quoting deleted words
+
+**Found** — the reader: the special case that held such a reminder up returned before its quote was brought up to date.
+
+**Done when**
+
+- [x] Closed paragraph, Save, its words edited while it still differs, a pause → the reminder quotes its current words and still begins "Saved, but"
+- [x] Closed paragraph put right, a pause → the reminder is taken away
+
+**Not asked** — any change to a closed paragraph with no save since.
+
+### Show on a reminder about a closed paragraph, and a tab returned to
+
+**Found** — the reader: under the reminder the paragraph stayed closed, so after Show a fix that did not take was walked past, and a tab left and returned did not bring the reminder back.
+
+**Done when**
+
+- [x] Closed paragraph, Save, Show, the paragraph still differing at the next pause → a message about it is up again
+- [x] Closed paragraph, Save, tab left and returned, still differing → the message is back
+- [x] Never-closed paragraph, Save, Show, still differing → the message back at the next pause, as before
+
+**Not asked** — a change to the pause's handling of a closed paragraph with no save since.
+
+### Design reading: two rare shapes
+
+**Found** — a prompt save whose swap does not happen leaves two messages about one paragraph; a closed paragraph does not come back on a tab's return.
+
+**Done when**
+
+- [x] This file's decisions → say each is accepted, and why
+
+**Not asked** — any change for either.

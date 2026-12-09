@@ -2403,3 +2403,35 @@ Source: [tasks/write-read-back-check.md](../tasks/write-read-back-check.md)
 **Why** — "reported once" is there so the user is not told twice; a message the app took away before it could be read has not told them once. The plan said so for a tab returned to; the same holds in one tab.
 
 Source: [tasks/write-read-back-check.md](../tasks/write-read-back-check.md)
+
+## D150 · 2026-12-09 · The reminder at Save is the warning's one message, saying it was saved
+
+**Decision** — the reminder goes up through the same slot as the pause's message, taking the place of any message standing, so one message about the document stands at a time; it is shown whether or not the user closed that paragraph's message before, and from then on it is the pause's message in every way: put right, it is taken away; still differing at the next pause, its words become the pause's; it leaves with its document.
+**Rejected** — a second toast beside the pause's, which stacks two messages about the one paragraph; a toast that leaves by itself, as a `warn` does, which could go while the user is choosing a file name elsewhere; leaving out a paragraph the user closed, which would make Save silent about a file that has just been written wrong.
+**Why** — the decision that Save reminds once says it is a reminder, not a second report; the save is the moment the difference reaches the file, so it is said whatever was closed before, and one message keeps one set of rules for leaving.
+
+Source: [tasks/write-read-back-check.md](../tasks/write-read-back-check.md)
+
+## D151 · 2026-12-09 · A save chosen at the unsaved-work question names the file, in a message that outlives the document
+
+**Decision** — where Save is chosen at the question that guards Open, New, Reload and closing a tab, and what it saved will not reopen as it looked, the reminder is a toast of its own: "Saved", the file's name, that it will not reopen as it looked, and the paragraph's first words; no Show button, since the paragraph is about to leave the screen; it stays until closed and is not taken away by the document that replaces it. A save from the menu reminds as before. The question's Save reaches it through `saveBeforeDiscard`, its own entry point, since `saveCurrentOrPrompt` is a toolbar handler and is called with the item clicked.
+**Rejected** — the slot's reminder, as built first, which the next document took away within a fetch, so the user never saw it at the moment the file was left as written; saying only "Saved" there, which leaves the pause's message, perhaps closed, as the only notice.
+**Why** — Erez's choice of 2026-12-09, asked after both readers found the first build's reminder put up and taken away in one turn. It bends "a message belongs to its document", and only for this case: the message is about the file, not a paragraph on screen.
+
+Source: [tasks/write-read-back-check.md](../tasks/write-read-back-check.md)
+
+## D152 · 2026-12-09 · A reminder at Save re-opens a paragraph whose message the user had closed
+
+**Decision** — where the paragraph Save names is one whose message the user closed, the save clears that: the reminder is a new report, and from then on the paragraph is an ordinary one, which the pause does not walk past, whose quote follows its words, whose Show brings it back if the fix does not take, and which comes back with its tab, until the user closes the reminder in its turn.
+**Rejected** — keeping the closed state under the reminder and holding the reminder up by a special case at the pause, as built first, which the second readings found wrong three ways more (a stale quote, Show with a fix that did not take, a tab left and returned); leaving the closed state to win, so the reminder would be the last word on that paragraph until the next Save.
+**Why** — Erez's choice of 2026-12-09, after Claude stopped at the third fault of the one kind, by the stop rule, and reported their common cause: a message on screen about a paragraph the rest of the code treated as silenced. One state for both removes the special case rather than adding three.
+
+Source: [tasks/write-read-back-check.md](../tasks/write-read-back-check.md)
+
+## D153 · 2026-12-09 · Two rare shapes of the warning are accepted as they are
+
+**Decision** — a save at the unsaved-work question whose swap then does not happen (Open's fetch fails, a tab's close is refused) leaves the file-naming toast beside the warning's own message about the same paragraph; and a paragraph whose message the user closed, with no save since, does not come back when its tab is returned to.
+**Rejected** — taking the file-naming toast away when the document stays, which needs the guard to report whether its action went ahead; showing a closed paragraph again on return, which contradicts "one the user dismissed stays dismissed".
+**Why** — the design reader's second reading named both as defensible: the first is rare and both its messages are true, and the second is the closed-stays-closed rule; a Save says it again either way.
+
+Source: [tasks/write-read-back-check.md](../tasks/write-read-back-check.md)

@@ -613,7 +613,7 @@ async function confirmDiscard({ title, detail = "", discardLabel = "Discard" }) 
   // save dialog, an overwrite of a file that moved asks again, and the write
   // itself can error. In every one of those the edits are still unsaved, so the
   // action that prompted this must not go ahead either.
-  return saveCurrentOrPrompt();
+  return saveBeforeDiscard();
 }
 
 // ── Binding ──────────────────────────────────────────────────────────────────
@@ -794,20 +794,24 @@ async function saveFile(filePath) {
   return duringFileOperation(() => saveFileBody(filePath, tab));
 }
 
-async function saveFileBody(filePath, tab) {
+async function saveFileBody(filePath, tab, leaving = false) {
   if (!stillOnTab(tab)) return reportTabMoved("saved");
   const overwrite = await confirmOverwrite(filePath);
   if (overwrite === "cancel") return false;
   // The overwrite question is asked of the user, and the screen can move while
   // it is up. Checked again before anything is read or written.
   if (!stillOnTab(tab)) return reportTabMoved("saved");
-  if (overwrite === "save-as") return saveFileAsBody(tab);
+  if (overwrite === "save-as") return saveFileAsBody(tab, leaving);
 
   // Null when the document cannot be written as it stands, which has already
   // been reported; the edits are still unsaved, so this answers false like any
   // other failed save and whatever was waiting on it does not go ahead.
   const markdown = documentMarkdownFor("save");
   if (markdown === null) return false;
+  // What the save warning would name in these bytes, asked now, of the
+  // document they were made from; said only once the write has succeeded and
+  // only if this tab is still the one on screen.
+  const differs = writeWarningAtSave(markdown);
 
   let data;
   try {
@@ -840,6 +844,7 @@ async function saveFileBody(filePath, tab) {
   // the menu behind it and the flash went unseen. Every way in is a menu item
   // now, so there is no button left to flash and the toast is the whole answer.
   notify(`Saved ${data.path.split("/").pop()}`, { severity: "success" });
+  if (differs && stillOnTab(tab)) writeWarningRemind(differs, leaving ? data.path.split("/").pop() : null);
   return true;
 }
 
@@ -851,11 +856,21 @@ async function saveCurrentOrPrompt() {
   return duringFileOperation(() => saveCurrentOrPromptBody(tab));
 }
 
-async function saveCurrentOrPromptBody(tab) {
+// The same save, chosen at the unsaved-work question, whose document is about
+// to be replaced. Its own entry rather than a parameter of the one above,
+// which is a toolbar handler and is called with the item clicked. `leaving`
+// tells the save warning that the document will not be on screen to point
+// into (tasks/write-read-back-check.md, stage 4).
+async function saveBeforeDiscard() {
+  const tab = operationTab();
+  return duringFileOperation(() => saveCurrentOrPromptBody(tab, true));
+}
+
+async function saveCurrentOrPromptBody(tab, leaving = false) {
   const target = currentFilePath || (await showSaveDialog());
   if (!target) return false;
   if (!stillOnTab(tab)) return reportTabMoved("saved");
-  return saveFileBody(target, tab);
+  return saveFileBody(target, tab, leaving);
 }
 
 // Not named saveAs: FileSaver.js claims that global, and whichever loaded last
@@ -865,11 +880,11 @@ async function saveFileAs() {
   return duringFileOperation(() => saveFileAsBody(tab));
 }
 
-async function saveFileAsBody(tab) {
+async function saveFileAsBody(tab, leaving = false) {
   const target = await showSaveDialog();
   if (!target) return false;
   if (!stillOnTab(tab)) return reportTabMoved("saved");
-  return saveFileBody(target, tab);
+  return saveFileBody(target, tab, leaving);
 }
 
 // ── Wiring ───────────────────────────────────────────────────────────────────

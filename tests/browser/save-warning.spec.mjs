@@ -13,6 +13,9 @@
 // divergence this spec makes on purpose. Any console error still fails.
 
 import { test, expect } from "@playwright/test";
+import { mkdtempSync, rmSync, writeFileSync, utimesSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join as joinPath } from "node:path";
 import { cancelledFont, paragraph, LINE_END } from "./model-page.mjs";
 
 const UNDO = process.platform === "darwin" ? "Meta+z" : "Control+z";
@@ -286,5 +289,226 @@ test("a closed paragraph read back merged into the next is not walked past", asy
   await expect(warnings(page)).toHaveCount(0);
   await page.evaluate(() => warnIfWriteDiverges("One two three\nFour\n\nFive\n"));
   await page.waitForTimeout(300);
+  await expect(warnings(page)).toHaveCount(0);
+});
+
+
+// ── The reminder at Save: stage 2 ──
+//
+// Saved into a scratch directory outside the repo, deleted afterwards, as
+// open-edit-save.spec.mjs does; `saveFile` handed a path is what Save As calls
+// once its dialog has answered.
+
+let scratch;
+test.beforeAll(() => { scratch = mkdtempSync(joinPath(tmpdir(), "mandy-warn-")); });
+test.afterAll(() => { rmSync(scratch, { recursive: true, force: true }); });
+
+const reminders = (page) => warnings(page).filter({ hasText: "Saved, but" });
+
+// The document diverging with no pause yet, so only the save can speak.
+async function divergeNow(page) {
+  await open(page, JOINED);
+  await join(page);
+}
+
+test("Save on a document that differs answers true and says so once", async ({ page }, info) => {
+  await divergeNow(page);
+  const path = joinPath(scratch, `on-screen-${info.project.name}.md`);
+  expect(await page.evaluate((path) => saveFile(path), path)).toBe(true);
+  await expect(reminders(page)).toHaveCount(1);
+  await expect(reminders(page)).toContainText("\u201cSome text Note.The next");
+  // One message, and still one after the pause: the reminder takes the
+  // pause's words where it stands.
+  await page.waitForTimeout(PAUSE);
+  await expect(warnings(page)).toHaveCount(1);
+  await expect(reminders(page)).toHaveCount(1);
+});
+
+test("a reminder about a paragraph whose message was closed stands past the next pause", async ({ page }, info) => {
+  await open(page, JOINED + "\nA last line\n");
+  await join(page);
+  await expect(warnings(page)).toHaveCount(1, { timeout: 4000 });
+  await warnings(page).locator(".notify-close").click();
+  const path = joinPath(scratch, `closed-${info.project.name}.md`);
+  expect(await page.evaluate((path) => saveFile(path), path)).toBe(true);
+  await expect(reminders(page)).toHaveCount(1);
+  // An edit elsewhere and a pause: the paragraph still differs.
+  await paragraph(page, 1).click();
+  await page.keyboard.press(LINE_END);
+  await page.keyboard.type("!");
+  await page.waitForTimeout(PAUSE);
+  await expect(reminders(page)).toHaveCount(1);
+  await expect(warnings(page)).toHaveCount(1);
+  // Put right by undoing the join: taken away.
+  await page.keyboard.press(UNDO);
+  await page.keyboard.press(UNDO);
+  await expect(warnings(page)).toHaveCount(0, { timeout: 4000 });
+});
+
+test("Save on a document that reads back raises no reminder", async ({ page }, info) => {
+  await open(page, "Plain *text* here\n");
+  const path = joinPath(scratch, `clean-${info.project.name}.md`);
+  expect(await page.evaluate((path) => saveFile(path), path)).toBe(true);
+  await page.waitForTimeout(300);
+  await expect(warnings(page)).toHaveCount(0);
+});
+
+// The service worker answers a fetch before Playwright's route sees it, in
+// WebKit at least, so the failing server needs it out of the way.
+test.describe(() => {
+  test.use({ serviceWorkers: "block" });
+  test("a save the server fails raises no reminder and answers false", async ({ page }, info) => {
+    await divergeNow(page);
+    await page.route("**/api/file", (route) => route.request().method() === "POST"
+      ? route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "disk full" }) })
+      : route.continue());
+    const path = joinPath(scratch, `failed-${info.project.name}.md`);
+    expect(await page.evaluate((path) => saveFile(path), path)).toBe(false);
+    await expect(page.locator(".notify-error")).toContainText("disk full");
+    await expect(reminders(page)).toHaveCount(0);
+    // Blink and WebKit log the refused request itself as a console error; it is
+    // this test's own 500, and nothing else of the kind is let through.
+    info.problems = info.problems.filter((line) => !/the server responded with a status of 500/.test(line));
+  });
+});
+
+// The overwrite question: the open file changed on disk since it was read.
+async function openChangedOnDisk(page, path) {
+  writeFileSync(path, JOINED);
+  await page.evaluate((path) => openFile(path), path);
+  await join(page);
+  const later = new Date(Date.now() + 60_000);
+  writeFileSync(path, "changed elsewhere\n");
+  utimesSync(path, later, later);
+}
+
+test("a save cancelled at the overwrite question raises no reminder", async ({ page }, info) => {
+  const path = joinPath(scratch, `cancel-${info.project.name}.md`);
+  await openChangedOnDisk(page, path);
+  const saving = page.evaluate(() => saveCurrentOrPrompt());
+  await page.getByRole("alertdialog").getByRole("button", { name: "Cancel" }).click();
+  expect(await saving).toBe(false);
+  await expect(reminders(page)).toHaveCount(0);
+});
+
+test("a save the overwrite question sends to Save As reminds once", async ({ page }, info) => {
+  const path = joinPath(scratch, `routed-${info.project.name}.md`);
+  const elsewhere = joinPath(scratch, `routed-elsewhere-${info.project.name}.md`);
+  await openChangedOnDisk(page, path);
+  await page.evaluate((target) => { window.showSaveDialog = async () => target; }, elsewhere);
+  const saving = page.evaluate(() => saveCurrentOrPrompt());
+  await page.getByRole("alertdialog").getByRole("button", { name: "Save as\u2026" }).click();
+  expect(await saving).toBe(true);
+  await expect(reminders(page)).toHaveCount(1);
+  await page.waitForTimeout(300);
+  await expect(warnings(page)).toHaveCount(1);
+});
+
+// Save chosen at the unsaved-work question, before the document is replaced:
+// Erez's choice of 2026-12-09, a message naming the file that outlives it.
+test("Save at the unsaved-work question names the file, and the message outlives the document", async ({ page }, info) => {
+  const path = joinPath(scratch, `leaving-${info.project.name}.md`);
+  writeFileSync(path, JOINED);
+  await page.evaluate((path) => openFile(path), path);
+  await join(page);
+  const reloading = page.evaluate(() => reloadFile());
+  await page.getByRole("alertdialog").getByRole("button", { name: "Save", exact: true }).click();
+  await reloading;
+  const name = `leaving-${info.project.name}.md`;
+  const leaving = page.locator(".notify-toast.notify-warn.is-in").filter({ hasText: `Saved ${name}, but it will not reopen as it looked` });
+  await expect(leaving).toHaveCount(1);
+  await expect(leaving).toContainText("“Some text Note.The next");
+  await expect(leaving.getByRole("button", { name: "Show" })).toHaveCount(0);
+  // The reloaded document is the file as saved: the italic gone.
+  expect(await page.locator("#editor em").count()).toBe(0);
+  // And no slot message was put up over it for the document that left.
+  await expect(reminders(page)).toHaveCount(0);
+});
+
+test("Discard at the unsaved-work question says nothing more", async ({ page }, info) => {
+  const path = joinPath(scratch, `discard-${info.project.name}.md`);
+  writeFileSync(path, JOINED);
+  await page.evaluate((path) => openFile(path), path);
+  await join(page);
+  const reloading = page.evaluate(() => reloadFile());
+  await page.getByRole("alertdialog").getByRole("button", { name: "Discard and reload" }).click();
+  await reloading;
+  await page.waitForTimeout(300);
+  await expect(page.locator(".notify-toast.notify-warn.is-in")).toHaveCount(0);
+});
+
+test("a reminder about a closed paragraph, with an unclosed one differing after it → one message", async ({ page }) => {
+  await open(page, "One *two* three\n\nFour *five* six\n");
+  await page.evaluate(() => warnIfWriteDiverges("One two three\n\nFour *five* six\n"));
+  await warnings(page).locator(".notify-close").click();
+  const both = "One two three\n\nFour five six\n";
+  await page.evaluate((bytes) => writeWarningRemind(writeWarningAtSave(bytes)), both);
+  await expect(reminders(page)).toContainText("“One two three”");
+  await page.evaluate((bytes) => warnIfWriteDiverges(bytes), both);
+  await expect(warnings(page)).toHaveCount(1);
+  await expect(reminders(page)).toHaveCount(1);
+});
+
+test("Save at the question before a tab's close names the file too", async ({ page }, info) => {
+  const path = joinPath(scratch, `closing-${info.project.name}.md`);
+  writeFileSync(path, JOINED);
+  await page.evaluate(() => newTab());
+  await page.evaluate((path) => openFile(path), path);
+  await join(page);
+  const closing = page.evaluate(() => requestCloseTab(activeTabId));
+  await page.getByRole("alertdialog").getByRole("button", { name: "Save", exact: true }).click();
+  await closing;
+  await expect(page.locator(".notify-toast.notify-warn.is-in")
+    .filter({ hasText: `Saved closing-${info.project.name}.md, but it will not reopen as it looked` })).toHaveCount(1);
+});
+
+// Save re-opens a paragraph whose message the user had closed (Erez's choice
+// of 2026-12-09): its reminder is then an ordinary message in every way.
+async function closedThenSaved(page, info, tag) {
+  await open(page, JOINED + "\nA last line\n");
+  await join(page);
+  await expect(warnings(page)).toHaveCount(1, { timeout: 4000 });
+  await warnings(page).locator(".notify-close").click();
+  const path = joinPath(scratch, `reopen-${tag}-${info.project.name}.md`);
+  expect(await page.evaluate((path) => saveFile(path), path)).toBe(true);
+  await expect(reminders(page)).toHaveCount(1);
+}
+
+test("a re-opened paragraph's reminder follows its words, and still says it was saved", async ({ page }, info) => {
+  await closedThenSaved(page, info, "words");
+  await paragraph(page, 0).click();
+  await page.keyboard.press(process.platform === "darwin" ? "Meta+ArrowLeft" : "Home");
+  for (let i = 0; i < "Some ".length; i++) await page.keyboard.press("Delete");
+  await expect(reminders(page)).toContainText("“text Note.The next", { timeout: 4000 });
+  await expect(warnings(page)).toHaveCount(1);
+});
+
+test("Show on a re-opened paragraph's reminder, a fix that does not take → reported again", async ({ page }, info) => {
+  await closedThenSaved(page, info, "show");
+  await reminders(page).getByRole("button", { name: "Show" }).click();
+  await expect(warnings(page)).toHaveCount(0);
+  await page.keyboard.type("x");
+  await expect(warnings(page)).toHaveCount(1, { timeout: 4000 });
+});
+
+test("a re-opened paragraph's message comes back with its tab", async ({ page }, info) => {
+  await closedThenSaved(page, info, "tab");
+  const first = await page.evaluate(() => activeTabId);
+  await page.evaluate(() => newTab());
+  await expect(warnings(page)).toHaveCount(0);
+  await page.evaluate((id) => switchToTab(id), first);
+  await expect(warnings(page)).toHaveCount(1);
+});
+
+test("a re-opened paragraph stands past an edit elsewhere, and closing the reminder closes it again", async ({ page }, info) => {
+  await closedThenSaved(page, info, "close");
+  await paragraph(page, 1).click();
+  await page.keyboard.press(LINE_END);
+  await page.keyboard.type("!");
+  await page.waitForTimeout(PAUSE);
+  await expect(warnings(page)).toHaveCount(1);
+  await warnings(page).locator(".notify-close").click();
+  await page.keyboard.type("?");
+  await page.waitForTimeout(PAUSE);
   await expect(warnings(page)).toHaveCount(0);
 });

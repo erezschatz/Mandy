@@ -46,7 +46,8 @@ const DIALOG_IDS = [
 function boot({ withTabs = false, seed = {}, refuse = [], swallow = [],
   quiet = false, hold = null, disk = new Map(), fakeTimers = false,
   failLoad = null, answers = [], entries = [], flatUnconverted = false,
-  holdWrite = null, modifiedAt = new Map(), onAsk = null, onRead = null } = {}) {
+  holdWrite = null, modifiedAt = new Map(), onAsk = null, onRead = null,
+  writeDiffers = false } = {}) {
   const store = new Map();
   for (const [key, value] of Object.entries(seed)) store.set(key, value);
   // Every localStorage write, in order. Park and adopt must add none of their
@@ -88,6 +89,14 @@ function boot({ withTabs = false, seed = {}, refuse = [], swallow = [],
   // A parse that throws, for the one case that needs an operation to throw out
   // of itself. It was MathJax's render until stage 4's slice 5, when the
   // renderer stopped being something a load awaits.
+  // A document whose save would not read back as shown, for the reminder at
+  // Save: the walk names a first leaf, whatever the document holds.
+  if (writeDiffers) {
+    model.scope.modelWriteFirstDifference = () => {
+      const want = { id: 7, chain: "", kind: "paragraph", text: "the differing words", key: "" };
+      return { index: 0, want, got: null, records: [want] };
+    };
+  }
   if (failLoad) {
     const load = model.scope.modelLoad;
     model.scope.modelLoad = (root, markdown) => {
@@ -209,7 +218,7 @@ function boot({ withTabs = false, seed = {}, refuse = [], swallow = [],
           return h;
         }
       },
-      notify: (message) => { notices.push(message); },
+      notify: (message) => { notices.push(message); return Object.assign(() => {}, { update() {} }); },
       busy: (message) => {
         cover.up += 1;
         cover.messages.push(message);
@@ -1802,6 +1811,31 @@ export default async function run(check) {
         record.currentFilePath === "/home/x/other.md" && record.isDirty === false);
       check("and the tab on screen takes no file name from it",
         app.label() === "Untitled" && app.fileState().currentFilePath === null);
+    }
+
+    // The same, with a document whose save would not read back as shown: the
+    // reminder at Save is about the tab that saved, which is no longer on
+    // screen, so nothing is said; on screen, it is said once.
+    {
+      const writing = deferred();
+      const disk = new Map([[FILE, "original\n"]]);
+      const app = boot({ withTabs: true, disk, holdWrite: writing, quiet: true, writeDiffers: true });
+      app.editor.innerHTML = "<p>tab one</p>";
+      const saving = app.saveFile("/home/x/other.md");
+      await Promise.resolve();
+      withLockOff(app, () => app.newTab());
+      writing.resolve();
+      const saved = await saving;
+      check("a diverging save finished after its tab moved → true, and no reminder",
+        saved === true && !app.notices.some((n) => /will not reopen/.test(n)));
+    }
+    {
+      const disk = new Map([[FILE, "original\n"]]);
+      const app = boot({ withTabs: true, disk, quiet: true, writeDiffers: true });
+      app.editor.innerHTML = "<p>tab one</p>";
+      const saved = await app.saveFile("/home/x/other.md");
+      check("a diverging save on the tab on screen → true, and one reminder",
+        saved === true && app.notices.filter((n) => /^Saved, but this will not reopen/.test(n)).length === 1);
     }
 
     // An open waiting on the fetch when the screen moves on. Its text must not

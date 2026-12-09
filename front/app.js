@@ -1254,7 +1254,7 @@ function warnIfWriteDiverges(markdown, { remembered = false } = {}) {
     const at = firstAt.get(seenId);
     if (seenId !== id && (at === undefined || (at < found.index && !passed.has(seenId)))) writeWarningSeen.delete(seenId);
   }
-  const message = named ? `This will not reopen as it looks: ${named.what}.` : null;
+  const message = named ? writeWarningText(named.what, writeWarningShown && writeWarningShown.id === id && writeWarningShown.saved) : null;
   // Standing and still about this paragraph: its words are brought up to
   // date in place, so it never quotes what has been deleted and is never a
   // second message.
@@ -1270,7 +1270,21 @@ function warnIfWriteDiverges(markdown, { remembered = false } = {}) {
   const seen = writeWarningSeen.get(id);
   if (seen ? seen.dismissed : remembered) return;
 
-  const entry = seen || { dismissed: false };
+  writeWarningShow(id, message);
+}
+
+// The message's words. A reminder from Save keeps saying it was saved when
+// the next pause brings its quote up to date.
+function writeWarningText(what, saved) {
+  return `${saved ? "Saved, but this" : "This"} will not reopen as it looks: ${what}.`;
+}
+
+// Put up the message for `id`, remembering it. The pause and the reminder at
+// Save both come here, so one message stands at a time and every rule for
+// taking it away holds for both.
+function writeWarningShow(id, message, saved = false) {
+  writeWarningTakeAway();
+  const entry = writeWarningSeen.get(id) || { dismissed: false };
   writeWarningSeen.set(id, entry);
   const mine = () => writeWarningShown && writeWarningShown.id === id;
   const take = notify(message, {
@@ -1287,7 +1301,53 @@ function warnIfWriteDiverges(markdown, { remembered = false } = {}) {
       if (mine()) writeWarningShown = null;
     },
   });
-  writeWarningShown = { id, message, take };
+  writeWarningShown = { id, message, take, saved };
+}
+
+/**
+ * The reminder at Save, in two halves, since a save awaits its write between
+ * them. `writeWarningAtSave` walks the bytes being saved, when they are made
+ * and on the document then open, and answers what it would name, or null
+ * where they read back as shown. `writeWarningRemind` puts it up once the
+ * write has succeeded, which `saveFileBody` calls only while the tab that
+ * saved is still on screen.
+ *
+ * **Once, whatever was reported before**: a paragraph whose message the user
+ * closed is still in the file as saved, so the walk passes nothing, and the
+ * reminder takes the place of any message standing. It says no count, since a
+ * merge puts every later paragraph out of step (the decision of 2026-12-09).
+ * Once up it is the pause's message in every other way: put right, it is
+ * taken away; still differing at the next pause, its quote is brought up to
+ * date and it still says it was saved. **It re-opens a paragraph the user had
+ * closed**: the save is a new report, so from then on that paragraph is an
+ * ordinary one, which the pause does not walk past, until the reminder is
+ * closed in its turn (Erez's choice of 2026-12-09).
+ */
+function writeWarningAtSave(markdown) {
+  const doc = modelCurrentDocument();
+  if (!doc) return null;
+  try {
+    const found = modelWriteFirstDifference(doc, md, markdown);
+    return found ? writeWarningNamed(found) : null;
+  } catch (error) {
+    console.warn("[Save warning] The saved document could not be read back:", error.message);
+    return null;
+  }
+}
+
+// `leaving` is the file's name where the save was chosen at the unsaved-work
+// question: the document is about to be replaced, so the reminder names the
+// file, has no Show, and is a toast of its own that the next document does
+// not take away (Erez's choice of 2026-12-09).
+function writeWarningRemind(named, leaving = null) {
+  if (!named) return;
+  if (leaving) {
+    notify(`Saved ${leaving}, but it will not reopen as it looked: ${named.what}.`, { severity: "warn", timeout: 0 });
+    return;
+  }
+  const seen = writeWarningSeen.get(named.id);
+  if (seen) seen.dismissed = false;
+  writeWarningShow(named.id, writeWarningText(named.what, true), true);
 }
 
 // The two doors: a new document, nothing reported in it.
