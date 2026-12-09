@@ -13189,7 +13189,7 @@ Nothing in `front/` changes.
 
 Also fills `0044355` into the previous entry's header.
 
-## 2026-12-09 — Word keeps every inline format, nested
+## 2026-12-09 — `97b098e` — Word keeps every inline format, nested
 
 Stage 2 of tasks/word-export-structure.md. The Word converter read each bold,
 italic, code or link element as one run of its text in its own style, so the
@@ -13205,3 +13205,24 @@ hand check drops these shapes from its known list and says what Word should
 now show.
 
 Also fills `4459598` into the previous entry's header.
+
+## 2026-12-09 — Word keeps a list's shape and its numbering
+
+Stage 3 of tasks/word-export-structure.md. The Word converter wrote each list
+item as one paragraph of everything in it, so a nested list, a second
+paragraph, a fence, a quote, a table or a heading in an item ran into the
+item's first line, and every numbered list shared one numbering that counted
+on through the document from 1. Now an item's first line is written at the
+list's level and each later block is a Word block of its own under the item's
+text, a nested list one level in; and each numbered list is numbered on its
+own, from its own first number with its own `.` or `)` — from 0 too, past
+the docx library's habit of making a 0 a 1 — and a list nested deeper than
+Word's nine levels is drawn at the ninth. The delimiter is not
+on the screen, so the export copies it from the model's record of each list
+onto the copy it converts. The Word-file spec's list cases pass in three
+engines with their declaration off, and `torture.md` exports cleanly with its
+lists read back as the file writes them. That run found every code block
+ending in an empty code line in Word, which is older and noted in
+docs/older-faults.md and in section 11's known list.
+
+Also fills `97b098e` into the previous entry's header.

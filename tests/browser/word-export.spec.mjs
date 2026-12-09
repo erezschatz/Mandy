@@ -25,7 +25,6 @@ import { modelProblem } from "./model-page.mjs";
 const FIXTURE = readFileSync(new URL("../fixtures/word-export.md", import.meta.url), "utf8");
 
 // The stage of tasks/word-export-structure.md that fixes each case.
-const STAGE_3 = "tasks/word-export-structure.md, stage 3: lists keep their shape";
 const STAGE_4 = "tasks/word-export-structure.md, stage 4: quotes hold any block";
 const STAGE_5 = "tasks/word-export-structure.md, stage 5: headings, pictures, tables";
 
@@ -294,11 +293,9 @@ test.describe("inline formats", () => {
   });
 });
 
-// ---- Lists: stage 3 ------------------------------------------------------
+// ---- Lists: stage 3, met ------------------------------------------------------
 
 test.describe("lists", () => {
-  test.fail(true, STAGE_3);
-
   test("a nested item is its own paragraph, one level in", () => {
     expect(paragraph("outer item")).toMatchObject({ text: "outer item", level: 0 });
     expect(paragraph("nested child")).toMatchObject({ text: "nested child", level: 1 });
@@ -332,6 +329,11 @@ test.describe("lists", () => {
     });
   }
 
+  test("a list nested past Word's nine levels stays at the ninth", () => {
+    expect(paragraph("depth nine").level).toBe(8);
+    expect(paragraph("depth ten")).toMatchObject({ text: "depth ten", level: 8 });
+  });
+
   test("each numbered list is numbered from its own start, with its own delimiter", () => {
     const firsts = ["first list one", "second list three", "third list one"].map(paragraph);
     expect(new Set(firsts.map((p) => p.numId)).size, "three numbering instances").toBe(3);
@@ -341,6 +343,8 @@ test.describe("lists", () => {
         { start: 3, format: "decimal", text: "%1." },
         { start: 1, format: "decimal", text: "%1)" },
       ]);
+    // And a list written from 0 starts at 0.
+    expect(numberingLevel(word.numbering, paragraph("zero list nought").numId, 0).start).toBe(0);
     // And each list's later items continue that instance.
     expect(paragraph("first list two").numId).toBe(firsts[0].numId);
     expect(paragraph("second list four").numId).toBe(firsts[1].numId);

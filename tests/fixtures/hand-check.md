@@ -330,13 +330,9 @@ Known before you start, and not to report:
   (docs/older-faults.md).
 - The Word file is built simply, and these are how it is built
   (docs/older-faults.md; tasks/word-export-structure.md is fixing them):
-  - anything in a list item after its first line, a second paragraph, a
-    nested list, a fence, a quote, a table or a heading, is run into the
-    item's line with no space between them;
   - in a quote, a heading is a plain paragraph, and a list, a table or a
     fence is run into one paragraph;
-  - every numbered list continues the numbering of the one before it, from
-    1 at the first, whatever number or `)` the file wrote;
+  - every code block ends in an empty code line;
   - the pictures are dropped with their alt text; headings at levels 5 and
     6 are level 4.
 
@@ -373,7 +369,12 @@ text may not be selectable: the PDF is a picture of the page.*
 LibreOffice.** *Outside quotes, headings are the app's headings and the tables
 are tables; code is in Courier New; bold, italic, struck text and links are kept, alone
 or together, so a word both bold and italic is both and a link holding bold
-is a bold link; the equations are pictures, the display one centred.*
+is a bold link; the equations are pictures, the display one centred. Lists
+nest as the file nests them, each item's later paragraphs, fences, quotes,
+tables and headings drawn under the item's text rather than run into its
+line, and each numbered list counts from its own first number with its own
+`.` or `)`: the list of observations from 4 to 9, its `1.` lines going on from the `6.` above them as markdown reads them, and the parenthesis list
+`1)` and `2)`.*
 
 **In the Word file, look at the document's first paragraph ("A deliberately
 messy document…") where its first line ends after "and it", and at the

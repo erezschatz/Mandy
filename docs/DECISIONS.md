@@ -2467,3 +2467,27 @@ Source: [tasks/word-export-structure.md](../tasks/word-export-structure.md)
 **Why** — what the spec checks is the file the export writes, which the render verify does not judge, and the fence's divergence is the older fault docs/older-faults.md already records: the screen is right. Every other model spec keeps the verify on.
 
 Source: [tasks/word-export-structure.md](../tasks/word-export-structure.md)
+
+## D158 · 2026-12-09 · A numbered list's delimiter reaches the Word export by pairing the lists in order
+
+**Decision** — `markListDelimiters` reads each numbered list's delimiter off the model's open token, finds the list's element in the editor, and copies the delimiter onto the export clone's `<ol>` at the same position among the clone's lists.
+**Rejected** — drawing a `data-delimiter` on every `<ol>` at render time, which puts an attribute on the screen and in the static export for the Word export's sake alone, and needs the render verify and the clone's view list told about it; and looking the clone's lists up by block id before `modelStripView` removes the ids, which means changing `modelExportClone`, shared by every export, for one of them.
+**Why** — the clone is a deep copy that drops only fillers, and with raw HTML off no `<ol>` reaches the editor except a list block's, so the two documents' lists pair off one to one; the work stays inside the Word export.
+
+Source: [tasks/word-export-structure.md](../tasks/word-export-structure.md)
+
+## D159 · 2026-12-09 · A list nested past nine levels is drawn at Word's ninth
+
+**Decision** — a list nested deeper than Word's nine levels (0 to 8) is written at level 8, its items' later blocks at that level's indent.
+**Rejected** — writing the real depth, which names levels the numbering does not define and leaves how Word, Pages or LibreOffice draw it unknown; and flattening the deeper items into their parent's line, as before.
+**Why** — nine is all Word's numbering offers, every app reads level 8, and a tenth level is rare enough that drawing it beside the ninth loses only a step of indent.
+
+Source: [tasks/word-export-structure.md](../tasks/word-export-structure.md)
+
+## D160 · 2026-12-09 · A list written from 0 is kept at 0 by reaching into docx
+
+**Decision** — `keepZeroStarts` replaces the numbering instance docx 7.1.0 makes for a top-level list written from 0 with one whose level-0 start override is 0, reaching into the library's numbering internals, with a note to re-check them on any upgrade, as `equationRun` already does.
+**Rejected** — leaving such a list numbered from 1, which the file does not say; upgrading docx, which is a dependency change outside this task and unchecked against the equation position's reach; and rewriting `numbering.xml` in the finished zip, which means unzipping and rezipping in the browser.
+**Why** — docx gives every instance a level-0 start override from the config's level-0 start when that is truthy and 1 otherwise, and no option reaches it; the replacement is a dozen lines against a pinned version.
+
+Source: [tasks/word-export-structure.md](../tasks/word-export-structure.md)

@@ -28,9 +28,9 @@ function generateDocxFilename() {
 // (TODO 1.12's stage 5, part b). A nested quote is the same one level in; any
 // other child — a heading, code, a list — is drawn as a paragraph of its text,
 // as the whole quote used to be.
-function pushQuote(element, paragraphs, depth = 1) {
+function pushQuote(element, paragraphs, depth = 1, base = 0) {
   const quoteStyle = {
-    indent: { left: 720 * depth },
+    indent: { left: base + 720 * depth },
     border: {
       left: {
         style: docx.BorderStyle.SINGLE,
@@ -42,7 +42,7 @@ function pushQuote(element, paragraphs, depth = 1) {
   };
   for (const child of Array.from(element.children)) {
     if (child.tagName === "BLOCKQUOTE") {
-      pushQuote(child, paragraphs, depth + 1);
+      pushQuote(child, paragraphs, depth + 1, base);
       continue;
     }
     if (!child.childNodes.length) continue;
@@ -77,6 +77,10 @@ const DOCX_INLINE_FORMATS = {
 // runs of everything inside it; a run inside one takes the Hyperlink style
 // alongside its own formats.
 function parseInlineContent(element) {
+  return parseInlineNodes(element.childNodes);
+}
+
+function parseInlineNodes(nodes) {
   function walk(node, format, inLink) {
     if (node.nodeType === Node.TEXT_NODE) {
       const text = node.textContent;
@@ -100,7 +104,7 @@ function parseInlineContent(element) {
     return Array.from(node.childNodes).flatMap((child) => walk(child, format, inLink));
   }
 
-  return walkChildren(element, {}, false);
+  return Array.from(nodes).flatMap((node) => walk(node, {}, false));
 }
 
 /**
@@ -137,17 +141,117 @@ function isDisplayEquationOnly(element) {
   return equations.length === 1 && !element.textContent.trim();
 }
 
+// Where a block is drawn: `indent` is the left indent, in twips, of the item
+// a block sits in. The document's own blocks have none.
+const DOCX_TOP = { indent: 0 };
+
+// A paragraph at the context's indent, added to any of its own.
+function docxParagraph(ctx, options) {
+  if (!ctx.indent) return new docx.Paragraph(options);
+  const own = (options.indent && options.indent.left) || 0;
+  return new docx.Paragraph({ ...options, indent: { ...options.indent, left: ctx.indent + own } });
+}
+
+// The blocks an item can hold after its first line; anything else in an item
+// is inline content.
+const DOCX_BLOCK_TAGS = new Set([
+  "P", "UL", "OL", "PRE", "BLOCKQUOTE", "TABLE", "HR", "DIV",
+  "H1", "H2", "H3", "H4", "H5", "H6",
+]);
+
+// Each numbered list's numbering, gathered while the document is converted and
+// handed to the Word document once it is: one numbering of its own per list,
+// so a list counts from its own start with its own delimiter rather than going
+// on from the list before it.
+let docxOrderedNumbering = [];
+// The references of those lists that sit at level 0 and start at 0 (below).
+let docxZeroStarts = new Set();
+
+function docxOrderedConfig(reference, level, start, delimiter) {
+  return {
+    reference,
+    levels: Array.from({ length: 9 }, (_, l) => ({
+      level: l,
+      format: docx.LevelFormat.DECIMAL,
+      text: `%${l + 1}${delimiter}`,
+      start: l === level ? start : 1,
+      alignment: docx.AlignmentType.START,
+      style: { paragraph: { indent: { left: 720 * (l + 1), hanging: 360 } } },
+    })),
+  };
+}
+
 /**
- * Convert HTML element to DOCX paragraph(s)
+ * A list, one Word paragraph per item at the list's level, and each item's
+ * later blocks as Word blocks of their own indented to the item's text
+ * (tasks/word-export-structure.md, stage 3). A nested list is the same one
+ * level in, down to Word's ninth level, where any deeper list is drawn. The item's text indent is the level's, 720 twips a level, which
+ * is what both Word's bullets and `docxOrderedConfig` give it.
  */
-function htmlElementToDocx(element) {
+function pushList(list, paragraphs, ctx, depth) {
+  // Word has nine levels, 0 to 8; a list nested deeper is drawn at the last.
+  const level = Math.min(depth, 8);
+  let numbering;
+  if (list.tagName === "OL") {
+    const reference = `ordered-${docxOrderedNumbering.length + 1}`;
+    // A list written `0.` starts at 0, which a falsy test would make 1.
+    const written = list.getAttribute("start");
+    const start = written === null || !/^\d+$/.test(written) ? 1 : Number(written);
+    const delimiter = list.getAttribute("data-delimiter") === ")" ? ")" : ".";
+    docxOrderedNumbering.push(docxOrderedConfig(reference, level, start, delimiter));
+    if (level === 0 && start === 0) docxZeroStarts.add(reference);
+    numbering = { numbering: { reference, level } };
+  } else {
+    numbering = { bullet: { level } };
+  }
+  const inside = { ...ctx, indent: 720 * (level + 1) };
+
+  for (const li of list.querySelectorAll(":scope > li")) {
+    let lead = true;
+    let inline = [];
+    const line = (nodes) => {
+      const children = parseInlineNodes(nodes);
+      if (lead) {
+        paragraphs.push(new docx.Paragraph({ children, ...numbering, spacing: { after: 100 } }));
+        lead = false;
+      } else if (children.length) {
+        paragraphs.push(docxParagraph(inside, { children, spacing: { after: 100 } }));
+      }
+    };
+    const flush = () => {
+      if (inline.some((node) => node.nodeType !== Node.TEXT_NODE || node.textContent.trim())) line(inline);
+      inline = [];
+    };
+    for (const node of Array.from(li.childNodes)) {
+      if (node.nodeType !== Node.ELEMENT_NODE || !DOCX_BLOCK_TAGS.has(node.tagName)) {
+        inline.push(node);
+        continue;
+      }
+      flush();
+      if (lead && node.tagName === "P") {
+        line(node.childNodes);
+        continue;
+      }
+      if (lead) line([]);
+      if (node.tagName === "UL" || node.tagName === "OL") pushList(node, paragraphs, ctx, depth + 1);
+      else paragraphs.push(...htmlElementToDocx(node, inside));
+    }
+    flush();
+    if (lead) line([]);
+  }
+}
+
+/**
+ * Convert HTML element to DOCX paragraph(s), at `ctx`'s indent.
+ */
+function htmlElementToDocx(element, ctx = DOCX_TOP) {
   const tagName = element.tagName ? element.tagName.toLowerCase() : "";
   const paragraphs = [];
 
   switch (tagName) {
     case "h1":
       paragraphs.push(
-        new docx.Paragraph({
+        docxParagraph(ctx, {
           children: parseInlineContent(element),
           heading: docx.HeadingLevel.HEADING_1,
           spacing: { before: 400, after: 200 },
@@ -157,7 +261,7 @@ function htmlElementToDocx(element) {
 
     case "h2":
       paragraphs.push(
-        new docx.Paragraph({
+        docxParagraph(ctx, {
           children: parseInlineContent(element),
           heading: docx.HeadingLevel.HEADING_2,
           spacing: { before: 300, after: 150 },
@@ -167,7 +271,7 @@ function htmlElementToDocx(element) {
 
     case "h3":
       paragraphs.push(
-        new docx.Paragraph({
+        docxParagraph(ctx, {
           children: parseInlineContent(element),
           heading: docx.HeadingLevel.HEADING_3,
           spacing: { before: 250, after: 120 },
@@ -179,7 +283,7 @@ function htmlElementToDocx(element) {
     case "h5":
     case "h6":
       paragraphs.push(
-        new docx.Paragraph({
+        docxParagraph(ctx, {
           children: parseInlineContent(element),
           heading: docx.HeadingLevel.HEADING_4,
           spacing: { before: 200, after: 100 },
@@ -192,7 +296,7 @@ function htmlElementToDocx(element) {
       // of the document — is not drawn either; a gap carries its <br>.
       if (!element.childNodes.length) break;
       paragraphs.push(
-        new docx.Paragraph({
+        docxParagraph(ctx, {
           // A gap the export clone kept as a lone <br> is one empty paragraph,
           // not a paragraph holding a break, which Word draws two lines tall
           // (TODO 1.12's stage 5, part b).
@@ -204,31 +308,12 @@ function htmlElementToDocx(element) {
       break;
 
     case "ul":
-      element.querySelectorAll(":scope > li").forEach((li) => {
-        paragraphs.push(
-          new docx.Paragraph({
-            children: parseInlineContent(li),
-            bullet: { level: 0 },
-            spacing: { after: 100 },
-          })
-        );
-      });
-      break;
-
     case "ol":
-      element.querySelectorAll(":scope > li").forEach((li, index) => {
-        paragraphs.push(
-          new docx.Paragraph({
-            children: parseInlineContent(li),
-            numbering: { reference: "default-numbering", level: 0 },
-            spacing: { after: 100 },
-          })
-        );
-      });
+      pushList(element, paragraphs, ctx, 0);
       break;
 
     case "blockquote":
-      pushQuote(element, paragraphs);
+      pushQuote(element, paragraphs, 1, ctx.indent);
       break;
 
     case "pre":
@@ -236,7 +321,7 @@ function htmlElementToDocx(element) {
       const codeLines = codeContent.split("\n");
       codeLines.forEach((line, index) => {
         paragraphs.push(
-          new docx.Paragraph({
+          docxParagraph(ctx, {
             children: [
               new docx.TextRun({
                 text: line || " ",
@@ -253,7 +338,7 @@ function htmlElementToDocx(element) {
 
     case "hr":
       paragraphs.push(
-        new docx.Paragraph({
+        docxParagraph(ctx, {
           children: [],
           border: {
             bottom: {
@@ -295,11 +380,12 @@ function htmlElementToDocx(element) {
           new docx.Table({
             rows: tableRows,
             width: { size: 100, type: docx.WidthType.PERCENTAGE },
+            ...(ctx.indent ? { indent: { size: ctx.indent, type: docx.WidthType.DXA } } : {}),
           })
         );
         // Add spacing after table
         paragraphs.push(
-          new docx.Paragraph({ children: [], spacing: { after: 200 } })
+          docxParagraph(ctx, { children: [], spacing: { after: 200 } })
         );
       }
       break;
@@ -311,7 +397,7 @@ function htmlElementToDocx(element) {
       // For unknown elements, try to get text content
       if (element.textContent && element.textContent.trim()) {
         paragraphs.push(
-          new docx.Paragraph({
+          docxParagraph(ctx, {
             children: [new docx.TextRun({ text: element.textContent })],
             spacing: { after: 200 },
           })
@@ -328,6 +414,8 @@ function htmlElementToDocx(element) {
  * does not become a zero-width run nor its filler <br> a line break in Word.
  */
 function convertHtmlToDocxElements(root) {
+  docxOrderedNumbering = [];
+  docxZeroStarts = new Set();
   const docxElements = [];
   const editorChildren = root.children;
 
@@ -346,6 +434,65 @@ function convertHtmlToDocxElements(root) {
 }
 
 /**
+ * A list at level 0 written from 0 starts at 0. docx 7.1.0 gives every
+ * numbering instance a start override on level 0, taken from the config's
+ * level-0 start when that is truthy and 1 otherwise, so a 0 there becomes 1
+ * and no option says otherwise. This replaces each such instance, as the
+ * library makes it, with one overriding to 0. Like `equationRun`'s position it
+ * reaches into the library's internals — `Numbering`'s
+ * `createConcreteNumberingInstance`, `concreteNumberingMap` and
+ * `abstractNumberingMap`, and `ConcreteNumbering`'s options — which the pinned
+ * version keeps still: re-check it on any upgrade of DOCX_SRC.
+ */
+function keepZeroStarts(doc, references) {
+  if (!references.size) return;
+  const numbering = doc.Numbering;
+  const create = numbering.createConcreteNumberingInstance;
+  const replaced = new Set();
+  numbering.createConcreteNumberingInstance = function (reference, instance) {
+    create.call(this, reference, instance);
+    const key = `${reference}-${instance}`;
+    if (!references.has(reference) || replaced.has(key)) return;
+    const made = this.concreteNumberingMap.get(key);
+    const abstract = this.abstractNumberingMap.get(reference);
+    if (!made || !abstract) return;
+    this.concreteNumberingMap.set(key, new made.constructor({
+      numId: made.numId,
+      abstractNumId: abstract.id,
+      reference,
+      instance,
+      overrideLevel: { num: 0, start: 0 },
+    }));
+    replaced.add(key);
+  };
+}
+
+/**
+ * Each numbered list's delimiter, `.` or `)`, onto the export clone's lists as
+ * `data-delimiter`. The model records it on the list's open token and the
+ * screen does not draw it, so the clone has no other way to know. The clone is
+ * a copy of `editorRoot` that keeps every element, so the two documents' `<ol>`s
+ * pair off in order.
+ */
+function markListDelimiters(editorRoot, root, doc) {
+  const delimiters = new Map();
+  (function walk(blocks) {
+    for (const block of blocks) {
+      if (modelListOrdered(block)) {
+        const el = modelElementFor(editorRoot, block);
+        if (el) delimiters.set(el, block.tokens[0].markup);
+      }
+      if (block.children) walk(block.children);
+    }
+  })(doc.blocks);
+  const clones = root.querySelectorAll("ol");
+  editorRoot.querySelectorAll("ol").forEach((ol, i) => {
+    const delimiter = delimiters.get(ol);
+    if (delimiter && clones[i]) clones[i].setAttribute("data-delimiter", delimiter);
+  });
+}
+
+/**
  * Generate and download DOCX file
  */
 async function generateDOCX() {
@@ -361,6 +508,7 @@ async function generateDOCX() {
   // Equations as pictures, or as their TeX when there is no way to draw one:
   // the container's own text is MathJax's assistive copy, bare letters.
   const root = modelExportClone(editor, modelGapIds(modelCurrentDocument(), md));
+  markListDelimiters(editor, root, modelCurrentDocument());
   await exportEquationImages(root, { fallback: "source" });
   const docxElements = convertHtmlToDocxElements(root);
 
@@ -368,26 +516,7 @@ async function generateDOCX() {
     title: title,
     creator: "Mandy Markdown Editor",
     description: "Document created with Mandy",
-    numbering: {
-      config: [
-        {
-          reference: "default-numbering",
-          levels: [
-            {
-              level: 0,
-              format: docx.LevelFormat.DECIMAL,
-              text: "%1.",
-              alignment: docx.AlignmentType.START,
-              style: {
-                paragraph: {
-                  indent: { left: 720, hanging: 360 },
-                },
-              },
-            },
-          ],
-        },
-      ],
-    },
+    numbering: { config: docxOrderedNumbering },
     styles: {
       paragraphStyles: [
         {
@@ -425,6 +554,7 @@ async function generateDOCX() {
     ],
   });
 
+  keepZeroStarts(doc, docxZeroStarts);
   const filename = generateDocxFilename();
 
   const blob = await docx.Packer.toBlob(doc);

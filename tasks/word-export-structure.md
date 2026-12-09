@@ -78,7 +78,7 @@ The plan, in stages. Each lands as its own commit with its record.
 
 - [x] Stage 1: the Word-file spec run in Chromium, Firefox and WebKit → one case per confirmed shape above, each failing today as declared
 - [x] Stage 2: bold italic in both spellings, a link holding bold or code, bold holding a link, an equation inside bold and inside a link, a line break inside bold, and struck text → each case passes in three engines
-- [ ] Stage 3: a nested list, an item's second paragraph, a fence, a quote, a table and a heading in an item, and three separate numbered lists → each case passes in three engines, each list numbered from its own start with its own delimiter
+- [x] Stage 3: a nested list, an item's second paragraph, a fence, a quote, a table and a heading in an item, and three separate numbered lists → each case passes in three engines, each list numbered from its own start with its own delimiter
 - [ ] Stage 4: a heading, list, table and fence inside a quote → each case passes in three engines
 - [ ] Stage 5: headings 5 and 6, a picture that loads, a picture inside bold, a picture that does not, and an aligned table → each case passes in three engines
 - [ ] Section 11's Word step of tests/fixtures/hand-check.md run in Word, Pages or LibreOffice → no shape listed here seen, and the app named in the record
@@ -96,6 +96,24 @@ The plan, in stages. Each lands as its own commit with its record.
 **Decision** — `tests/browser/word-export.spec.mjs` opens its fixture with the render verify off, and its console check watches errors and write divergences only.
 **Rejected** — leaving the item holding a fence out of the fixture, which drops a shape the task names; and keeping the verify on with the item's divergence listed as known, which needs a known-list for render divergences that `model-page.mjs` does not have, built for an older fault that has no task.
 **Why** — what the spec checks is the file the export writes, which the render verify does not judge, and the fence's divergence is the older fault docs/older-faults.md already records: the screen is right. Every other model spec keeps the verify on.
+
+### 2026-12-09 · A numbered list's delimiter reaches the Word export by pairing the lists in order
+
+**Decision** — `markListDelimiters` reads each numbered list's delimiter off the model's open token, finds the list's element in the editor, and copies the delimiter onto the export clone's `<ol>` at the same position among the clone's lists.
+**Rejected** — drawing a `data-delimiter` on every `<ol>` at render time, which puts an attribute on the screen and in the static export for the Word export's sake alone, and needs the render verify and the clone's view list told about it; and looking the clone's lists up by block id before `modelStripView` removes the ids, which means changing `modelExportClone`, shared by every export, for one of them.
+**Why** — the clone is a deep copy that drops only fillers, and with raw HTML off no `<ol>` reaches the editor except a list block's, so the two documents' lists pair off one to one; the work stays inside the Word export.
+
+### 2026-12-09 · A list nested past nine levels is drawn at Word's ninth
+
+**Decision** — a list nested deeper than Word's nine levels (0 to 8) is written at level 8, its items' later blocks at that level's indent.
+**Rejected** — writing the real depth, which names levels the numbering does not define and leaves how Word, Pages or LibreOffice draw it unknown; and flattening the deeper items into their parent's line, as before.
+**Why** — nine is all Word's numbering offers, every app reads level 8, and a tenth level is rare enough that drawing it beside the ninth loses only a step of indent.
+
+### 2026-12-09 · A list written from 0 is kept at 0 by reaching into docx
+
+**Decision** — `keepZeroStarts` replaces the numbering instance docx 7.1.0 makes for a top-level list written from 0 with one whose level-0 start override is 0, reaching into the library's numbering internals, with a note to re-check them on any upgrade, as `equationRun` already does.
+**Rejected** — leaving such a list numbered from 1, which the file does not say; upgrading docx, which is a dependency change outside this task and unchecked against the equation position's reach; and rewriting `numbering.xml` in the finished zip, which means unzipping and rezipping in the browser.
+**Why** — docx gives every instance a level-0 start override from the config's level-0 start when that is truthy and 1 otherwise, and no option reaches it; the replacement is a dozen lines against a pinned version.
 
 ## What was done
 
@@ -261,3 +279,74 @@ Reviewed by: a read-only reader subagent that had not seen the work, carrying ou
 - [x] The control's assertions → unchanged
 
 **Not asked** — adding a strike assertion to the control.
+
+## What was done
+
+2026-12-09, stage 3 **done and tested**: `pushList` in `front/docx-export.js`
+writes each item's first line at the list's level and each of its later
+blocks through the block converter at the item's text indent (720 twips a
+level, what Word's bullets and the new numbering both give it); a nested
+list is the same one level in. Every numbered list gets a numbering of its
+own, built while the document converts, with its start and its delimiter.
+The delimiter is the model's: the screen does not draw it and the clone has
+no other trace of it, so `markListDelimiters` copies it from each list's open
+token onto the clone's `<ol>`, pairing the editor's and the clone's lists in
+order. The block converter takes a context carrying the indent, which stage 4
+will extend for quotes; a table in an item is indented with the table's own
+indent, and its cells are not. The spec's list cases have their declaration
+off and pass in Chromium, Firefox and WebKit, and `exports.spec.mjs` still
+passes. `torture.md` exported in three engines with no error, its lists read
+back nested and numbered as the file writes them; that run found every code
+block ending in an empty code line, which is older and one line in
+docs/older-faults.md. Section 11 of the hand check drops the list shapes from
+its known list, adds that one, and says what the lists should look like in
+Word. `VERSION` in `front/sw.js` is bumped. After the reading, a list written
+from 0 starts at 0, past docx's own override (a decision above), and a list
+nested deeper than nine levels is drawn at the ninth (another); the fixture
+gained both and the spec checks them. A quote in an item sits at the item's
+indent plus a quote's, through a base indent `pushQuote` now takes, and the
+inline walk takes a node list as well as an element. Opened in Word, Pages or
+LibreOffice: **not yet**, section 11's hand run. Stages 4 and 5 **not
+started**.
+
+Reviewed by: a read-only reader subagent that had not seen the work, carrying out docs/reviewer.md against the staged diff and this file; its findings are in the Review below, with what answers each, and the answers have not been read again.
+
+## Review · 2026-12-09 · stage 3, lists
+
+### A numbered list starting at 0 was numbered from 1
+
+**Found** — `Number(start) || 1` made a `start="0"` list start at 1; and once that was fixed, docx 7.1.0's own level-0 start override still made it 1.
+
+**Done when**
+
+- [x] A list written `0.` → its numbering starts at 0 in numbering.xml
+- [x] A list written `0)` → starts at 0, with `%1)`, by the same path as `0.` and the delimiter case
+- [x] A list with no start attribute (starts at 1) → starts at 1
+- [x] A list starting at 3, or with `)` → unchanged
+- [x] A nested numbered list starting at 0 → 0 at its own level, which docx's override (level 0 only) does not reach
+
+**Not asked** — a new fixture shape beyond a `0.` list; any change to how the model records start.
+
+### A list nested deeper than nine levels named levels Word does not have
+
+**Found** — `pushList` passed the depth down with no limit, writing `w:ilvl` 9 and 10 against numbering that defines 0 to 8.
+
+**Done when**
+
+- [x] A bullet item at depth 10 or more → written at level 8, recorded as a decision
+- [x] A numbered item at depth 10 or more → the same, under its own list's numbering
+- [x] Items at depths 1 to 9 → unchanged, each at its own level
+- [x] `torture.md`'s deepest list → unchanged
+
+**Not asked** — changing the indent per level, or the bullet glyphs.
+
+### How the delimiter reaches the clone had no decision entry
+
+**Found** — pairing the editor's and the clone's lists by position is a choice with rejected alternatives, recorded only in prose.
+
+**Done when**
+
+- [x] The task file's `## Decisions` → a dated entry naming the routes not taken and why
+- [x] The code → unchanged
+
+**Not asked** — moving the delimiter into the render.
