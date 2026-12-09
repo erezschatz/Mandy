@@ -307,10 +307,16 @@ record that chose the warning.
 - [x] The paragraph edited so it reads back right → its message is taken away; made to diverge again → a new message
 - [x] An edit whose save reads back as the tree, then a pause → no message
 - [x] A list whose only difference is tightness, then a pause → no message
-- [ ] Another tab opened and the first returned to → a paragraph already reported there is not reported again
+- [x] Another tab opened and the first returned to → a paragraph reported there and still read back differently is reported again, unless its message was closed (Erez, 2026-12-09; the decision below), as `save-warning.spec.mjs`'s "a message leaves with its document and comes back with its tab" checks in three engines
 - [x] The full Playwright run in three engines with the warning on → passes, and the measured cost is in this file's record
 
 ## Decisions
+
+### 2026-12-09 · A paragraph is reported again when its tab is returned to
+
+**Decision** — on returning to a tab, a paragraph that was reported there and still reads back differently is reported again, as built; one whose message the user closed stays quiet. The plan's line that it is not reported again is struck.
+**Rejected** — reporting each paragraph once per document whatever happens between, which is what the struck line asked.
+**Why** — Erez's answer of 2026-12-09: err on the double report for now, and change it if it proves annoying or redundant in use.
 
 ### 2026-12-07 · The check compares the whole document, read back from what a save writes
 
@@ -1635,3 +1641,27 @@ Reviewed by: a read-only reader subagent that had not seen the work, carrying ou
 **Not asked** — any change to section 10's steps.
 
 A second reading found the answers to hold, and the draft's task 7.1 placed as the last step of 1.0 with nothing saying whether that was meant. Erez answered that it is after 1.0, so the task file is gone and the phase is a section of docs/ROADMAP.md, with the decision above. That answer has not been read, as the stop rule has it.
+
+## What was done
+
+2026-12-09, the box kept open for Erez decided by him: a paragraph is
+reported again when its tab is returned to, which is what was built and what
+the spec already checks, so the box is rewritten to say so and ticked, with
+the decision above. A message the user closed stays closed, as the plan's "A
+message and its document" and the decision "Two rare shapes of the warning
+are accepted as they are" have it. No code changes.
+
+Reviewed by: a read-only reader subagent that had not seen the work, carrying out docs/reviewer.md against the staged diff and this file; its finding is in the Review below, with what answers it, and the answer has not been read again.
+
+## Review · 2026-12-09 · the tab-return box decided
+
+### The record dated the closed-stays-closed rule wrongly
+
+**Found** — the record said the rule was decided on 2026-12-08, and the task file has no entry of that date for it.
+
+**Done when**
+
+- [x] The new record's pointer to the closed-stays-closed rule → names the plan's paragraph and the decision by their titles
+- [x] The other dates in the new record, the box and the decision → unchanged
+
+**Not asked** — any rewording of the earlier sections or decisions.

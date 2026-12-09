@@ -2515,3 +2515,11 @@ Source: [tasks/word-export-structure.md](../tasks/word-export-structure.md)
 **Why** — the placeholder names what is missing, which is Erez's call for a picture the export cannot read; a picture in a `data:` address, on the app's own origin, or on a site that shares its pictures is embedded, and widening the server is a decision of its own, not this task's. A picture written as a path to a file on disk is a placeholder too, since the editor resolves it against the app's server rather than the document's folder, which is older (docs/older-faults.md).
 
 Source: [tasks/word-export-structure.md](../tasks/word-export-structure.md)
+
+## D164 · 2026-12-09 · A paragraph is reported again when its tab is returned to
+
+**Decision** — on returning to a tab, a paragraph that was reported there and still reads back differently is reported again, as built; one whose message the user closed stays quiet. The plan's line that it is not reported again is struck.
+**Rejected** — reporting each paragraph once per document whatever happens between, which is what the struck line asked.
+**Why** — Erez's answer of 2026-12-09: err on the double report for now, and change it if it proves annoying or redundant in use.
+
+Source: [tasks/write-read-back-check.md](../tasks/write-read-back-check.md)

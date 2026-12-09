@@ -13244,7 +13244,7 @@ shape from its known list.
 
 Also fills `b05500f` into the previous entry's header.
 
-## 2026-12-09 — Word gets the pictures, the small headings and the tables' alignment
+## 2026-12-09 — `2dd8930` — Word gets the pictures, the small headings and the tables' alignment
 
 Stage 5 of tasks/word-export-structure.md, the last that changes the export.
 Headings at levels 5 and 6 were written as level 4 and are now Word's own 5
@@ -13266,3 +13266,15 @@ picture fetches print, and says what Word should now show; its hand run is
 the task's last box.
 
 Also fills `09bdeac` into the previous entry's header.
+
+## 2026-12-09 — A reported paragraph is reported again on returning to its tab
+
+The save warning's plan had kept one line open for Erez: whether a paragraph
+already reported in a tab is reported again when the tab is returned to. The
+warning was built to report it again, unless its message was closed, and the
+spec checks that; the open line said the opposite. Erez chose to keep the
+double report for now and change it if it proves annoying in use, so the line
+is rewritten to what is built and ticked, with the decision in
+tasks/write-read-back-check.md. No code changes.
+
+Also fills `2dd8930` into the previous entry's header.

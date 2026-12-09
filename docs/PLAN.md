@@ -116,7 +116,7 @@ up yet rather than tasks.
 - [word-export-structure](../tasks/word-export-structure.md) — The Word export flattens the document's structure · recorded, 1 box open
 - [wrap-at-a-run-of-spaces](../tasks/wrap-at-a-run-of-spaces.md) — A re-wrapped paragraph loses a run of spaces it breaks at
 - [wrap-inside-link-destination](../tasks/wrap-inside-link-destination.md) — A re-wrapped paragraph breaks inside a link's angle-bracket destination
-- [write-read-back-check](../tasks/write-read-back-check.md) — What is written reads back as what is on screen · recorded, 6 boxes open
+- [write-read-back-check](../tasks/write-read-back-check.md) — What is written reads back as what is on screen · recorded, 5 boxes open
 
 ## Not in scope
 
