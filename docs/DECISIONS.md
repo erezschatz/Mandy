@@ -2314,3 +2314,36 @@ from; the join's own paths are the box, and a pass after every edit wants
 its own plan.
 
 Source: [tasks/adjacent-lists-merge.md](../tasks/adjacent-lists-merge.md)
+
+## D139 · 2026-12-09 · A reader stops: two readings, older faults on one list, no wide search
+
+**Decision** — three parts. A change is read at most twice under each brief: once, and once more after the answers; a third reading is asked of Erez, not started. A fault the code before the change already had is not the change's: it gets one line in [docs/older-faults.md](../docs/older-faults.md) and no task file, no fix and no further reader. A reader probes the shapes the change touches and runs no fuzz or sweep of its own; the standing fuzz (`tests/write-fuzz.test.mjs`) is the wide search. The rule is in CLAUDE.md's Unities section, and docs/reviewer.md carries the parts that are the reader's.
+**Rejected** — only the cap on readings, which still turns each older fault into a task file and lets the count of open tasks grow; going on as before, with every finding chased, which finds real faults and does not end.
+**Why** — the shapes an edit can leave in a markdown file are without end, so a reader with a random search always finds another, and on 2026-12-08 one change was read fifteen times. A review is there to judge the change. "Under each brief" is Claude's reading of Erez's "at most twice": the reader's brief and the design reader's are counted apart, so a source change can be read four times in all.
+
+Source: [tasks/fault-hunt-stop-rule.md](../tasks/fault-hunt-stop-rule.md)
+
+## D140 · 2026-12-09 · Piles one and two are fixed before 1.0; pile three is parked
+
+**Decision** — the tasks of pile one and pile two in this file's Context are 1.0 work. Pile three's stay as task files and are not marked, which differs from the recommendation as it was put to Erez ("each marked parked"): the gate takes any edit to a task file as work on it and asks for a record, and a record would turn each from open to recorded in the plan, which says the opposite of parked. So a parked task is told only by this file's pile three and by the plan's "Not in scope" line, and its own file does not say. One is taken up when the fault it names is met in a real document or Erez asks for it. [item-definition-lost.md](item-definition-lost.md) moves from pile three to pile two, because the warning decided in [write-read-back-check.md](write-read-back-check.md) cannot see it: a definition draws nothing. Pile two is done when the fuzz's known list holds only pile three's entries and a full run meets nothing else.
+**Rejected** — fixing all three piles, at the pace and size of 2026-12-08's fixes, for shapes no document in use has shown; pile one only and then a document in daily use, which leaves pile two's known damage in the app while it is used.
+**Why** — with the warning, a rare shape is a message at the moment it happens rather than silent damage, so what is left unfixed is known and seen. The sorting was made from each task's Context and no shape was run again for it, so a task found to be in the wrong pile is moved by a new entry.
+Not in scope: before 1.0, the faults of pile three in [fault-hunt-stop-rule.md](../tasks/fault-hunt-stop-rule.md) — fourteen task files that take an unusual document or sequence to reach — until one is met in a real document
+
+Source: [tasks/fault-hunt-stop-rule.md](../tasks/fault-hunt-stop-rule.md)
+
+## D141 · 2026-12-09 · When a save would not read back as shown, the app says so and saves anyway
+
+**Decision** — stage 4 is the warning. The running app runs the write check and, where what a save writes does not read back as the tree, tells the user which paragraph, once for that paragraph; the edit stands and the file is written. The cost it is chosen with is stage 1's: write, parse and compare timed together on the longest fixture, `tests/fixtures/corpus/claude.md`, with one paragraph typed into, median 14.9 ms in Chromium, 18.0 ms in Firefox and 16.0 ms in WebKit, under Playwright's engines on Erez's Mac and not Safari as shipped.
+**Rejected** — refusing the edit, which keeps the file right but makes a key do nothing with no visible reason, in the middle of a sentence, for every fault still open that ordinary typing reaches; leaving the check to the suites, which costs nothing while typing and leaves every shape no suite reaches silent.
+**Why** — asked by Erez's answer of 2026-12-09 to [fault-hunt-stop-rule.md](fault-hunt-stop-rule.md)'s first question. Refusing to save loses more than a wrong mark does, and a message turns the faults that are parked there from silent damage into something seen when it happens, which is what lets them be parked. What the warning cannot see is listed in that file.
+
+Source: [tasks/write-read-back-check.md](../tasks/write-read-back-check.md)
+
+## D142 · 2026-12-09 · A run of faults of one kind is reported before the next is fixed
+
+**Decision** — at the third fault of one family, or as soon as one is rarer than the last, Claude stops before fixing the next and tells Erez what happened, the common cause, whether a real document reaches them, what each fix costs and where it proposes to stop. It is the fourth line of "A reader stops" in CLAUDE.md's Unities section.
+**Rejected** — leaving it to Claude's memory between sessions, which binds only a session that recalls it; leaving it out, since the reader's rule above bounds the readers and says nothing of the one who keeps fixing.
+**Why** — asked by Erez on 2026-12-09: the diagnosis and the stop rule were a good step, and he would have liked to be told "here is what happened, here is how we will fix it" in advance rather than be led through the fifteenth fault found. The pattern was visible on 2026-12-07 and he had to stop it himself. "The third" and "rarer than the last" are Claude's wording of where to stop, not Erez's.
+
+Source: [tasks/fault-hunt-stop-rule.md](../tasks/fault-hunt-stop-rule.md)

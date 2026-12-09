@@ -193,6 +193,23 @@ decision that says why it is left, or by a decision the task file already
 holds. The hooks test presence, not
 truth: they can check that a reader was named, never that the reading happened.
 
+**A reader stops**, decided 2026-12-09 in
+[tasks/fault-hunt-stop-rule.md](tasks/fault-hunt-stop-rule.md):
+
+- **A change is read at most twice under each brief**: once, and once more
+  after the answers. A third reading is asked of Erez, never started.
+- **A fault the code before the change already had is not the change's.** It
+  gets one line in [docs/older-faults.md](docs/older-faults.md), and no task
+  file, no fix and no further reader.
+- **A reader probes the shapes the change touches** and runs no fuzz or sweep
+  of its own. The standing fuzz, `tests/write-fuzz.test.mjs`, is the wide
+  search.
+- **A run of faults of one kind is reported before the next is fixed.** At
+  the third of a family, or as soon as one is rarer than the last, Claude
+  stops and tells Erez what happened, the common cause, whether a real
+  document reaches them, what each fix costs and where it proposes to stop,
+  rather than opening the next task.
+
 ### Division of labour
 
 Claude writes the code and its record, and runs the automated suites the change

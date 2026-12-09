@@ -12939,7 +12939,7 @@ the record.
 
 Also fills `06a1c4e` into the previous entry's header.
 
-## 2026-12-08 — Joining away the paragraph between two lists of a kind leaves one list
+## 2026-12-08 — 1f5f9fc — Joining away the paragraph between two lists of a kind leaves one list
 
 Two lists with the same bullet, or both numbered, parted only by a paragraph:
 Backspace at the start of the paragraph joined it into the first list's last
@@ -12965,3 +12965,44 @@ Firefox's range for a selection ending at a paragraph's end before a list,
 which deletes nothing, is tasks/firefox-range-ends-at-editor.md; and whether
 the item holding two such lists is drawn spaced after the join is
 tasks/list-tightness-after-edit.md's.
+
+## 2026-12-09 — The fault hunt written down, and a rule for when a reader stops
+
+Asked by Erez: two days had gone to one fault after another, and he wanted to
+know what caused the run, how much of it was fixing our own fixes, and what is
+left. tasks/fault-hunt-stop-rule.md is the answer, and no code changes.
+
+It records what the history shows. The rewrite's gates never checked an edit,
+saved and reopened, as a property, and stage 4 closed with that gap in it. The
+write check and its fuzz, added on 2026-12-07, were the first thing to look.
+The faults fixed that day were ones ordinary typing reaches; on 2026-12-08 the
+search moved into lists and quotes, where the shapes grew rarer and the fixes
+larger, and the readers, with no rule for when to stop, turned each older
+fault they met into a task of its own. Nearly all of the faults were there
+before the change that found them, and none was met in a real document.
+
+It sorts the thirty-five tasks opened since 2026-12-07 that still have an open
+box into three piles — those owed only a hand check or a decision, those
+ordinary editing reaches, and those that take an unusual document — and put
+three questions to Erez, who took the recommendation on each:
+
+- **When a save would not reopen as shown, Mandy says so and saves anyway.**
+  This is the write check's stage 4, chosen and not built;
+  tasks/write-read-back-check.md has the decision and the boxes it now owes.
+- **A reader stops.** A change is read at most twice under each brief; a
+  fault the code before the change already had gets one line in the new
+  docs/older-faults.md and no task; and a reader runs no fuzz of its own.
+  CLAUDE.md's Unities section and docs/reviewer.md say so.
+- **Piles one and two are fixed before 1.0, and pile three is parked** until
+  one of its faults is met in a real document. docs/PLAN.md lists it as not
+  in scope, and the parked task files themselves are not marked.
+  tasks/item-definition-lost.md moves to pile two, since the warning cannot
+  see a lost link definition.
+
+A fourth line of the rule is Erez's own, asked after reading the above: he
+would have liked to be told what was happening and how it would be dealt with
+before the fifteenth fault rather than after it. So a run of faults of one
+kind is reported before the next is fixed — the cause, whether a real document
+reaches them, the cost, and where to stop.
+
+Also fills `1f5f9fc` into the previous entry's header.

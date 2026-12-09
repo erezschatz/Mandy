@@ -181,7 +181,7 @@ is not started until Erez has chosen.
 - [x] A character typed, an in-block delete and a composition's end, each with the check on → the check has run after each
 - [x] A Playwright run in three engines with the check on fails on no divergence missing from `model-page.mjs`'s known list, and every entry on that list names a task file
 - [x] The fuzz runs through `model-input.js`'s handlers, seeded, and reports a failing case as a seed, a document and a shortest edit sequence
-- [ ] Stage 4's choice is recorded as a decision in this file, with the check's measured cost in three engines on the longest fixture
+- [x] Stage 4's choice is recorded as a decision in this file, with the check's measured cost in three engines on the longest fixture
 
 ## Decisions
 
@@ -287,6 +287,12 @@ is not started until Erez has chosen.
 **Rejected** — adding `format-check.md`, three times the next in size, which took the run from about five seconds to about twenty, since every edit writes and parses the whole document; it was run once and what it found is recorded in [mark-edge-punctuation.md](mark-edge-punctuation.md).
 **Why** — `npm test` is run on every change, and the fuzz is one suite of it; the five files between them hold headings, lists at several depths, quotes, tables padded and compact, code, links and autolinks, and CRLF line endings.
 
+### 2026-12-09 · When a save would not read back as shown, the app says so and saves anyway
+
+**Decision** — stage 4 is the warning. The running app runs the write check and, where what a save writes does not read back as the tree, tells the user which paragraph, once for that paragraph; the edit stands and the file is written. The cost it is chosen with is stage 1's: write, parse and compare timed together on the longest fixture, `tests/fixtures/corpus/claude.md`, with one paragraph typed into, median 14.9 ms in Chromium, 18.0 ms in Firefox and 16.0 ms in WebKit, under Playwright's engines on Erez's Mac and not Safari as shipped.
+**Rejected** — refusing the edit, which keeps the file right but makes a key do nothing with no visible reason, in the middle of a sentence, for every fault still open that ordinary typing reaches; leaving the check to the suites, which costs nothing while typing and leaves every shape no suite reaches silent.
+**Why** — asked by Erez's answer of 2026-12-09 to [fault-hunt-stop-rule.md](fault-hunt-stop-rule.md)'s first question. Refusing to save loses more than a wrong mark does, and a message turns the faults that are parked there from silent damage into something seen when it happens, which is what lets them be parked. What the warning cannot see is listed in that file.
+
 ## Review · 2026-12-07
 
 ### The harness check would not run after a keystroke
@@ -347,7 +353,7 @@ is not started until Erez has chosen.
 
 - [x] A fuzz-typed character → goes through the same code path a real `insertText` takes, or the task file records that it doesn't and why (a Decision with the rejected alternative)
 - [x] A fuzz drag → goes through the drop path the app uses, or is recorded as out of reach the same way
-- [ ] Stage 4's recorded cost → states the engine it was measured in and that it covers write + parse + compare on the longest fixture
+- [x] Stage 4's recorded cost → states the engine it was measured in and that it covers write + parse + compare on the longest fixture
 
 **Not asked** — a DOM-backed fuzz harness, unless the decision chooses one.
 
@@ -793,3 +799,18 @@ Answered by matching each entry on the edit just made as well — a join for the
 **Not asked** — changing which tasks own which entries beyond the findings above.
 
 Answered by counting per entry and by giving every entry its task file's reproduction where one is a few lines long; the two wrap faults and the tightness flip have none and rest on the run.
+
+## What was done
+
+**2026-12-09 — stage 4: chosen, not started.** Erez chose the warning, in
+answer to [fault-hunt-stop-rule.md](fault-hunt-stop-rule.md)'s first question;
+the decision of that date above records it with stage 1's measured cost.
+Nothing is built. The plan for building it — where the check runs in the app,
+how a paragraph is named, when the message is shown again — is written into
+this file before the work starts.
+
+- [ ] In the running app, an edit whose save does not read back as the tree → one message naming the paragraph, the edit kept and the file written
+- [ ] The same paragraph edited again while it still diverges → no second message
+- [ ] An edit whose save reads back as the tree → no message
+
+Reviewed by: the general-purpose subagent that read tasks/fault-hunt-stop-rule.md's change by docs/reviewer.md, 2026-12-09, against the same staged diff; it found both boxes ticked here to hold.

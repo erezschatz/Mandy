@@ -74,6 +74,7 @@ up yet rather than tasks.
 - [enter-in-loose-item](../tasks/enter-in-loose-item.md) — Enter in a loose item moves its next paragraph out of the list · recorded, 1 box open
 - [entities-open](../tasks/entities-open.md) — A file holding an HTML entity opens · done
 - [export-equations](../tasks/export-equations.md) — Equations in the PDF and Word exports · done
+- [fault-hunt-stop-rule](../tasks/fault-hunt-stop-rule.md) — The fault hunt: a stop rule for readers, and the open tasks sorted · done
 - [firefox-composition-undo](../tasks/firefox-composition-undo.md) — Firefox under Playwright does not undo a committed composition
 - [firefox-range-ends-at-editor](../tasks/firefox-range-ends-at-editor.md) — In Firefox, a selection ending at the end of a paragraph before a list deletes nothing
 - [format-across-mark-end](../tasks/format-across-mark-end.md) — A mark applied from inside a word across another mark's end is not written
@@ -114,4 +115,8 @@ up yet rather than tasks.
 - [unities-plugin-asks](../tasks/unities-plugin-asks.md) — Unities plugin: three asks from Mandy's 0.6.8 upgrade · done
 - [wrap-at-a-run-of-spaces](../tasks/wrap-at-a-run-of-spaces.md) — A re-wrapped paragraph loses a run of spaces it breaks at
 - [wrap-inside-link-destination](../tasks/wrap-inside-link-destination.md) — A re-wrapped paragraph breaks inside a link's angle-bracket destination
-- [write-read-back-check](../tasks/write-read-back-check.md) — What is written reads back as what is on screen · recorded, 6 boxes open
+- [write-read-back-check](../tasks/write-read-back-check.md) — What is written reads back as what is on screen · recorded, 7 boxes open
+
+## Not in scope
+
+- before 1.0, the faults of pile three in [fault-hunt-stop-rule.md](../tasks/fault-hunt-stop-rule.md) — fourteen task files that take an unusual document or sequence to reach — until one is met in a real document (D140)

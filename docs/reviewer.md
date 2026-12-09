@@ -21,6 +21,11 @@ nothing. Read the diff cold against the task file and answer five questions.
 5. **Was it asked?** Is there work in the diff that no part of the task's `## Context`
    asked for, no review item asks for, and no entry under `## Decisions` records?
 
+Read the change, not the program. Probe the shapes the diff touches, and run no fuzz or
+sweep of your own: the project's standing fuzz is the wide search. A fault the code
+before the change already had is not a finding. Give it one line under a last heading,
+`Older faults`: the shape and what happens, with no item written for it.
+
 Answer in this shape and nothing else. If all five hold, say so in one line. Otherwise
 one item per finding, in the form `tasks/README.md` gives for a review:
 
