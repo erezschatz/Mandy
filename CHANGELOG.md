@@ -13206,7 +13206,7 @@ now show.
 
 Also fills `4459598` into the previous entry's header.
 
-## 2026-12-09 — Word keeps a list's shape and its numbering
+## 2026-12-09 — `b05500f` — Word keeps a list's shape and its numbering
 
 Stage 3 of tasks/word-export-structure.md. The Word converter wrote each list
 item as one paragraph of everything in it, so a nested list, a second
@@ -13226,3 +13226,20 @@ ending in an empty code line in Word, which is older and noted in
 docs/older-faults.md and in section 11's known list.
 
 Also fills `97b098e` into the previous entry's header.
+
+## 2026-12-09 — Word draws a quote's blocks as it draws the document's
+
+Stage 4 of tasks/word-export-structure.md. A quote in the Word export held
+only paragraphs: a heading in one was written as a plain paragraph, and a
+list, a table or a fence was run into a single paragraph of its text. A
+quote's blocks now go through the same converter as the document's, at the
+quote's indent and beside its blue bar, so each is drawn as it is outside a
+quote, and a nested quote is a step further in. A table in a quote carries the
+bar down its own left edge; beside a list the bar steps in with the list's
+lines, since Word draws a paragraph's bar at its own indent, and section 11
+says so. The Word-file spec's quote
+cases pass in three engines with their declaration off, and `torture.md`'s
+quotes read back nested and whole. Section 11 of the hand check drops the
+shape from its known list.
+
+Also fills `b05500f` into the previous entry's header.

@@ -2491,3 +2491,11 @@ Source: [tasks/word-export-structure.md](../tasks/word-export-structure.md)
 **Why** — docx gives every instance a level-0 start override from the config's level-0 start when that is truthy and 1 otherwise, and no option reaches it; the replacement is a dozen lines against a pinned version.
 
 Source: [tasks/word-export-structure.md](../tasks/word-export-structure.md)
+
+## D161 · 2026-12-09 · A quote's bar steps in beside a list in it
+
+**Decision** — a list in a quote is written with each line at its own indent and the quote's border on each line, so Word draws the bar at each line's indent: it steps in beside the list and out after it. Section 11 of the hand check says so.
+**Rejected** — moving the bar back to the quote's edge with the border's `space`, which Word caps at 31 points, less than a list level's 36, and whose drawing beside a hanging indent no engine here can check; and drawing a quote as a one-cell table with a left border, which changes how every quote is written to straighten the one case.
+**Why** — the bar marks what is quoted, and a stepped bar still marks every line of the list; a straight one is a larger change for a look nothing here can confirm.
+
+Source: [tasks/word-export-structure.md](../tasks/word-export-structure.md)

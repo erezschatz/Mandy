@@ -25,7 +25,6 @@ import { modelProblem } from "./model-page.mjs";
 const FIXTURE = readFileSync(new URL("../fixtures/word-export.md", import.meta.url), "utf8");
 
 // The stage of tasks/word-export-structure.md that fixes each case.
-const STAGE_4 = "tasks/word-export-structure.md, stage 4: quotes hold any block";
 const STAGE_5 = "tasks/word-export-structure.md, stage 5: headings, pictures, tables";
 
 // ---- The zip -------------------------------------------------------------
@@ -115,14 +114,23 @@ function runsOf(p, rels) {
 }
 
 // Every paragraph of the body, tables' included, with what the cases ask of
-// it. `table` says whether it sits in a table's cell.
+// it. `table` says whether it sits in a table's cell, and `quoted` whether a
+// quote's bar runs beside it.
 function paragraphsOf(xml, rels) {
-  const tables = [...xml.matchAll(/<w:tbl>[\s\S]*?<\/w:tbl>/g)]
-    .map((m) => [m.index, m.index + m[0].length]);
+  const tables = [...xml.matchAll(/<w:tbl>[\s\S]*?<\/w:tbl>/g)].map((m) => {
+    const props = attr(m[0], /<w:tblPr>([\s\S]*?)<\/w:tblPr>/) ?? "";
+    return {
+      from: m.index,
+      to: m.index + m[0].length,
+      indent: Number(attr(props, /<w:tblInd\b[^>]*w:w="(\d+)"/) ?? 0),
+      bar: /<w:tblBorders>[\s\S]*<w:left\b[^>]*w:color="3498DB"/.test(props),
+    };
+  });
   return [...xml.matchAll(/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g)].map((m) => {
     const p = m[0];
     const props = attr(p, /<w:pPr>([\s\S]*?)<\/w:pPr>/) ?? "";
     const runs = runsOf(p, rels);
+    const table = tables.find(({ from, to }) => m.index > from && m.index < to) ?? null;
     return {
       text: runs.map((r) => r.text).join(""),
       runs,
@@ -131,7 +139,11 @@ function paragraphsOf(xml, rels) {
       numId: attr(props, /<w:numId w:val="(\d+)"/) ?? null,
       indent: Number(attr(props, /<w:ind\b[^>]*w:left="(\d+)"/) ?? 0),
       quoted: /<w:pBdr>[\s\S]*<w:left\b/.test(props),
-      table: tables.some(([from, to]) => m.index > from && m.index < to),
+      table: !!table,
+      // The table it sits in, when it does: the table's indent and whether a
+      // quote's bar runs down its left edge.
+      tableIndent: table ? table.indent : null,
+      tableBar: table ? table.bar : null,
     };
   });
 }
@@ -352,28 +364,28 @@ test.describe("lists", () => {
   });
 });
 
-// ---- Quotes: stage 4 -----------------------------------------------------
+// ---- Quotes: stage 4, met -----------------------------------------------------
 
 test.describe("quotes", () => {
-  test.fail(true, STAGE_4);
-
   test("a heading in a quote is a heading", () => {
     expect(paragraph("Quoted heading")).toMatchObject({ style: "Heading2", quoted: true });
   });
 
   test("a list in a quote is one paragraph per item", () => {
-    expect(paragraph("quoted item one")).toMatchObject({ text: "quoted item one", level: 0, quoted: true });
-    expect(paragraph("quoted item two")).toMatchObject({ text: "quoted item two", level: 0, quoted: true });
+    // At the quote's indent plus the list's: 720 and 720.
+    expect(paragraph("quoted item one")).toMatchObject({ text: "quoted item one", level: 0, quoted: true, indent: 1440 });
+    expect(paragraph("quoted item two")).toMatchObject({ text: "quoted item two", level: 0, quoted: true, indent: 1440 });
   });
 
   test("a table in a quote is a table", () => {
-    expect(paragraph("quoted cell")).toMatchObject({ text: "quoted cell", table: true });
+    expect(paragraph("quoted cell")).toMatchObject({ text: "quoted cell", table: true, tableIndent: 720, tableBar: true });
+    expect(paragraph("top cell"), "a table outside a quote has no bar").toMatchObject({ tableIndent: 0, tableBar: false });
   });
 
   test("a fence in a quote is one code paragraph per line", () => {
     for (const line of ["quoted fence one", "quoted fence two"]) {
       const p = paragraph(line);
-      expect(p).toMatchObject({ text: line, quoted: true });
+      expect(p).toMatchObject({ text: line, quoted: true, indent: 720 });
       expect(p.runs.every((r) => r.code)).toBe(true);
     }
   });

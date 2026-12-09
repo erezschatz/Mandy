@@ -79,7 +79,7 @@ The plan, in stages. Each lands as its own commit with its record.
 - [x] Stage 1: the Word-file spec run in Chromium, Firefox and WebKit → one case per confirmed shape above, each failing today as declared
 - [x] Stage 2: bold italic in both spellings, a link holding bold or code, bold holding a link, an equation inside bold and inside a link, a line break inside bold, and struck text → each case passes in three engines
 - [x] Stage 3: a nested list, an item's second paragraph, a fence, a quote, a table and a heading in an item, and three separate numbered lists → each case passes in three engines, each list numbered from its own start with its own delimiter
-- [ ] Stage 4: a heading, list, table and fence inside a quote → each case passes in three engines
+- [x] Stage 4: a heading, list, table and fence inside a quote → each case passes in three engines
 - [ ] Stage 5: headings 5 and 6, a picture that loads, a picture inside bold, a picture that does not, and an aligned table → each case passes in three engines
 - [ ] Section 11's Word step of tests/fixtures/hand-check.md run in Word, Pages or LibreOffice → no shape listed here seen, and the app named in the record
 
@@ -114,6 +114,12 @@ The plan, in stages. Each lands as its own commit with its record.
 **Decision** — `keepZeroStarts` replaces the numbering instance docx 7.1.0 makes for a top-level list written from 0 with one whose level-0 start override is 0, reaching into the library's numbering internals, with a note to re-check them on any upgrade, as `equationRun` already does.
 **Rejected** — leaving such a list numbered from 1, which the file does not say; upgrading docx, which is a dependency change outside this task and unchecked against the equation position's reach; and rewriting `numbering.xml` in the finished zip, which means unzipping and rezipping in the browser.
 **Why** — docx gives every instance a level-0 start override from the config's level-0 start when that is truthy and 1 otherwise, and no option reaches it; the replacement is a dozen lines against a pinned version.
+
+### 2026-12-09 · A quote's bar steps in beside a list in it
+
+**Decision** — a list in a quote is written with each line at its own indent and the quote's border on each line, so Word draws the bar at each line's indent: it steps in beside the list and out after it. Section 11 of the hand check says so.
+**Rejected** — moving the bar back to the quote's edge with the border's `space`, which Word caps at 31 points, less than a list level's 36, and whose drawing beside a hanging indent no engine here can check; and drawing a quote as a one-cell table with a left border, which changes how every quote is written to straighten the one case.
+**Why** — the bar marks what is quoted, and a stepped bar still marks every line of the list; a straight one is a larger change for a look nothing here can confirm.
 
 ## What was done
 
@@ -350,3 +356,47 @@ Reviewed by: a read-only reader subagent that had not seen the work, carrying ou
 - [x] The code → unchanged
 
 **Not asked** — moving the delimiter into the render.
+
+## What was done
+
+2026-12-09, stage 4 **done and tested**: `pushQuote` in
+`front/docx-export.js` sends each of a quote's blocks through
+`htmlElementToDocx` with a context one quote's indent further in and carrying
+the quote's border, which `docxParagraph` puts beside any border of the
+block's own; a nested quote is the same one step further. A list in a quote
+gives its item lines the indent and border explicitly, since a paragraph's
+indent replaces its numbering's, and an item's later blocks sit at the item's
+text indent inside the quote, as stage 3 left a list in an item. A table in a
+quote takes the indent and, after the reading, the quote's bar as its own
+left border. The
+spec's quote cases have their declaration off and pass in Chromium, Firefox
+and WebKit with `exports.spec.mjs`; `torture.md` exported with no error in
+three engines and its quotes read back nested at 720, 1440 and 2160 twips,
+with the heading, list, table and fence inside one drawn as outside. Section
+11 of the hand check drops the quote shape from its known list and says what
+a quote should look like in Word; `VERSION` in `front/sw.js` is bumped.
+Beside a list in a quote the bar steps in with the lines (a decision above).
+Two older faults the reading found are one line each in docs/older-faults.md.
+Opened in Word, Pages or LibreOffice: **not yet**, section 11's hand run.
+Stage 5 **not started**.
+
+Reviewed by: a read-only reader subagent that had not seen the work, carrying out docs/reviewer.md against the staged diff and this file; its findings are in the Review below, with what answers each, and the answers have not been read again.
+
+## Review · 2026-12-09 · stage 4, quotes
+
+### A quote's bar was missing beside a table, and steps sideways at a list
+
+**Found** — a table in a quote had the indent and no bar while the spacer after it had one; Word draws a paragraph's bar at its own indent, so the bar steps beside a list; the record said a table had no place for a border, which docx's table borders give it; and the spec did not check a quoted table's or list's placing.
+
+**Done when**
+
+- [x] A paragraph, heading, fence or rule in a quote → a bar at the quote's edge beside it, as before
+- [x] A list line in a quote → a decision entry saying why the bar steps, and section 11 saying what the tester will see
+- [x] An item's later paragraph or fence in a list in a quote → as the list line, under the same decision
+- [x] A table in a quote → the bar down its left edge, and the record no longer says a table has no place for one
+- [x] The empty paragraph after a table in a quote → its bar now follows the table's
+- [x] A nested quote's blocks → the same, one step further in
+- [x] A list, a table and a paragraph outside any quote → no bar, unchanged, the table's checked by the spec
+- [x] The Word-file spec's table, list and fence cases in a quote → check the indent, and the table's bar, so a block at the margin fails
+
+**Not asked** — a bar for each level of a nested quote, an older fault now in docs/older-faults.md with the table's width.

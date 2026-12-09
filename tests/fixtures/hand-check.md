@@ -330,8 +330,6 @@ Known before you start, and not to report:
   (docs/older-faults.md).
 - The Word file is built simply, and these are how it is built
   (docs/older-faults.md; tasks/word-export-structure.md is fixing them):
-  - in a quote, a heading is a plain paragraph, and a list, a table or a
-    fence is run into one paragraph;
   - every code block ends in an empty code line;
   - the pictures are dropped with their alt text; headings at levels 5 and
     6 are level 4.
@@ -366,8 +364,12 @@ same document as the HTML page, over several pages, the maths drawn. Its
 text may not be selectable: the PDF is a picture of the page.*
 
 **Export → Word document…, and open the downloaded `.docx` in Word, Pages or
-LibreOffice.** *Outside quotes, headings are the app's headings and the tables
-are tables; code is in Courier New; bold, italic, struck text and links are kept, alone
+LibreOffice.** *Headings are the app's headings and the tables are tables,
+inside quotes as outside them, each quote's blocks beside its blue bar, a
+table in a quote with the bar down its left edge, and a nested quote a step
+further in with only its own bar. Beside a list in a quote the bar steps in
+with the list's lines and back out after them, since Word draws a
+paragraph's bar at its own indent; code is in Courier New; bold, italic, struck text and links are kept, alone
 or together, so a word both bold and italic is both and a link holding bold
 is a bold link; the equations are pictures, the display one centred. Lists
 nest as the file nests them, each item's later paragraphs, fences, quotes,

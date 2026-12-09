@@ -20,36 +20,16 @@ function generateDocxFilename() {
   return `${sanitized}-${timestamp}.docx`;
 }
 
-/**
- * Parse inline text with formatting (bold, italic, code, links)
- */
-// A quote, one Word paragraph per child, with the quote's indent and border,
-// so its paragraphs do not run together and a gap among them is an empty one
-// (TODO 1.12's stage 5, part b). A nested quote is the same one level in; any
-// other child — a heading, code, a list — is drawn as a paragraph of its text,
-// as the whole quote used to be.
-function pushQuote(element, paragraphs, depth = 1, base = 0) {
-  const quoteStyle = {
-    indent: { left: base + 720 * depth },
-    border: {
-      left: {
-        style: docx.BorderStyle.SINGLE,
-        size: 24,
-        color: "3498DB",
-      },
-    },
-    spacing: { after: 200 },
-  };
+// A quote: each of its blocks through the same converter as the document's,
+// at the quote's indent and with its border, so a heading, a list, a table or
+// a fence in a quote is drawn as it is outside one
+// (tasks/word-export-structure.md, stage 4). A nested quote is the same one
+// step in. A gap among its paragraphs is an empty one (TODO 1.12's stage 5,
+// part b), as the paragraph converter draws it anywhere.
+function pushQuote(element, paragraphs, ctx) {
+  const inside = { ...ctx, indent: ctx.indent + 720, border: docxQuoteBorder() };
   for (const child of Array.from(element.children)) {
-    if (child.tagName === "BLOCKQUOTE") {
-      pushQuote(child, paragraphs, depth + 1, base);
-      continue;
-    }
-    if (!child.childNodes.length) continue;
-    paragraphs.push(new docx.Paragraph({
-      children: isGapOnly(child) ? [] : parseInlineContent(child),
-      ...quoteStyle,
-    }));
+    paragraphs.push(...htmlElementToDocx(child, inside));
   }
 }
 
@@ -142,14 +122,26 @@ function isDisplayEquationOnly(element) {
 }
 
 // Where a block is drawn: `indent` is the left indent, in twips, of the item
-// a block sits in. The document's own blocks have none.
-const DOCX_TOP = { indent: 0 };
+// or quote a block sits in, and `border` a quote's left border. The
+// document's own blocks have neither.
+const DOCX_TOP = { indent: 0, border: null };
 
-// A paragraph at the context's indent, added to any of its own.
+// The bar down a quote's left side. A function rather than a constant, since
+// `docx` is loaded lazily and is not there when this file is.
+function docxQuoteBorder() {
+  return { left: { style: docx.BorderStyle.SINGLE, size: 24, color: "3498DB" } };
+}
+
+// A paragraph at the context's indent, added to any of its own, and with a
+// quote's border beside any of its own.
 function docxParagraph(ctx, options) {
-  if (!ctx.indent) return new docx.Paragraph(options);
+  if (!ctx.indent && !ctx.border) return new docx.Paragraph(options);
   const own = (options.indent && options.indent.left) || 0;
-  return new docx.Paragraph({ ...options, indent: { ...options.indent, left: ctx.indent + own } });
+  return new docx.Paragraph({
+    ...options,
+    indent: { ...options.indent, left: ctx.indent + own },
+    ...(ctx.border ? { border: { ...ctx.border, ...options.border } } : {}),
+  });
 }
 
 // The blocks an item can hold after its first line; anything else in an item
@@ -204,7 +196,14 @@ function pushList(list, paragraphs, ctx, depth) {
   } else {
     numbering = { bullet: { level } };
   }
-  const inside = { ...ctx, indent: 720 * (level + 1) };
+  // The item's text indent, inside whatever the list sits in.
+  const at = ctx.indent + 720 * (level + 1);
+  const inside = { ...ctx, indent: at };
+  // In a quote or an item, the line's own indent and border, since a
+  // paragraph's indent replaces its numbering's.
+  const placed = ctx.indent || ctx.border
+    ? { indent: { left: at, hanging: 360 }, ...(ctx.border ? { border: ctx.border } : {}) }
+    : {};
 
   for (const li of list.querySelectorAll(":scope > li")) {
     let lead = true;
@@ -212,7 +211,7 @@ function pushList(list, paragraphs, ctx, depth) {
     const line = (nodes) => {
       const children = parseInlineNodes(nodes);
       if (lead) {
-        paragraphs.push(new docx.Paragraph({ children, ...numbering, spacing: { after: 100 } }));
+        paragraphs.push(new docx.Paragraph({ children, ...numbering, ...placed, spacing: { after: 100 } }));
         lead = false;
       } else if (children.length) {
         paragraphs.push(docxParagraph(inside, { children, spacing: { after: 100 } }));
@@ -313,7 +312,7 @@ function htmlElementToDocx(element, ctx = DOCX_TOP) {
       break;
 
     case "blockquote":
-      pushQuote(element, paragraphs, 1, ctx.indent);
+      pushQuote(element, paragraphs, ctx);
       break;
 
     case "pre":
@@ -381,6 +380,9 @@ function htmlElementToDocx(element, ctx = DOCX_TOP) {
             rows: tableRows,
             width: { size: 100, type: docx.WidthType.PERCENTAGE },
             ...(ctx.indent ? { indent: { size: ctx.indent, type: docx.WidthType.DXA } } : {}),
+            // In a quote, its bar down the table's left edge, the other
+            // sides as docx draws them.
+            ...(ctx.border ? { borders: { left: ctx.border.left } } : {}),
           })
         );
         // Add spacing after table
