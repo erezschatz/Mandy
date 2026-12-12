@@ -16,7 +16,7 @@ there on 2026-12-07 while clearing out stale worktrees. It lands on `main` from
 that commit, rebased onto `06d1c05`, unchanged in `format-bar.js`.
 
 - [x] The format-bar specs pass in Chromium, Firefox and WebKit on today's `main`
-- [ ] Erez runs the hand check below in real Firefox
+- [x] Erez runs the hand check below in real Firefox
 
 ## What was done
 
@@ -90,3 +90,14 @@ a click whose press began in it, and a tap's compatibility `mousedown` and
 `click` (`detail` 1) behave as a mouse's. The decision is written above.
 
 Reviewed by: the same read-only subagent, rereading the staged diff after the fix.
+
+## What was done
+
+2026-12-12. **Done and tested, by machine in all three engines and by hand in
+real Firefox.** Erez ran section 1 of tests/fixtures/hand-check.md, "The
+format bar in real Firefox", which is the hand check above, and reported it
+good. That ticks the last open box. No code changes.
+
+Status: done
+
+Reviewed by: a read-only subagent that had not seen the work, against the staged diff by docs/reviewer.md. All five questions held; it found nothing.

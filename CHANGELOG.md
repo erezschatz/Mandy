@@ -13279,7 +13279,7 @@ tasks/write-read-back-check.md. No code changes.
 
 Also fills `2dd8930` into the previous entry's header.
 
-## 2026-12-09 — A struck line in the repeated-toasts task
+## 2026-12-09 — `a4f39da` — A struck line in the repeated-toasts task
 
 tasks/4.15-repeated-error-toasts.md kept one review line open that asked for
 the opposite of its own decision: that a merged toast go as soon as any one
@@ -13289,3 +13289,13 @@ Erez struck it. The line is ticked as replaced by the decision, and the task's
 three screen-reader lines stay open for the hand check. No code changes.
 
 Also fills `da7adaa` into the previous entry's header.
+
+## 2026-12-12 — The format bar passes by hand in real Firefox
+
+Erez ran the hand check's first section, the format bar in real Firefox, and
+reported it good: Code over a double-clicked word makes a code span with the
+bar still up, a second press turns it back, and a click in the margin takes
+the bar away. That was the last open box in tasks/format-bar-click-away.md,
+which is now done. No code changes.
+
+Also fills `a4f39da` into the previous entry's header.

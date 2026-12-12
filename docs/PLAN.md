@@ -78,7 +78,7 @@ up yet rather than tasks.
 - [firefox-composition-undo](../tasks/firefox-composition-undo.md) — Firefox under Playwright does not undo a committed composition
 - [firefox-range-ends-at-editor](../tasks/firefox-range-ends-at-editor.md) — In Firefox, a selection ending at the end of a paragraph before a list deletes nothing
 - [format-across-mark-end](../tasks/format-across-mark-end.md) — A mark applied from inside a word across another mark's end is not written
-- [format-bar-click-away](../tasks/format-bar-click-away.md) — Pressing a format button counts as clicking away · recorded, 1 box open
+- [format-bar-click-away](../tasks/format-bar-click-away.md) — Pressing a format button counts as clicking away · done
 - [item-column-opened-on-line](../tasks/item-column-opened-on-line.md) — Code that reads an item's indent as its column misplaces an item opened on its parent's line
 - [item-definition-lost](../tasks/item-definition-lost.md) — An item holding only a link reference definition loses it when renumbered
 - [item-opening-item-split](../tasks/item-opening-item-split.md) — A new item made inside an item that opens its parent is written with the parent's marker
