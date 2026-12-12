@@ -2523,3 +2523,27 @@ Source: [tasks/word-export-structure.md](../tasks/word-export-structure.md)
 **Why** — Erez's answer of 2026-12-09: err on the double report for now, and change it if it proves annoying or redundant in use.
 
 Source: [tasks/write-read-back-check.md](../tasks/write-read-back-check.md)
+
+## D165 · 2026-12-12 · The caret comes from the parked model, read when the tab is left
+
+**Decision** — `parkActive` reads the caret with `modelReadSelection` off the document it is about to park, and `adoptActive` hands it to `modelRestoreDocument`; the scroll offset is read at the same moment, through `documentScroll`.
+**Rejected** — undo's character offsets (`undoTextOffset` / `undoLocateOffset`), which the Context above proposed before the model core, when a switch rebuilt the document from HTML; the undo bundle's last selection, which is where the caret was at the last edit rather than when the tab was left; storing the position for a page load, which stays undecided above.
+**Why** — the tab now parks the model as the same object, so block references read off it are still good when it comes back, and a conversion to offsets and back would only add a second rule for where a boundary falls.
+
+Source: [tasks/4.13-tab-switch-position.md](../tasks/4.13-tab-switch-position.md)
+
+## D166 · 2026-12-12 · A press on the tab bar leaves the selection where it is
+
+**Decision** — `tabs.js` prevents the default on `mousedown` over `#tabBar`, so a click on a tab leaves the focus and the selection in the document until the switch has read them.
+**Rejected** — tracking the caret continuously on `selectionchange`, which is a listener running on every caret move to serve a moment that happens on a click; reading it on the editor's `focusout`, whose order against the selection moving is the engine's to choose.
+**Why** — it is the rule the menu bar and the format bar already follow for the same reason, a press that must not take the selection; the click still fires and the keyboard still reaches the bar. Tabs cannot be dragged yet (4.8); a drag that needs the press will have to start from a `pointerdown` instead.
+
+Source: [tasks/4.13-tab-switch-position.md](../tasks/4.13-tab-switch-position.md)
+
+## D167 · 2026-12-12 · An opened file ends at its top, from the dialog's row
+
+**Decision** — the Open dialog's file row calls `showDocumentStart` once `openFile` reports success and the same tab is still on screen.
+**Rejected** — doing it in `openFile` or `openFileBody`, which Reload shares, and a reload has a place in the document worth keeping; focusing the editor without placing a caret or resetting the scroll, which leaves WebKit showing the old document's depth.
+**Why** — a picked file is a document swapped in whole, the case `showDocumentStart` already serves for New.
+
+Source: [tasks/open-leaves-no-caret.md](../tasks/open-leaves-no-caret.md)

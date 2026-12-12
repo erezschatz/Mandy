@@ -560,9 +560,24 @@ editor.addEventListener("input", (event) => {
 });
 
 /**
+ * How far down the document the view is, and putting it back. The window is
+ * what scrolls today; 4.10 moves the scroll onto a wrapper below the chrome,
+ * and these two are the place it repoints. A tab parks and restores its view
+ * through them (tasks/4.13-tab-switch-position.md).
+ */
+function documentScroll() {
+  return window.scrollY || 0;
+}
+
+function setDocumentScroll(top) {
+  if (typeof window.scrollTo === "function") window.scrollTo(0, top);
+}
+
+/**
  * Put the reader at the top of the document with a caret in its first block.
  *
- * For a document that has just been swapped in whole — New, today — where
+ * For a document that has just been swapped in whole — New, a tab this session
+ * has not shown, a file just opened — where
  * neither the scroll position nor the caret means anything any more. **Every
  * engine does the right thing here but one, and that one leaves the document
  * unusable**: measured 2026-09-28, Blink clamps the scroll to the shorter
@@ -577,15 +592,8 @@ editor.addEventListener("input", (event) => {
  * a caret this is about to place, nor the view it is about to reset.
  */
 function showDocumentStart() {
-  if (typeof window.scrollTo === "function") window.scrollTo(0, 0);
-  if (editor.focus) editor.focus({ preventScroll: true });
-  const selection = window.getSelection && window.getSelection();
-  if (!selection) return;
-  const range = document.createRange();
-  range.setStart(editor.firstElementChild || editor, 0);
-  range.collapse(true);
-  selection.removeAllRanges();
-  selection.addRange(range);
+  setDocumentScroll(0);
+  focusDocumentStart({ keepView: true });
 }
 
 // ── Button handlers ──────────────────────────────────────────────────────────
@@ -1392,22 +1400,23 @@ function writeWarningRecheck() {
   warnIfWriteDiverges(isBlankMarkdown(markdown) ? null : markdown, { remembered: true });
 }
 
-// Put the caret at the top of whatever is in the editor now. Every route that
-// replaces the document wholesale ends here — New, and the tab swaps in
-// tabs.js — because a document that arrives without a caret in it makes the
-// first keystroke land nowhere. The guard is for the one document that has no
-// first child to point at: an editor emptied to the empty string, which is not
-// a state anything here produces but is one an assignment could.
-function focusDocumentStart() {
-  editor.focus();
-  if (!editor.firstChild) return;
-
+// Put the caret at the top of whatever is in the editor now, and give the
+// editor the focus, because a document that arrives without a caret in it
+// makes the first keystroke land nowhere. The one place that does it, for
+// showDocumentStart (New, a tab never shown, a file picked in the Open
+// dialog), a tab that comes back with its view but no caret of its own, and
+// an exported document's New (resetDocument). `keepView` focuses without
+// scrolling, for a caller that sets the view itself; resetDocument lets the
+// focus scroll the editor into view, as it always has.
+function focusDocumentStart({ keepView = false } = {}) {
+  if (editor.focus) editor.focus(keepView ? { preventScroll: true } : undefined);
+  const selection = window.getSelection && window.getSelection();
+  if (!selection) return;
   const range = document.createRange();
-  const sel = window.getSelection();
-  range.setStart(editor.firstChild, 0);
+  range.setStart(editor.firstElementChild || editor, 0);
   range.collapse(true);
-  sel.removeAllRanges();
-  sel.addRange(range);
+  selection.removeAllRanges();
+  selection.addRange(range);
 }
 
 // The sheet is a measured column, so the page either side of it (and below a

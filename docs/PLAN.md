@@ -47,7 +47,7 @@ up yet rather than tasks.
 - [4.10-browser-scrollbar](../tasks/4.10-browser-scrollbar.md) — 4.10 — The browser's own scrollbar
 - [4.11-outline-width](../tasks/4.11-outline-width.md) — 4.11 — The outline sidebar's width
 - [4.12-newtab](../tasks/4.12-newtab.md) — 4.12 — newTab() is the only path
-- [4.13-tab-switch-position](../tasks/4.13-tab-switch-position.md) — 4.13 — A tab switch always comes back to the top of the document
+- [4.13-tab-switch-position](../tasks/4.13-tab-switch-position.md) — 4.13 — A tab switch always comes back to the top of the document · done
 - [4.14-reload-all](../tasks/4.14-reload-all.md) — 4.14 — Reload all from disk · done
 - [4.15-repeated-error-toasts](../tasks/4.15-repeated-error-toasts.md) — 4.15 — A repeated error is one toast, and names its file · recorded, 3 boxes open
 - [6.1-readme-rewrite](../tasks/6.1-readme-rewrite.md) — 6.1 — Rewrite the README
@@ -93,6 +93,7 @@ up yet rather than tasks.
 - [markdown-it-15-suite](../tasks/markdown-it-15-suite.md) — The model suite on markdown-it 15 · done
 - [marker-alone-item-emptied](../tasks/marker-alone-item-emptied.md) — An item written with its marker alone loses what follows when its first paragraph is emptied
 - [model-md-current-state](../tasks/model-md-current-state.md) — docs/architecture/model.md as a description of the running code · done
+- [open-leaves-no-caret](../tasks/open-leaves-no-caret.md) — An opened file leaves nowhere to type · done
 - [ordered-list-loses-first-item](../tasks/ordered-list-loses-first-item.md) — An ordered list whose first item is joined away reads back starting later · done
 - [outdent-followers-left-by-wider-number](../tasks/outdent-followers-left-by-wider-number.md) — An outdent onto a wider number leaves the item's followers outside it
 - [outdent-into-other-kind-sublist](../tasks/outdent-into-other-kind-sublist.md) — An outdent puts numbered followers into the item's bullet sublist

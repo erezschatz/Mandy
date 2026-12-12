@@ -88,6 +88,17 @@ file**: `cleanPosition` is an id minted inside one history bundle, so the file
 state has to land on top of the history it was measured against, or a dirty
 document reports clean — which switches off the unsaved-work guard and the
 `beforeunload` warning together, and only when two tabs' edit counts line up.
+**A tab comes back where it was left**: `parkActive` also reads the caret off
+the model (before the model is parked, so its block references are into the
+parked document itself) and the view's offset, and `adoptActive` renders the
+caret with the model, focuses without scrolling and puts the offset back. A
+tab never shown ends as New does, in `showDocumentStart`: at the top, with a
+caret. The offset goes through `documentScroll` / `setDocumentScroll` in
+`app.js`, the one place 4.10 repoints when the scroll leaves the window. The
+caret is read when the tab is left, which is why a press on the tab bar must
+not take the selection (interface.md). In-session only: no position is
+stored, so a page load brings every tab back at its top
+(tasks/4.13-tab-switch-position.md).
 
 A tab this session has never shown — one restored from a page load — is an id
 and five storage keys, with no parked bundle and no undo history, which does not

@@ -1654,9 +1654,11 @@ export default async function run(check) {
     check("and adopts the history before the file state",
       body.indexOf("undoAdopt") < body.indexOf("fileAdopt"));
     // The one thing it may know about a model: whether the tab has one. A parse
-    // is the other path, and a tab adopted with a model never takes it.
-    check("and reads the parked model only as the tab's own record",
-      /if \(tab\.doc\) \{\s*markdownStyleAdopt\(tab\.md \|\| null\);\s*modelRestoreDocument\(editor, tab\.doc, md\);/.test(body));
+    // is the other path, and a tab adopted with a model never takes it. The
+    // caret goes back with it, read off that same model when it was parked
+    // (tasks/4.13-tab-switch-position.md).
+    check("and reads the parked model only as the tab's own record, with its caret",
+      /if \(tab\.doc\) \{\s*markdownStyleAdopt\(tab\.md \|\| null\);\s*modelRestoreDocument\(editor, tab\.doc, md, tab\.selection \|\| null\);/.test(body));
   }
 
   // --- stage 4 slice 3: a tab parks its model ----------------------------------

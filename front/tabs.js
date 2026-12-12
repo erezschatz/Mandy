@@ -169,7 +169,8 @@ const BLANK_DOCUMENT = "";
 
 // A record is `{ id }` and, once this session has shown a tab and moved off it,
 // the three parked bundles -- `file`, `md`, `undo` -- and, under the model core,
-// the parked model `doc`. A tab restored from a page
+// the parked model `doc`, with the caret in it (`selection`) and the view's
+// offset (`scroll`). A tab restored from a page
 // load has none of them: its persisted half is under its own six storage keys
 // and its undo history did not survive the reload, so switching into one
 // hydrates from storage instead. That is the same split the single-document app
@@ -191,6 +192,12 @@ function parkActive() {
   tab.undo = undoPark();
   tab.file = filePark();
   tab.md = markdownStylePark();
+  // Where the person was, so the tab comes back there: the caret as the model
+  // reads it, with references into the very document parked below and so
+  // still good when it comes back, and how far down the view was. Read before
+  // the model leaves the pointer (tasks/4.13-tab-switch-position.md).
+  tab.selection = modelReadSelection(editor, modelCurrentDocument());
+  tab.scroll = documentScroll();
   // The model is the document, and the markdown flushed above is what it would
   // write, so parking the model is what lets the tab come back without a parse
   // — and as the same object its history describes.
@@ -228,7 +235,7 @@ function adoptActive(tab) {
   // which is the one place a model is built from storage.
   if (tab.doc) {
     markdownStyleAdopt(tab.md || null);
-    modelRestoreDocument(editor, tab.doc, md);
+    modelRestoreDocument(editor, tab.doc, md, tab.selection || null);
   } else {
     const stored = storedDocument();
     loadDocumentMarkdown(stored === null ? BLANK_DOCUMENT : stored);
@@ -241,7 +248,19 @@ function adoptActive(tab) {
   if (tab.file) fileAdopt(tab.file);
   else fileAdoptStored();
 
-  focusDocumentStart();
+  // Back where the person left it. Focus without scrolling, so the focus
+  // cannot move the view this is about to put back, and with the caret the
+  // render has already placed. A tab never shown this session has no place to
+  // come back to, and starts the way New does: at the top, with a caret.
+  // The caret is put again after the focus, since an engine may move a
+  // selection on focusing.
+  if (tab.doc) {
+    if (tab.selection && editor.focus) editor.focus({ preventScroll: true });
+    if (!tab.selection || !modelApplySelection(editor, tab.selection)) focusDocumentStart({ keepView: true });
+    setDocumentScroll(tab.scroll || 0);
+  } else {
+    showDocumentStart();
+  }
 }
 
 // Every key naming a tab's document, gone. Called when a tab is closed rather
@@ -298,10 +317,9 @@ function newTab() {
   // No storage under its keys and no bundles on its record, so this blanks the
   // editor and adopts nothing everywhere -- the same path a restored tab takes,
   // reading a document that happens not to be there.
+  // A tab never shown, so this ends at its top with a caret in it, which
+  // WebKit would leave neither of: see showDocumentStart in app.js.
   adoptActive(tab);
-  // A new document starts at its top with a caret in it. WebKit leaves neither:
-  // see showDocumentStart in app.js.
-  showDocumentStart();
   return tab.id;
 }
 
@@ -692,6 +710,12 @@ onToolbarAction("reload-all-files", reloadAllTabs);
 // modules registering for a named action rather than one control per row of a
 // list.
 if (tabBar) {
+  // A press on the bar leaves the focus and the selection in the document,
+  // the way the menu bar does: the tab being left parks its caret when the
+  // click lands, and a press that had already taken the selection away would
+  // leave it nothing to park (tasks/4.13-tab-switch-position.md). The click
+  // still fires, and the keyboard still reaches the bar by Tab.
+  tabBar.addEventListener("mousedown", (event) => event.preventDefault());
   tabBar.addEventListener("click", (event) => {
     const closing = event.target.closest && event.target.closest("[data-close]");
     if (closing) {

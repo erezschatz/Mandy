@@ -13290,7 +13290,7 @@ three screen-reader lines stay open for the hand check. No code changes.
 
 Also fills `da7adaa` into the previous entry's header.
 
-## 2026-12-12 — The format bar passes by hand in real Firefox
+## 2026-12-12 — `f3e1e13` — The format bar passes by hand in real Firefox
 
 Erez ran the hand check's first section, the format bar in real Firefox, and
 reported it good: Code over a double-clicked word makes a code span with the
@@ -13299,3 +13299,31 @@ the bar away. That was the last open box in tasks/format-bar-click-away.md,
 which is now done. No code changes.
 
 Also fills `a4f39da` into the previous entry's header.
+
+## 2026-12-12 — A tab comes back where it was left, and an opened file takes typing
+
+Erez found two things at the start of the hand check. Scrolling in one tab
+"stuck" to the other: nothing kept a tab's place, so each was shown at the
+window's offset from the tab before, cut short by Chromium and Firefox and kept
+whole by WebKit, while the caret went to the top and the first keystroke jumped
+the view there. Now a tab parks its caret, read off its own model, and its
+scroll offset when it is left, and gets both back when it returns; a tab never
+shown starts at its top with a caret, as New does. A click on the tab bar no
+longer takes the selection out of the document first, the rule the menu bar
+already follows, or the tab being left would have no caret to park. The offset
+goes through two helpers in `app.js`, for 4.10 to repoint. In-session only: a
+page load still brings every tab back at its top
+(tasks/4.13-tab-switch-position.md).
+
+And a file picked in the Open dialog left nowhere to type: the dialog's row
+kept the focus as it was hidden, so typing reached nothing until a tab switch
+focused the editor. A picked file now ends at its top with a caret, as New
+does; Reload, which runs through the same open, is left as it was
+(tasks/open-leaves-no-caret.md). Both are checked by new cases in
+`tabs-model.spec.mjs` that fail on the code before this in Chromium, Firefox
+and WebKit, and Erez found both working in his own browser. The one
+function that puts a caret at the top of the document, `focusDocumentStart`,
+now serves all of these and an exported document's New, rather than gaining a
+copy beside it.
+
+Also fills `f3e1e13` into the previous entry's header.

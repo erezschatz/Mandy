@@ -95,7 +95,11 @@ Six things that are decisions rather than details:
   live selection, and a click that moved focus would take the selection with it,
   so every Format item would return having done nothing. The format bar's own
   buttons have always done this; the menu bar had to learn it. The click still
-  fires — only the focus change is suppressed.
+  fires — only the focus change is suppressed. **The tab bar does the same**,
+  for the caret rather than for formatting: the tab being left parks the
+  caret when the click lands, and a press that had taken the selection
+  first would leave it nothing to park (tasks/4.13-tab-switch-position.md).
+  The keyboard still reaches the bar by Tab.
 - **A `separator: true` entry is filtered by variant like any other**, and
   `visibleItems` collapses the leading, trailing and doubled rules left behind.
   Today's spec happens to filter cleanly in both variants, so nothing rendered

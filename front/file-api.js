@@ -509,7 +509,16 @@ async function loadDir(dirPath) {
         // Picked, so the tab stays: it is the one the file opens into.
         openDialogTab = null;
         closeDialog();
-        openFile(target);
+        // A file picked here ends the way New does, at its top with a caret
+        // in it: the dialog that had the focus is gone, and without this
+        // typing lands nowhere until a tab switch focuses the editor
+        // (tasks/open-leaves-no-caret.md). Here rather than in openFile,
+        // which Reload also calls, and only if the file landed on the tab
+        // still on screen.
+        const tab = operationTab();
+        openFile(target).then((opened) => {
+          if (opened === true && stillOnTab(tab)) showDocumentStart();
+        });
       } else {
         dialogFilename.value = entry.name;
         dialogFilename.focus();
