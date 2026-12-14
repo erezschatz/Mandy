@@ -54,27 +54,36 @@ stays up over it.*
 
 Closes the open box in tasks/1.15-pasted-quote.md. Any browser; say which.
 
-> Copy this quote, both lines of it,
-> from the page that shows this file.
+The line before the quote.
+
+> Copy this quote with the line either side of it.
+
+The line after the quote.
+
+A selection that stays inside the quote's own text copies the words and no
+quote, on GitHub and in Mandy alike: the quote is on the clipboard only when
+the selection reaches past it. So both copies below take all three lines.
 
 **Open this file's page on GitHub
 (`https://github.com/erezschatz/Mandy/blob/main/tests/fixtures/hand-check.md`),
-select the quote above as it shows there, and press Ctrl/Cmd+C.** Then, back
-in Mandy: **click at the end of the paragraph below, press Enter, and press
-Ctrl/Cmd+V.** *The quote lands as a quote, with its bar beside both lines.*
+drag from before `The line before` to after `after the quote.` so that the
+three lines above are selected as they show there, and press Ctrl/Cmd+C.**
+Then, back in Mandy: **click at the end of the paragraph below, press Enter,
+and press Ctrl/Cmd+V.** *Three blocks land: the line before, the quote as a
+quote with its bar beside it, and the line after.*
 
-Paste the quote from GitHub after this paragraph.
+Paste the three lines from GitHub after this paragraph.
 
-**Now select the same quote in Mandy itself, press Ctrl/Cmd+C, click at the
-end of the paragraph below, press Enter, and press Ctrl/Cmd+V.** *It lands as
-a quote too.*
+**Now select the same three lines at the top of this section in Mandy itself,
+press Ctrl/Cmd+C, click at the end of the paragraph below, press Enter, and
+press Ctrl/Cmd+V.** *The same three blocks land, the middle one a quote.*
 
-Paste the quote copied in Mandy after this paragraph.
+Paste the three lines copied in Mandy after this paragraph.
 
 **File → Save As… to the scratch file, then File → Open… the scratch file.**
 *Both pasted quotes still show as quotes.* **Run the `diff` above.** *The
-only lines added are the two quotes, each line starting `> `, with a blank
-line before each.*
+only lines added are the three lines twice over, with blank lines between
+them, and each time the quote's line starts `> `.*
 
 ## 3. A quote that opens a list item
 

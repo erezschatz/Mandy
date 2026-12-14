@@ -13300,7 +13300,7 @@ which is now done. No code changes.
 
 Also fills `a4f39da` into the previous entry's header.
 
-## 2026-12-12 — A tab comes back where it was left, and an opened file takes typing
+## 2026-12-12 — `5d1e889` — A tab comes back where it was left, and an opened file takes typing
 
 Erez found two things at the start of the hand check. Scrolling in one tab
 "stuck" to the other: nothing kept a tab's place, so each was shown at the
@@ -13327,3 +13327,23 @@ now serves all of these and an exported document's New, rather than gaining a
 copy beside it.
 
 Also fills `f3e1e13` into the previous entry's header.
+
+## 2026-12-14 — The pasted-quote hand check says what to select
+
+Erez ran section 2 of `tests/fixtures/hand-check.md` and found its recipe did
+not do what it said. It asked for "the quote, both lines of it", and the quote
+was two lines only in the file: GitHub and Mandy both draw it as one. And
+selecting the quote's sentence copied the sentence with no quote, in both; the
+only selection that copied a quote was one that ran past its end into the next
+paragraph. That is how a selection works, not a fault in the paste: a range
+inside one paragraph holds that paragraph's text, and the `<blockquote>` around
+it is on the clipboard only when the range reaches outside it. The task's own
+recipe had said "a quote with a paragraph either side", and the section had
+dropped the paragraphs. It has them back: a line before the quote and a line
+after, a quote of one line, both copies told to take all three, and the
+expected result and the `diff` reworded to three blocks. The section says why,
+so the next reader does not select the sentence. The box in
+tasks/1.15-pasted-quote.md stays open: this changes what the check asks, and
+nobody has run it as it now reads.
+
+Also fills `5d1e889` into the previous entry's header.
