@@ -13370,7 +13370,7 @@ sends a line ending inside one insertion is still unmeasured
 
 Also fills `1d20671` into the previous entry's header.
 
-## 2026-12-14 — A pasted quote is kept, by hand, in Firefox
+## 2026-12-14 — `70a4d01` — A pasted quote is kept, by hand, in Firefox
 
 Erez ran the hand check's section 2 as it was reworded earlier today, in
 Firefox: a quote with a line either side copied from the file's page on
@@ -13380,3 +13380,13 @@ whose fix landed on 2026-11-28 with only machine checks behind it, and the
 task is done.
 
 Also fills `2250377` into the previous entry's header.
+
+## 2026-12-14 — A quote that opens a list item takes typing and a paste, by hand, in Firefox
+
+Erez ran the hand check's section 3 in Firefox: Enter and a typed word at the
+end of `- > one`, then two paragraphs copied from the file's page on GitHub
+and pasted after it. He reported that it passes, with a screenshot of all four
+paragraphs inside the quote, inside the item. That was the last open box of
+tasks/1.18-quote-opening-an-item.md, and the task is done.
+
+Also fills `70a4d01` into the previous entry's header.
