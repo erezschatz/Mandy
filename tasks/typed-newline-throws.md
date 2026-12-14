@@ -157,7 +157,7 @@ fuzz now reads a frozen copy of the protocol (the decision above):
   A new shape of [joined-literal-delimiters.md](joined-literal-delimiters.md)'s
   fault, a raw delimiter made unsafe by typing rather than a join.
 
-- [ ] `tests/fixtures/hand-check.md`'s section 8, run in Chrome and Firefox → each run's console lines and `diff` are written here
+- [x] `tests/fixtures/hand-check.md`'s section 8, run in Chrome and Firefox → moved on 2026-12-14 at Erez's word to the accessibility phase after 1.0 (docs/ROADMAP.md, "Dictating a new line"), not run: each run's console lines and `diff` are written there
 
 The design reader's findings, each answered: a refusal after the deletion
 left the screen showing text the model no longer held, and a refused
@@ -187,3 +187,17 @@ still standing.
 - [x] `tasks/format-across-mark-end.md` is read → unchanged: it holds its reproduction and its one entry
 
 **Not asked** — no fix to either fault, and no change to the fuzz's matching or pins.
+
+## What was done
+
+2026-12-14, the dictation run leaves this task **not run**. Erez asked that
+accessibility checks wait for the phase after 1.0 (D155), and counted
+dictation among them: section 8 of tests/fixtures/hand-check.md is now in
+docs/ROADMAP.md under "Accessibility, taken as a whole", and the box above is
+ticked as moved there. A tick here means moved, not measured: which real input
+sends a line ending inside one insertion is still unknown, and the question
+the mark decision above left to that run is still open. The decision is in
+[hand-check-accessibility.md](hand-check-accessibility.md). No code changed
+and no suite was run.
+
+Reviewed by: a read-only subagent (unities:validator) that had not seen the work, carrying out docs/reviewer.md against the staged diff and this file; its findings and their answers are the Review in [hand-check-accessibility.md](hand-check-accessibility.md).

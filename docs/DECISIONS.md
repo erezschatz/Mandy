@@ -2547,3 +2547,11 @@ Source: [tasks/4.13-tab-switch-position.md](../tasks/4.13-tab-switch-position.md
 **Why** — a picked file is a document swapped in whole, the case `showDocumentStart` already serves for New.
 
 Source: [tasks/open-leaves-no-caret.md](../tasks/open-leaves-no-caret.md)
+
+## D168 · 2026-12-14 · The screen-reader and dictation hand checks move to the accessibility phase
+
+**Decision** — sections 5 and 8 of tests/fixtures/hand-check.md move, steps and all, to the accessibility section of docs/ROADMAP.md, and the boxes they held in 4.15 and typed-newline-throws are ticked as moved and not run, so neither task waits on them for 1.0. The hand check keeps the two headings as stubs.
+**Rejected** — leaving them in the 1.0 hand check, as D154 left section 5 on 2026-12-09 ("whether a polite toast is heard is section 5's"), a clause this decision makes untrue while D154's own choice, no screen-reader step in section 10, stands; opening the accessibility task file now to hold the boxes, which D155 says is written when the phase is picked up, with its plan; renumbering the hand check's sections, which other task files and a spec name by number.
+**Why** — Erez's word of 2026-12-14: accessibility was put off as a whole, and these two are part of it. Dictation is there because he counts it so; what its section measures is an input question, whether a real input sends a line ending inside one insertion, and the roadmap entry says that.
+
+Source: [tasks/hand-check-accessibility.md](../tasks/hand-check-accessibility.md)

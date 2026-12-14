@@ -13328,7 +13328,7 @@ copy beside it.
 
 Also fills `f3e1e13` into the previous entry's header.
 
-## 2026-12-14 — The pasted-quote hand check says what to select
+## 2026-12-14 — `1d20671` — The pasted-quote hand check says what to select
 
 Erez ran section 2 of `tests/fixtures/hand-check.md` and found its recipe did
 not do what it said. It asked for "the quote, both lines of it", and the quote
@@ -13347,3 +13347,25 @@ tasks/1.15-pasted-quote.md stays open: this changes what the check asks, and
 nobody has run it as it now reads.
 
 Also fills `5d1e889` into the previous entry's header.
+
+## 2026-12-14 — The screen-reader and dictation hand checks wait for the accessibility phase
+
+Erez had put accessibility off to a phase after 1.0 on 2026-12-09 (D155), and
+the hand check still asked for two pieces of it: section 5, a screen reader
+hearing a repeated toast, and section 8, macOS dictation of a new line. Both
+move, steps and all, to "Accessibility, taken as a whole" in docs/ROADMAP.md,
+reworded only where they leaned on the hand-check file. In
+`tests/fixtures/hand-check.md` the two headings stay as stubs, so sections 9
+to 11 keep the numbers other files name. The boxes the sections held — three
+lines in tasks/4.15-repeated-error-toasts.md, one in
+tasks/typed-newline-throws.md — are ticked as moved, each saying it was not
+run, so neither task waits on them for 1.0. The reader found that 4.15 would
+then have read as done with the look of its "×n" count never checked by hand
+and never boxed, so 4.15 gains that box and stays open; it also had section
+10's opening stop pointing at section 5, and the moved checks say again that
+they run with the render verify on. Nothing was checked by this:
+nobody has listened to the toast's `aria-atomic` fix, and which real input
+sends a line ending inside one insertion is still unmeasured
+(tasks/hand-check-accessibility.md).
+
+Also fills `1d20671` into the previous entry's header.

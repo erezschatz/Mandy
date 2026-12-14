@@ -49,7 +49,7 @@ up yet rather than tasks.
 - [4.12-newtab](../tasks/4.12-newtab.md) — 4.12 — newTab() is the only path
 - [4.13-tab-switch-position](../tasks/4.13-tab-switch-position.md) — 4.13 — A tab switch always comes back to the top of the document · done
 - [4.14-reload-all](../tasks/4.14-reload-all.md) — 4.14 — Reload all from disk · done
-- [4.15-repeated-error-toasts](../tasks/4.15-repeated-error-toasts.md) — 4.15 — A repeated error is one toast, and names its file · recorded, 3 boxes open
+- [4.15-repeated-error-toasts](../tasks/4.15-repeated-error-toasts.md) — 4.15 — A repeated error is one toast, and names its file · recorded, 1 box open
 - [6.1-readme-rewrite](../tasks/6.1-readme-rewrite.md) — 6.1 — Rewrite the README
 - [6.3-single-executable](../tasks/6.3-single-executable.md) — 6.3 — Ship Mandy as a single executable
 - [6.4-open-html](../tasks/6.4-open-html.md) — 6.4 — Open HTML, save markdown
@@ -79,6 +79,7 @@ up yet rather than tasks.
 - [firefox-range-ends-at-editor](../tasks/firefox-range-ends-at-editor.md) — In Firefox, a selection ending at the end of a paragraph before a list deletes nothing
 - [format-across-mark-end](../tasks/format-across-mark-end.md) — A mark applied from inside a word across another mark's end is not written
 - [format-bar-click-away](../tasks/format-bar-click-away.md) — Pressing a format button counts as clicking away · done
+- [hand-check-accessibility](../tasks/hand-check-accessibility.md) — The hand check's screen-reader and dictation sections wait for the accessibility phase · done
 - [item-column-opened-on-line](../tasks/item-column-opened-on-line.md) — Code that reads an item's indent as its column misplaces an item opened on its parent's line
 - [item-definition-lost](../tasks/item-definition-lost.md) — An item holding only a link reference definition loses it when renumbered
 - [item-opening-item-split](../tasks/item-opening-item-split.md) — A new item made inside an item that opens its parent is written with the parent's marker
@@ -112,7 +113,7 @@ up yet rather than tasks.
 - [typed-delimiters-whole-block](../tasks/typed-delimiters-whole-block.md) — Every typed delimiter is judged against the whole block · done
 - [typed-dollar-whole-block](../tasks/typed-dollar-whole-block.md) — A typed `$` is judged against the whole block · done
 - [typed-flanking-marks](../tasks/typed-flanking-marks.md) — A mark keeps its delimiters readable when text is typed at its edge · done
-- [typed-newline-throws](../tasks/typed-newline-throws.md) — Typed text that holds a newline cannot be saved · recorded, 1 box open
+- [typed-newline-throws](../tasks/typed-newline-throws.md) — Typed text that holds a newline cannot be saved · done
 - [unities-plugin-asks](../tasks/unities-plugin-asks.md) — Unities plugin: three asks from Mandy's 0.6.8 upgrade · done
 - [word-export-structure](../tasks/word-export-structure.md) — The Word export flattens the document's structure · recorded, 1 box open
 - [wrap-at-a-run-of-spaces](../tasks/wrap-at-a-run-of-spaces.md) — A re-wrapped paragraph loses a run of spaces it breaks at

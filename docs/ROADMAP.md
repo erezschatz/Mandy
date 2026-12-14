@@ -727,7 +727,7 @@ to belong to it so far:
   actions inside the `role="status"` region it reads whole
   (`aria-atomic="true"`), and the save warning's Show button is one
   ([tasks/write-read-back-check.md](../tasks/write-read-back-check.md), stage
-  4). Section 5 of tests/fixtures/hand-check.md hears only toasts without
+  4). The repeated-message check below hears only toasts without
   actions, so how a screen reader reads one with a button in it has not been
   checked by anyone. The save warning's own screen-reader step was dropped
   from the hand check on 2026-12-09, and its question is here.
@@ -735,3 +735,64 @@ to belong to it so far:
   its quote in place at a pause, through `notify`'s `update`, which changes
   the text of an atomic polite region: whether that is announced once, at
   each change, or not at all is unchecked.
+
+Two checks were written for the 1.0 hand check and moved here whole on
+2026-12-14, at Erez's word, before either was run
+([tasks/hand-check-accessibility.md](../tasks/hand-check-accessibility.md)).
+They are as they stood in tests/fixtures/hand-check.md, less what tied them to
+that file, and nobody has run either.
+
+Both are run as the hand check is: with the server up, `modelVerifySetEnabled(true)`
+run in the console first, and the console empty throughout but for what a
+check says it prints — a `[model] render diverged from the model` warning or a
+red error is a failure. A run reports the browser and its version, whether
+every italic line held, and for one that did not, what happened instead with
+the console line or `diff` that shows it. Until the phase has a task file, the
+report is written in the task file each check names.
+
+### A screen reader hears a repeated message
+
+Was section 5. What it checks is the three lines of the screen-reader item in
+[tasks/4.15-repeated-error-toasts.md](../tasks/4.15-repeated-error-toasts.md),
+whose fix is in `notify.js` and has been heard by nobody.
+
+On a Mac, VoiceOver is Cmd+F5. The scratch file is any copy of a markdown
+file saved outside the repository as `hand-check-scratch.md`.
+
+**With VoiceOver on, open the scratch file, then
+File → Reload from disk.** *VoiceOver reads "Reloaded hand-check-scratch.md
+from disk." once, with no count, and without interrupting what it was
+reading.*
+
+**Reload from disk again while that message is still on screen.** *It reads
+the whole message again, with its count, still politely.*
+
+**Rename the scratch file in the Finder, then Reload from disk twice in
+Mandy.** *The first time VoiceOver reads an error naming the file, at once,
+interrupting. The second time it reads the whole error again with its count
+— never the count alone, and never nothing.*
+
+### Dictating a new line
+
+Was section 8. It measures what
+[tasks/typed-newline-throws.md](../tasks/typed-newline-throws.md) could not:
+whether a real input hands Mandy text with a line ending inside it, and that
+what it hands over saves. That task's fix is checked by machine with a made-up
+insertion; which real input sends one is unmeasured.
+
+Needs macOS dictation (System Settings → Keyboard → Dictation). Run it
+in Chrome and in Firefox; Safari's run waits for tests/fixtures/safari-check.md.
+
+**In the console, run**
+`editor.addEventListener("beforeinput", (e) => console.log(e.inputType, JSON.stringify(e.data)), true)`.
+*It prints nothing yet.* The lines it prints from here on are expected, and
+are what this section sends back; they are the only console output allowed.
+
+**In any document, click at the end of a paragraph, start dictation, say "one new line two",
+and stop dictation.** *`one` and `two` show on two lines, or in two
+paragraphs. The console shows one or more lines such as `insertText "one\ntwo"`
+or `insertParagraph null`, and nothing red.*
+
+**File → Save As… to a scratch file, and `diff` it against the file that was
+opened.** *It saves with no
+error, and the only added lines hold `one` and `two`.*

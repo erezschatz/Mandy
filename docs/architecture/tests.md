@@ -379,9 +379,10 @@ reports on the page.
 same hand half as a document, in the form `undo-check.md` set: the protocol
 and the text it runs on in one file, opened in the app itself. It collects
 every check owed by a person as of 2026-12-07 — the format bar in Firefox as
-shipped, quotes and blank lines through a real clipboard, a screen reader
-hearing a repeated message, and a document in daily use — and each section
-names the task file whose open box it closes.
+shipped, quotes and blank lines through a real clipboard, and a document in
+daily use — and each section names the task file whose open box it closes.
+Its screen-reader and dictation sections moved on 2026-12-14 to the
+accessibility phase in [docs/ROADMAP.md](../ROADMAP.md), and are stubs.
 
 [tests/fixtures/safari-check.md](../../tests/fixtures/safari-check.md) is its
 twin for Safari as shipped, which is not run by hand until stage 5 of the

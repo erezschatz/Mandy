@@ -3,7 +3,9 @@
 This file is the protocol and the document it runs on, in one, the way
 `undo-check.md` and `format-check.md` are. It collects every check still owed
 by hand as of 2026-12-07: each needs something no Playwright engine has — a
-real clipboard, Firefox as shipped, a screen reader, a document in daily use.
+real clipboard, Firefox as shipped, a document in daily use. What needs a
+screen reader or dictation is not here: it waits for the accessibility phase
+after 1.0 (docs/ROADMAP.md), and sections 5 and 8 say so.
 Everything a keystroke can show is already run by machine in Chromium,
 Firefox and WebKit, and is not repeated here.
 
@@ -132,21 +134,9 @@ and `diff` the two.** *No difference.*
 
 ## 5. A screen reader hears a repeated message
 
-Closes the three open boxes of the screen-reader item in
-tasks/4.15-repeated-error-toasts.md. On a Mac, VoiceOver is Cmd+F5.
-
-**With VoiceOver on, open the scratch file from any section above, then
-File → Reload from disk.** *VoiceOver reads "Reloaded hand-check-scratch.md
-from disk." once, with no count, and without interrupting what it was
-reading.*
-
-**Reload from disk again while that message is still on screen.** *It reads
-the whole message again, with its count, still politely.*
-
-**Rename the scratch file in the Finder, then Reload from disk twice in
-Mandy.** *The first time VoiceOver reads an error naming the file, at once,
-interrupting. The second time it reads the whole error again with its count
-— never the count alone, and never nothing.*
+Not run here. Moved on 2026-12-14 to the accessibility phase after 1.0, with
+its steps: docs/ROADMAP.md, "Accessibility, taken as a whole". The number is
+kept so that the sections after it keep theirs.
 
 ## 6. A document in daily use
 
@@ -215,25 +205,8 @@ lines are the pasted paragraph and its definition, spelled as copied, with
 
 ## 8. Dictating a new line
 
-Measures what tasks/typed-newline-throws.md could not: whether a real input
-hands Mandy text with a line ending inside it, and that what it hands over
-saves. Needs macOS dictation (System Settings → Keyboard → Dictation). Run it
-in Chrome and in Firefox; Safari's run waits for tests/fixtures/safari-check.md.
-
-**In the console, run**
-`editor.addEventListener("beforeinput", (e) => console.log(e.inputType, JSON.stringify(e.data)), true)`.
-*It prints nothing yet.* The lines it prints from here on are expected, and
-are what this section sends back; they are the only console output allowed.
-
-Dictate at the end of this line:
-
-**Click at the end of the line above, start dictation, say "one new line two",
-and stop dictation.** *`one` and `two` show on two lines, or in two
-paragraphs. The console shows one or more lines such as `insertText "one\ntwo"`
-or `insertParagraph null`, and nothing red.*
-
-**File → Save As… to the scratch file, and run the `diff`.** *It saves with no
-error, and the only added lines hold `one` and `two`.*
+Not run here. Moved on 2026-12-14 to the accessibility phase after 1.0, with
+its steps: docs/ROADMAP.md, "Accessibility, taken as a whole".
 
 ## 9. An input method in a code block
 
@@ -260,10 +233,9 @@ fence.*
 
 Closes the hand half of tasks/write-read-back-check.md's stage 4: the
 warning is driven in Chromium, Firefox and WebKit, but only a real document
-shows whether it stays quiet when nothing is wrong. Section 5 checks that a
-polite toast is heard; how a screen reader reads this one, with a button
-inside it and words that change where it stands, waits for the
-accessibility phase after 1.0 (docs/ROADMAP.md). Any browser; say which. Safari's run waits for
+shows whether it stays quiet when nothing is wrong. How a screen reader
+reads this toast, or any other, waits for the accessibility phase after 1.0
+(docs/ROADMAP.md). Any browser; say which. Safari's run waits for
 tests/fixtures/safari-check.md.
 
 **In the console, run `modelVerifySetEnabled(false)`.** *It answers
