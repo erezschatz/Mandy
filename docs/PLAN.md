@@ -31,7 +31,7 @@ up yet rather than tasks.
 - [1.12-blank-lines-kept](../tasks/1.12-blank-lines-kept.md) — 1.12 — A blank line typed between paragraphs is lost on save · recorded, 1 box open
 - [1.13-crlf-files](../tasks/1.13-crlf-files.md) — 1.13 — Editing a CRLF file mixes its line endings, and can throw · done
 - [1.14-crlf-wrap-width](../tasks/1.14-crlf-wrap-width.md) — 1.14 — A CRLF file's wrap width is sniffed a column wide · done
-- [1.15-pasted-quote](../tasks/1.15-pasted-quote.md) — 1.15 — A pasted quote loses its `>` · recorded, 1 box open
+- [1.15-pasted-quote](../tasks/1.15-pasted-quote.md) — 1.15 — A pasted quote loses its `>` · done
 - [1.16-pasted-heading](../tasks/1.16-pasted-heading.md) — 1.16 — A heading pasted into a list item is written outside the list · done
 - [1.17-heading-opening-an-item](../tasks/1.17-heading-opening-an-item.md) — 1.17 — A heading that opens a list item cannot be saved once edited · done
 - [1.18-quote-opening-an-item](../tasks/1.18-quote-opening-an-item.md) — 1.18 — Editing a quote that opens a list item writes it out of the list · recorded, 1 box open

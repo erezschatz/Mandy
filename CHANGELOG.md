@@ -13348,7 +13348,7 @@ nobody has run it as it now reads.
 
 Also fills `5d1e889` into the previous entry's header.
 
-## 2026-12-14 — The screen-reader and dictation hand checks wait for the accessibility phase
+## 2026-12-14 — `2250377` — The screen-reader and dictation hand checks wait for the accessibility phase
 
 Erez had put accessibility off to a phase after 1.0 on 2026-12-09 (D155), and
 the hand check still asked for two pieces of it: section 5, a screen reader
@@ -13369,3 +13369,14 @@ sends a line ending inside one insertion is still unmeasured
 (tasks/hand-check-accessibility.md).
 
 Also fills `1d20671` into the previous entry's header.
+
+## 2026-12-14 — A pasted quote is kept, by hand, in Firefox
+
+Erez ran the hand check's section 2 as it was reworded earlier today, in
+Firefox: a quote with a line either side copied from the file's page on
+GitHub, and the same copied in Mandy, each pasted outside a quote. Both were
+kept as quotes. That was the last open box of tasks/1.15-pasted-quote.md,
+whose fix landed on 2026-11-28 with only machine checks behind it, and the
+task is done.
+
+Also fills `2250377` into the previous entry's header.
