@@ -125,6 +125,11 @@ rather than Ctrl/Cmd+V.** *The gaps are there too.* Chrome reads the
 clipboard a different way from that menu, and nothing has measured whether
 it keeps the gaps.
 
+**In Firefox, copy the song with Ctrl/Cmd+A and Ctrl/Cmd+C again, and paste
+it into a plain-text editor, then into a mail draft or a Google Docs
+document.** *One blank line between verses in both, and nothing after the
+song's last line in the plain-text editor.*
+
 **Copy a few paragraphs separated by blank lines out of a Word or Google Docs
 document, and paste them into a new document.** *One gap between paragraphs,
 never two.*

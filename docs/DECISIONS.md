@@ -2555,3 +2555,16 @@ Source: [tasks/open-leaves-no-caret.md](../tasks/open-leaves-no-caret.md)
 **Why** — Erez's word of 2026-12-14: accessibility was put off as a whole, and these two are part of it. Dictation is there because he counts it so; what its section measures is an input question, whether a real input sends a line ending inside one insertion, and the roadmap entry says that.
 
 Source: [tasks/hand-check-accessibility.md](../tasks/hand-check-accessibility.md)
+
+## D169 · 2026-12-15 · Stage 4's machine half is two engines on WSL
+
+**Decision** — This box's Playwright half is met by `song-round-trip.spec.mjs`
+and `copy-gap.spec.mjs` passing in Chromium and Firefox on the WSL machine
+where the rewrite has been run, without WebKit.
+**Rejected** — Holding the box open until WebKit runs again, either by
+installing its system packages on WSL or by running the specs on the Mac.
+**Why** — Erez decided it on 2026-12-15. The three-engine runs were made on his
+Mac, and this box is closed on WSL, where WebKit does not launch: Playwright
+lists 210 of its system packages missing there.
+
+Source: [tasks/1.12-blank-lines-kept.md](../tasks/1.12-blank-lines-kept.md)

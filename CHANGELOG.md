@@ -13381,7 +13381,7 @@ task is done.
 
 Also fills `2250377` into the previous entry's header.
 
-## 2026-12-14 — A quote that opens a list item takes typing and a paste, by hand, in Firefox
+## 2026-12-14 — `9a57239` — A quote that opens a list item takes typing and a paste, by hand, in Firefox
 
 Erez ran the hand check's section 3 in Firefox: Enter and a typed word at the
 end of `- > one`, then two paragraphs copied from the file's page on GitHub
@@ -13390,3 +13390,18 @@ paragraphs inside the quote, inside the item. That was the last open box of
 tasks/1.18-quote-opening-an-item.md, and the task is done.
 
 Also fills `70a4d01` into the previous entry's header.
+
+## 2026-12-15 — Blank lines come through a real clipboard, by hand, short of one step
+
+Erez ran the hand check's section 4 and reported that it works. That covers a
+song copied and pasted inside Mandy in Firefox, the same with Edit → Paste in
+Chrome, paragraphs pasted from Word or Google Docs with one gap between them,
+and his own song document saved as a scratch copy with no `diff`. The stage's
+two Playwright specs were run again and pass in Chromium and Firefox. WebKit
+does not launch on this WSL machine, and a decision in
+tasks/1.12-blank-lines-kept.md makes two engines enough for that box. Its
+plan also asked for the song to be pasted into another application, a step
+section 4 never had. Section 4 now has it, and the task's last box stays open
+until it is run.
+
+Also fills `9a57239` into the previous entry's header.
