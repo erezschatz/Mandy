@@ -2568,3 +2568,30 @@ Mac, and this box is closed on WSL, where WebKit does not launch: Playwright
 lists 210 of its system packages missing there.
 
 Source: [tasks/1.12-blank-lines-kept.md](../tasks/1.12-blank-lines-kept.md)
+
+## D170 · 2026-12-19 · A reader stops at the scene's fourth reading, as the procedure has it
+
+Supersedes: D139
+
+**Decision** — the count of readings is the procedure's of 0.8.4 (Appendix G,
+*A fix is read too*), not the two of 2026-12-09. A change is read as written,
+and again after each round of answers: by a new cold reader each time, and by
+the design reader too where the round changed source. A review box is ticked
+only on a reader's finding, made after the fix, that it holds. When the third
+reading of fixes, the scene's fourth, is still not clean, Claude stops and
+tells Erez what each round found, and Erez rules on what is left. The other
+two parts of D139 stand as they were: a fault the code before the change
+already had is not the change's, and gets one line in
+[docs/older-faults.md](../docs/older-faults.md) and no task file, no fix and no
+further reader; a reader probes the shapes the change touches and runs no fuzz
+or sweep of its own, since `tests/write-fuzz.test.mjs` is the wide search.
+
+**Rejected** — keeping D139's two readings under each brief and writing the
+procedure's new sentences with "second" for "fourth".
+
+**Why** — Erez chose the procedure's count when the 0.8.4 upgrade asked which
+limit should hold. D139's cap answered a change read fifteen times, and four
+still ends the readings. Its other two parts are what keep each reading short,
+so they stay.
+
+Source: [tasks/adopt-unities.md](../tasks/adopt-unities.md)

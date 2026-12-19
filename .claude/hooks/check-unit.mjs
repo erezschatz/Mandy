@@ -98,7 +98,9 @@ if (mode === "--pr") {
 } else if (mode === "--branch") {
   // Strict: the scene is what is not yet committed. Adapted: the branch since it forked.
   if (strict) {
-    base = "HEAD";
+    // Before a new project's first commit there is no HEAD: the scene is the whole work
+    // tree, measured from the empty tree, as the first commit will record it.
+    base = gitOk(["rev-parse", "-q", "--verify", "HEAD"]) ? "HEAD" : emptyTree();
   } else {
     base = argv[1] ?? BASE;
     if (!gitOk(["rev-parse", "-q", "--verify", base]) || !adopted(base)) process.exit(0);
@@ -577,6 +579,11 @@ function program(command, args, options = {}) {
 }
 function git(args) { return program("git", args); }
 function gitOk(args) { return spawnSync("git", args, { cwd, stdio: "ignore" }).status === 0; }
+// The tree with nothing in it, which git knows without its being stored. Asked of git,
+// since its name depends on the repository's hash (SHA-1 or SHA-256).
+function emptyTree() {
+  return program("git", ["hash-object", "-t", "tree", "--stdin"], { input: "", stdio: ["pipe", "pipe", "ignore"] }).trim();
+}
 // A hook writes its JSON as it starts the gate and closes stdin. Run by hand from a script
 // or an agent's shell, stdin can be a pipe that is held open and never written to, and
 // waiting for its end would wait forever. So the gate stops listening once stdin has been

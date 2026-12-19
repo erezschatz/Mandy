@@ -190,14 +190,30 @@ also give the staged diff and the task's `## Context`, and nothing else of the
 task file, to a design reader where your agent has one; each of its findings
 that is this change's is answered before the commit: by the change, by a
 decision that says why it is left, or by a decision the task file already
-holds. The hooks test presence, not
+holds. A fix is a change and is read like one: after answering what a reader
+found, give the staged diff to a new reader, and tick a review box only when a
+reader that read the fix found it to hold, never on your own reading. Do not
+commit, or offer to, before a reading of the scene as it stands comes back
+clean, and never with a review box open or ticked unread, unless Erez orders it
+after you said what no reader has seen. If the third reading of fixes, the
+scene's fourth, is still not clean, stop fixing: tell Erez what each round
+found and whether you take what is left for a fault, a case that will not
+happen or a matter of wording, and let Erez rule (`docs/UNITIES.md`, Appendix
+G, *A fix is read too*). Where a round of fixes changed source, give the design
+reader the staged diff and the `## Context` again and wait for it as for the
+other reader; what it reports that a decision in the task file answers, or that
+was already there, does not keep a reading from being clean. The hooks test presence, not
 truth: they can check that a reader was named, never that the reading happened.
 
 **A reader stops**, decided 2026-12-09 in
-[tasks/fault-hunt-stop-rule.md](tasks/fault-hunt-stop-rule.md):
+[tasks/fault-hunt-stop-rule.md](tasks/fault-hunt-stop-rule.md), and its count
+of readings raised on 2026-12-19 in
+[tasks/adopt-unities.md](tasks/adopt-unities.md):
 
-- **A change is read at most twice under each brief**: once, and once more
-  after the answers. A third reading is asked of Erez, never started.
+- **A change is read at most four times**: once as written, and once after
+  each of up to three rounds of answers, the paragraph above. When the third
+  reading of fixes is still not clean, Erez rules on what is left, and no
+  fifth reading is started.
 - **A fault the code before the change already had is not the change's.** It
   gets one line in [docs/older-faults.md](docs/older-faults.md), and no task
   file, no fix and no further reader.
@@ -220,7 +236,11 @@ engine can see it. **Erez is who says a change works**
 — in a real browser, by hand, for what no engine-driven run can see (a real IME,
 a real clipboard, Safari as shipped, a real document in daily use). Claude never
 reports a change as working because a suite passed when the suite does not
-reach it; it says so and gives the recipe (Tests, above).
+reach it; it says so and gives the recipe (Tests, above). In a task file, a
+box, a comment or a commit message, refer to a person by the role they hold in
+the case (the developer, the reviewer, a user), as this repository calls that
+role: the one who says a change works is Erez, by name. If you cannot tell
+which role someone holds here, ask.
 
 ## Architecture
 

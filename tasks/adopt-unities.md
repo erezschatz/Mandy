@@ -329,6 +329,31 @@ The cold reader is shown the developer's account and asks whether it is true;
 a reader that has just agreed with why the code is right is the wrong one to
 ask whether it is, which is what the design reader is kept from seeing.
 
+### 2026-12-19 · A reader stops at the scene's fourth reading, as the procedure has it
+
+Supersedes: D139
+
+**Decision** — the count of readings is the procedure's of 0.8.4 (Appendix G,
+*A fix is read too*), not the two of 2026-12-09. A change is read as written,
+and again after each round of answers: by a new cold reader each time, and by
+the design reader too where the round changed source. A review box is ticked
+only on a reader's finding, made after the fix, that it holds. When the third
+reading of fixes, the scene's fourth, is still not clean, Claude stops and
+tells Erez what each round found, and Erez rules on what is left. The other
+two parts of D139 stand as they were: a fault the code before the change
+already had is not the change's, and gets one line in
+[docs/older-faults.md](../docs/older-faults.md) and no task file, no fix and no
+further reader; a reader probes the shapes the change touches and runs no fuzz
+or sweep of its own, since `tests/write-fuzz.test.mjs` is the wide search.
+
+**Rejected** — keeping D139's two readings under each brief and writing the
+procedure's new sentences with "second" for "fourth".
+
+**Why** — Erez chose the procedure's count when the 0.8.4 upgrade asked which
+limit should hold. D139's cap answered a change read fifteen times, and four
+still ends the readings. Its other two parts are what keep each reading short,
+so they stay.
+
 ## What was done
 
 2026-11-14: **brought up to the procedure dated 2026-11-11 (0.4.0).** The
@@ -622,3 +647,41 @@ source, and the procedure gives it only commits that do.
 
 Status: done
 Reviewed by: a read-only subagent that had not seen the work, carrying out the new docs/reviewer.md against the staged diff. All five questions held. It confirmed by command that the runbook, manifest and brief equal the 0.8.0 masters, that the brief at `HEAD` was the 0.7.5 master's, that the planted scripts hash to the manifest, that the CLAUDE.md sentence is Appendix E's word for word, and that the compiled record is current. It did not rerun the hooks suite, and could not check that the choice was Erez's.
+
+## What was done
+
+2026-12-19: **brought up to the procedure dated 2026-12-19 (0.8.4).** The
+planted docs/UNITIES.md was 0.8.0 of 2026-12-07 and was replaced with the
+master from the plugin's 0.8.4 skill folder. The two planted gate scripts,
+`.claude/hooks/check-unit.mjs` and its test, hashed to the 0.8.0 manifest, so
+they had no local change, and were replaced with the 0.8.4 files, with the
+manifest. The gate's one change is for a new project before its first commit,
+which has no `HEAD`; nothing in this repository reaches it. The two compilers
+are unchanged.
+
+- **A fix is read too**: CLAUDE.md's Unities paragraph gains Appendix E's new
+  sentences, after the design reader's: a fix goes to a new reader, a review
+  box is ticked only on a reader's finding after the fix, nothing is committed
+  before a clean reading unless Erez orders it, and after the third reading of
+  fixes Erez rules. It also gains the design reader's sentence for a round of
+  fixes that changed source. `<who>` is Erez, as the paragraph already calls
+  that role.
+- **The count of readings**: the procedure's four clashed with D139's two.
+  Erez chose four, and the decision above supersedes D139, restating its other
+  two parts. The first line of "A reader stops" in CLAUDE.md now says four.
+- **A record states roles**: Division of labour gains the sentence on
+  referring to a person by their role, and says that this repository calls
+  the one who says a change works Erez, by name.
+- **Nothing else moved**: docs/reviewer.md equals the 0.8.4 brief apart from
+  its own paragraph on older faults and no wide search, as before. No binding,
+  no configuration value, and tasks/README.md is as it was.
+
+**Verification**, by command: the planted runbook, scripts and manifest equal
+the 0.8.4 masters byte for byte; `deno task hooks:test`: 124 passed, 1
+skipped, none failed; `deno task record` compiled one new decision, and
+`compile-record.mjs --check` exits 0; the gate run as the bindings run it,
+`--branch HEAD`, asked only for this record's `Reviewed by:` line. The design
+reader was not run: no source changed.
+
+Status: done
+Reviewed by: a read-only subagent that had not seen the work, carrying out docs/reviewer.md against the staged diff. All five questions held. It confirmed by command that the planted files equal the 0.8.4 masters, that the old scripts hashed to the 0.8.0 manifest, that the compilers are unchanged, that the CLAUDE.md sentences are Appendix E's with Erez for `<who>` (the role sentence adapted and placed in Division of labour, as the record says), that D170 supersedes D139 and keeps its other two parts, that the compiled record is current, and that the CHANGELOG backfill names `430a638`. It did not run the hooks suite, and could not check that the choice of four was Erez's.

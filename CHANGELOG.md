@@ -13391,7 +13391,7 @@ tasks/1.18-quote-opening-an-item.md, and the task is done.
 
 Also fills `70a4d01` into the previous entry's header.
 
-## 2026-12-15 — Blank lines come through a real clipboard, by hand, short of one step
+## 2026-12-15 — `430a638` — Blank lines come through a real clipboard, by hand, short of one step
 
 Erez ran the hand check's section 4 and reported that it works. That covers a
 song copied and pasted inside Mandy in Firefox, the same with Edit → Paste in
@@ -13405,3 +13405,19 @@ section 4 never had. Section 4 now has it, and the task's last box stays open
 until it is run.
 
 Also fills `9a57239` into the previous entry's header.
+
+## 2026-12-19 — The Unities procedure brought up to 0.8.4, and a reader stops at the fourth reading
+
+The planted runbook, the gate script, its suite and their manifest are now the
+plugin's 0.8.4 files. The gate's one change only matters before a new
+project's first commit. CLAUDE.md's Unities paragraph gains the procedure's
+new sentences: a fix is read by a new reader like any change, a review box is
+ticked only on a reader's finding made after the fix, and nothing is committed
+before a reading comes back clean unless Erez orders it. Records refer to
+people by their role, and this repository calls the one who says a change
+works Erez. The procedure lets fixes be read up to the scene's fourth reading
+before Erez rules, where the 2026-12-09 rule stopped at two. Erez chose four,
+and a decision in tasks/adopt-unities.md supersedes D139 and keeps its other
+two parts: older faults go on one list, and a reader runs no wide search.
+
+Also fills `430a638` into the previous entry's header.

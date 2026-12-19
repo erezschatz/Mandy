@@ -1,4 +1,4 @@
-<!-- UNITIES.md 2026-12-07 · 0.8.0. Master copy: the unities-project skill folder (plugin `unities`). -->
+<!-- UNITIES.md 2026-12-19 · 0.8.4. Master copy: the unities-project skill folder (plugin `unities`). -->
 
 # UNITIES.md — adopting the Unities in a repository
 
@@ -404,7 +404,11 @@ what is committed.
 ### 4.6 Standing instructions
 
 Append Appendix E (the version for the chosen staging) to CLAUDE.md as its own section,
-unless an equivalent paragraph is already there. If CLAUDE.md contains a
+unless an equivalent paragraph is already there. Where one is there from an earlier
+version, add the sentences of this version's paragraph that it lacks, each where Appendix
+E has it, and where this version reworded a sentence, put its wording in place of the
+earlier one; whatever else the repository changed in the paragraph stays, and the report
+says what was added and what was replaced. If CLAUDE.md contains a
 Definition-of-Done checklist that the gates now enforce, replace that checklist with one
 line pointing at the Unities section; keep any items the gates do not cover.
 
@@ -514,13 +518,33 @@ task file renamed is read as a new one.
 A box, here or in a review round, is ticked by whoever performed its check, and that
 includes the agent: a scene's developer is one person with the agents that act for them
 (Appendix D). The agent ticks a box it checked by reading the code or by a command whose
-output it reports, and a review box the reader found to hold (Appendix G). It does not
+output it reports, and a review box the reader found to hold (Appendix G); in strict a
+review box is ticked only so, by a reading made after the fix (Appendix G, *A fix is
+read too*). It does not
 ask a person to tick what it has checked. A *Done when* line describes the running
 program and is still checked by reading the code path, as the reader checks it; that it
 is about the program does not make it a person's. A box that can only be checked by
 running the program where it runs belongs to the person who says it works (3.2): the
 agent leaves it open and hands over those boxes alone, each with what to do and what
 should be seen.
+
+**A record states roles.** A task file, a box, a review item, a decision, a comment in
+the code and a commit message refer to a person by the role they hold in the case: the
+developer, the assignee, the reviewer, the project owner, the client, a user. A thing is
+referred to the same way: a development machine, the client's server. The role is what
+makes a check, a ruling or a request someone's, so a box written as the developer's is
+read as theirs by whoever holds that role when it is read. The roles people hold in a
+repository are the ones its standing paragraph and its guide (4.8) use: who does the
+work, who reviews it, who says it works (3.2), whom it is for. These are not the roles of
+files (3.1). What each is called is the repository's choice, and it may call one by a
+person's name where it means to. Where it made no such choice, a role is called by its
+common word, and where no role says more, the person who keeps the project is the
+maintainer. An agent that cannot tell
+which role someone holds in the case asks ("who are they here?"); what it happens to know
+a person is called is not their role. An attribution says who did a thing (raised by,
+validated by, reviewed by, a commit's author, a copyright line) and may name them, and a
+quote keeps its words. Records written before this rule stay as written. The gate does
+not check any of this; the rule is this paragraph.
 
 **The record.** A change in a role that the configuration holds to a task change
 (source, by default; Appendix A) must add a `## What was done` section to a task file. A
@@ -584,7 +608,8 @@ equivalent) for them, and link it from the README's setup path and from
    file: the developer never opens `docs/DECISIONS.md` or `docs/PLAN.md` to write, only
    to read; both are compiled from the task files after the merge. And who ticks a box
    (4.7): whoever performed its check, the developer's agent included, so the developer
-   is handed only the boxes that can only be checked by running the program.
+   is handed only the boxes that can only be checked by running the program. And how a
+   record refers to people (4.7): by the role they hold, as the repository calls it.
 4. What happens at merge (adapted) or at commit (strict): the gate, how to run it
    locally, and who sets the work item's state.
 5. A review round: where it appears (a `## Review` section in the task's own file, on
@@ -795,6 +820,9 @@ decision whose title begins `Left unchecked` (before 0.6.18, `Not admitted`), in
 - Claude Code can also start the reader of Appendix G from a hook (an agent-type `Stop`
   hook), but that feature was marked experimental; an explicitly invoked subagent is the
   stable form.
+- The gate cannot tell a reading of the work from a reading of its fixes. `Reviewed by:`
+  says a reader was named; that the fixes were read, and that the fixing stopped at the
+  third reading of fixes, the scene's fourth, is the standing paragraph's (Appendix G, *A fix is read too*).
 - A planted script edited together with its manifest passes. The manifest makes a local
   edit visible and deliberate, not impossible; the diff shows both.
 
@@ -911,8 +939,14 @@ Convert them once, in this scene:
 Run, and include the output in the final report. Steps marked (S) apply to strict, (A)
 to adapted, unmarked to both.
 
-1. `check-unit.mjs --branch HEAD` → must print nothing (no change against itself; this
-   proves the script runs).
+1. `check-unit.mjs --branch HEAD` → proves the script runs. In a repository with a
+   commit it must print nothing (no change against itself). In a new project, before
+   its first commit, there is no `HEAD` yet, and the expected answer differs by staging:
+   (S) the scene is the whole work tree, and the step answers as `--staged` would of the
+   same files staged: nothing when the first commit would pass, or exit 2 naming what it
+   still lacks, which is to be completed before Phase 7, not a failed step. (A) it
+   prints nothing, since there is no target to measure from yet. In neither does it
+   stop with a stack trace; one that does is a fault in the gate, to report.
 2. Simulate a violation: `touch <source-dir>/_unities_probe`, `git add` it, run
    `--staged`. (S) must exit 2 naming the missing roles. (A) must exit 0 with a warning
    naming them. Unstage and remove the probe.
@@ -983,7 +1017,9 @@ sentences as the adoption task's record. Then tell the person:
   before the commit; (A) whatever the person said will compile after each merge (3.4, item 7), or a
   person through a pull request of only the compiled files where nothing does yet;
 - what remains manual: the reviewer before the record is committed (Appendix G), and
-  (S) the design reader beside it where the repository chose one (4.6); (A)
+  (S) the design reader beside it where the repository chose one (4.6), both again after
+  each round of fixes that changed what they read, and the person's ruling when the third
+  reading of fixes is still not clean; (A)
   whatever makes the 4.7 gate required; (S) the decision to abandon and revert a scene
   the `Stop` hook reports as incomplete;
 - if 4.10 was installed: that each developer on Codex trusts the project's hooks once,
@@ -1223,7 +1259,7 @@ Outside input enters here and nowhere else. If it is not a task file, it did not
 
 ## Context
 
-<what was asked, by whom, from where; date of arrival>
+<what was asked, by whom (their role here), from where; date of arrival>
 
 **Promise** — <what the user gets, in the user's words; never implementation>
 
@@ -1245,6 +1281,8 @@ Outside input enters here and nowhere else. If it is not a task file, it did not
 
 Where another agent works here (4.10) the paragraph goes in `AGENTS.md`, unchanged. It
 names no agent: "a Stop hook" and "a reader" are whichever the developer's agent has.
+It states roles: `<who>` is filled with the role 3.2 found (the developer, the project
+owner), as the repository calls it (4.7, *A record states roles*).
 
 Strict:
 
@@ -1271,23 +1309,44 @@ program, not when its wording is satisfied; whatever a fix needs beyond its item
 recorded as a decision before it is built. Before committing, give the staged diff and
 the task file to a reader that has not seen the work — a read-only subagent, never
 yourself — to carry out `docs/reviewer.md`; write what it finds into the task file and
-its name on the record's `Reviewed by:` line. The agent does not
+its name on the record's `Reviewed by:` line. A fix is a change and is read like one:
+after answering what a reader found, give the staged diff to a new reader, and tick a
+review box only when a reader that read the fix found it to hold, never on your own
+reading. Do not commit, or offer to, before a reading of the scene as it stands comes
+back clean, and never with a review box open or ticked unread, unless <who> orders it
+after you said what no reader has seen. If the third reading of fixes, the scene's
+fourth, is still not clean, stop fixing: tell <who> what each round found and whether you take what is
+left for a fault, a case that will not happen or a matter of wording, and let them rule
+(`docs/UNITIES.md`, Appendix G, *A fix is read too*). The agent does not
 claim a build is green or a feature works where it runs; <who> does. A box you checked by
 reading the code or by a command whose output you report, or a review box the reader
 found to hold, you tick; do not ask anyone to tick it for you. A box that can only be
 checked by running the program you leave open and hand to <who>, those boxes alone, each
-with what to do and what should be seen. The developer's side of all this is
+with what to do and what should be seen. In a task file, a box, a comment or a commit
+message, refer to a person by the role they hold in the case (the developer, the
+reviewer, the project owner, the client, a user), as this repository calls that role; if
+you cannot tell which role someone holds here, ask. The developer's side of all this is
 `docs/working-on-a-task.md`.
 ```
 
 Where the repository chose a design reader (`"designReader": true`, 4.6), the strict
-paragraph carries one more sentence, after the one that ends "`Reviewed by:` line":
+paragraph carries two more. The first goes directly after the sentence that ends
+"`Reviewed by:` line" and before "A fix is a change":
 
 ```md
 Where the commit changes source, also give the staged diff and the task's `## Context`,
 and nothing else of the task file, to a design reader where your agent has one; each of
 its findings that is this change's is answered before the commit: by the change, by a
 decision that says why it is left, or by a decision the task file already holds.
+```
+
+The second goes after the sentence that ends "*A fix is read too*)":
+
+```md
+Where a round of fixes changed source, give the design reader the staged diff and the
+`## Context` again and wait for it as for the other reader; what it reports that a
+decision in the task file answers, or that was already there, does not keep a reading
+from being clean.
 ```
 
 Adapted:
@@ -1326,7 +1385,10 @@ agent does not claim a build is green or a feature works where it runs; <who>
 does. A box you checked by reading the code or by a command whose output you report, or
 a review box the reader found to hold, you tick; do not ask anyone to tick it for you. A
 box that can only be checked by running the program you leave open and hand to <who>,
-those boxes alone, each with what to do and what should be seen. The developer's side of
+those boxes alone, each with what to do and what should be seen. In a task file, a box,
+a comment or a commit message, refer to a person by the role they hold in the case (the
+developer, the reviewer, the project owner, the client, a user), as this repository calls
+that role; if you cannot tell which role someone holds here, ask. The developer's side of
 all this is `docs/working-on-a-task.md`.
 ```
 
@@ -1457,6 +1519,40 @@ that moment the change *is* unreviewed, and the scene is not over (§1). Write t
 when the report arrives. Neither case is a reason to commit ahead of the review; the
 commit waits for the report in both.
 
+**A fix is read too (strict).** A fix is a change like any other, and what is committed
+is the scene a reader read, not the one before its fixes. After a reading that is not
+clean, answer each finding, compile the record, and give the staged scene to a
+reader again: a new one, that has not seen the work or the fix, and the design reader as
+well where the fixes changed source and the repository chose one. A box of a review item
+is ticked on a reader's finding that it holds, made after the fix, and never on the
+reading of whoever wrote the fix. A reading is clean when the reader says all five hold
+and the design reader, where it was run, reports nothing but what a decision in the
+task file answers or what was already there in `HEAD`; a reading that is clean starts
+no further one, whatever else it reports. After a clean reading the scene gets only
+what that reading gives it: the ticks of the boxes it found to hold, the `Reviewed by:`
+line, and the record compiled again. Anything more is a change, and is read.
+
+A scene is not committed before a clean reading, and nothing of it is pushed: not with a
+review box open, and not with one ticked that no reader found to hold. The one exception
+is the person's order, given after they were told what has not been read or does not
+hold. Their order is a decision in the task file, and the `Reviewed by:` line says what
+no reader has seen. Offering the commit while saying that the fixes are unread is not
+that: the readers are run first, unasked.
+
+**When the readings do not end.** Every fix is a change and a new reader finds something
+in most changes, so a scene can be read for ever. The rounds are therefore counted. The
+reading of the work is not counted; each reading of fixes is. What the first three
+readings of a scene find is answered and read again. When the third reading of fixes,
+the scene's fourth, is still not clean, do not answer it. Stop, and tell the person:
+what each round found and what was changed for it, what the last one found, and of each
+of those your own view, whether it is a fault, a case that will not happen, or a matter
+of wording. They rule on each. One they rule left has a decision that says so, with
+their reason, and its item is not written, as for a design finding that is left (below).
+One they rule fixed is fixed and read, and a reading after their ruling that is still not
+clean is theirs to rule on as well. The count is of readings that were not clean,
+not of one finding that returns: a reader that finds a new thing each time holds the
+commit as surely as one that repeats itself. The gate counts none of this (4.11).
+
 **The design reader at the commit (strict; the repository's choice, 4.6).** The reader
 above is shown the developer's account, because its questions are about that account. A
 design reader is a second reader that is forbidden it: it is given the staged diff and
@@ -1567,9 +1663,9 @@ repository they run in, which is why nothing in the file is filled in. They pin 
 behaviour the practice depended on: the gate at the pull request, free commits in
 adapted, refused commits in strict, merges that do not re-check the other branch's
 scenes, a target that has not adopted yet, a target that moved on after the branch
-forked, tombstones that may be deleted but not edited, the release check, review rounds
-whose items must name their cases and be closed before merge, a touched task file that
-is not a record, and the compiled record:
+forked, a new project before its first commit, tombstones that may be deleted but not
+edited, the release check, review rounds whose items must name their cases and be closed
+before merge, a touched task file that is not a record, and the compiled record:
 numbers that never change, a pull request that may not touch `docs/DECISIONS.md` or
 `docs/PLAN.md`, the compile that may, and the strict commit that must carry them up to
 date; that the same script called from Codex's hooks (`--codex`, 4.10) checks the same

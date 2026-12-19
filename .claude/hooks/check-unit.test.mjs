@@ -595,6 +595,86 @@ test("strict: the Stop hook never sends the agent back; it tells it once what is
   assert.equal(run(dir, ["--branch"], { scene: "commit", stdin: stop(false) }).status, 0);
 });
 
+// ---- a new project, before its first commit ----
+
+// Initialised and configured, nothing committed: there is no HEAD yet.
+function unborn() {
+  const dir = mkdtempSync(join(tmpdir(), "check-unit-unborn-"));
+  const write = (file, text) => { mkdirSync(dirname(join(dir, file)), { recursive: true }); writeFileSync(join(dir, file), text); };
+  execSync("git init -q -b main", { cwd: dir, stdio: "ignore" });
+  write(CONFIG, JSON.stringify(FIXTURE, null, 2) + "\n");
+  return { dir, write };
+}
+
+test("before the first commit, --branch answers in both stagings; with nothing but the configuration it says nothing", () => {
+  const { dir } = unborn();
+  for (const scene of ["commit", "pr"]) {
+    for (const args of [["--branch"], ["--branch", "HEAD"]]) {
+      const result = run(dir, args, { scene });
+      assert.equal(result.status, 0, `${scene} ${args.join(" ")}: ${result.stderr}`);
+      assert.equal(result.stdout, "");
+      assert.doesNotMatch(result.stderr, /Error|\n\s+at /);
+    }
+  }
+});
+
+test("strict, before the first commit: --branch names what the work tree lacks, as it does after one, and passes once it is complete", () => {
+  const { dir, write } = unborn();
+  write(SOURCE, "wip\n");
+  const first = run(dir, ["--branch", "HEAD"], { scene: "commit" });
+  const committed = repo();
+  committed.write(SOURCE, "wip\n");
+  const later = run(committed.dir, ["--branch", "HEAD"], { scene: "commit" });
+  assert.equal(later.status, 2);
+  assert.equal(first.status, 2);
+  assert.equal(first.stderr, later.stderr);
+  assert.match(first.stderr, /no test change; no doc change; no task change/);
+  complete(write);
+  const done = run(dir, ["--branch", "HEAD"], { scene: "commit" });
+  assert.equal(done.status, 0, done.stderr);
+  assert.equal(done.stderr, "");
+  // Adapted measures from the target, which does not exist yet: it says nothing.
+  write(SOURCE, "more\n");
+  write(TEST, "");
+  assert.equal(run(dir, ["--branch"], { scene: "pr" }).stdout, "");
+});
+
+test("strict, before the first commit, with the scripts and manifest planted: the compiled record is checked, and a complete kickoff says nothing", () => {
+  const { dir, write } = unborn();
+  const planted = {
+    ".claude/hooks/check-unit.mjs": hook,
+    ".claude/hooks/check-unit.test.mjs": fileURLToPath(import.meta.url),
+    "scripts/compile-changelog.mjs": compiler,
+    "scripts/compile-record.mjs": recordCompiler,
+    [MANIFEST]: existsSync(join(here, "manifest.json")) ? join(here, "manifest.json") : join(here, "unities.manifest.json"),
+  };
+  for (const [to, from] of Object.entries(planted)) write(to, readFileSync(from, "utf8"));
+  write(SOURCE, "first\n");
+  complete(write);
+  const stale = run(dir, ["--branch", "HEAD"], { scene: "commit" });
+  assert.equal(stale.status, 2);
+  assert.match(stale.stderr, /compiled record is out of date/);
+  execSync("node scripts/compile-record.mjs", { cwd: dir, stdio: "ignore" });
+  const done = run(dir, ["--branch", "HEAD"], { scene: "commit" });
+  assert.equal(done.status, 0, done.stderr);
+  assert.equal(done.stderr + done.stdout, "");
+});
+
+test("before the first commit, the Stop hook tells the agent what is missing and never refuses the turn", () => {
+  const { dir, write } = unborn();
+  write(SOURCE, "wip\n");
+  const stop = (active) => JSON.stringify({ hook_event_name: "Stop", cwd: dir, stop_hook_active: active });
+  const first = run(dir, ["--branch"], { scene: "commit", stdin: stop(false) });
+  assert.equal(first.status, 0, first.stderr);
+  assert.match(JSON.parse(first.stdout).hookSpecificOutput.additionalContext, /no test change/);
+  const second = run(dir, ["--branch"], { scene: "commit", stdin: stop(true) });
+  assert.equal(second.status, 0);
+  assert.match(JSON.parse(second.stdout).systemMessage, /no test change/);
+  const adapted = run(dir, ["--branch"], { scene: "pr", stdin: stop(false) });
+  assert.equal(adapted.status, 0);
+  assert.equal(adapted.stdout, "");
+});
+
 // ---- the same script, called from Codex's hooks (4.10) ----
 
 test("codex, adapted: the Stop hook continues the turn once with the note, then lets go and tells the person", () => {
