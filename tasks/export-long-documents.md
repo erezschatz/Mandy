@@ -148,3 +148,18 @@ The second readings: every box above held.
 - [x] The Context, the CHANGELOG, the comments in `front/pdf-export.js` and the spec, and docs/architecture/documents.md → say what each engine did
 
 **Not asked** — a change to the code.
+
+## What was done
+
+2026-12-28: Erez, asked to export the manuscript again, click a few of the
+contents' links in Word and look at a quote, reports that Word lands. Google Docs
+is not reported. The open box in
+[word-export-structure.md](word-export-structure.md) asks for
+`tests/fixtures/torture.md` in Word and stays open. No code changed.
+
+Status: done
+
+Reviewed by: unities:validator, twice. The first reading found four things to
+correct in the wording of this commit: a date, a check claimed wider than it was,
+tests/fixtures/hand-check.md's section 4, and docs/REWRITE.md's list of what is
+open.

@@ -28,7 +28,7 @@ up yet rather than tasks.
 - [1.6-undo-not-clean](../tasks/1.6-undo-not-clean.md) — 1.6 — Undo does not always come back clean · done
 - [1.7-format-shortcuts](../tasks/1.7-format-shortcuts.md) — 1.7 — Format keyboard shortcuts
 - [1.8-insert-line-break](../tasks/1.8-insert-line-break.md) — 1.8 — Nothing in Mandy inserts a line break
-- [1.12-blank-lines-kept](../tasks/1.12-blank-lines-kept.md) — 1.12 — A blank line typed between paragraphs is lost on save · recorded, 1 box open
+- [1.12-blank-lines-kept](../tasks/1.12-blank-lines-kept.md) — 1.12 — A blank line typed between paragraphs is lost on save · done
 - [1.13-crlf-files](../tasks/1.13-crlf-files.md) — 1.13 — Editing a CRLF file mixes its line endings, and can throw · done
 - [1.14-crlf-wrap-width](../tasks/1.14-crlf-wrap-width.md) — 1.14 — A CRLF file's wrap width is sniffed a column wide · done
 - [1.15-pasted-quote](../tasks/1.15-pasted-quote.md) — 1.15 — A pasted quote loses its `>` · done

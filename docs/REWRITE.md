@@ -6224,7 +6224,11 @@ table's. Each line says where it stands — *done and tested*, *done, untested*,
         autosave. It goes when stage 5 closes, by which time the one browser
         that needs it has long since converted. With no backup kept (3),
         there is nothing for it to stay behind for.
-*   **5. Fallout — not started.** Happens on `main` by construction — IME,
+*   **5. Fallout — under way.** What daily use had turned up by 2026-12-28 is
+    in the task files and the CHANGELOG. Open: what it turns up next, sections 9
+    (a real input method) and 11 (the Word file and the PDF) of
+    `tests/fixtures/hand-check.md`, and last of all Safari's hand runs and the
+    deletion of `front/legacy-storage.js`. Happens on `main` by construction — IME,
     autocorrect, spellcheck and Safari's quirks are what only real documents in
     daily use turn up, which is the same reason D8 gives for merging at all.
 

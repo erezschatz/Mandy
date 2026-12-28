@@ -38,19 +38,17 @@ Done by hand on 2026-12-14 (tasks/1.18-quote-opening-an-item.md).
 
 ## 4. A song pasted into another application
 
-Closes stage 4's open box in tasks/1.12-blank-lines-kept.md. The rest of the
-section was run by hand on 2026-12-15, and `real-clipboard.spec.mjs` copies
-verses with the keyboard and pastes them into another page. What it cannot
-reach is the system's clipboard and another application's reading of it.
+The song in Notepad was reported on 2026-12-28, which closed the last box in
+tasks/1.12-blank-lines-kept.md. A mail draft or Google Docs is not reported, and
+no box waits on it.
 
 **In Firefox, File → New document, and type two verses of two lines, pressing
 Shift+Enter between a verse's lines and Enter twice between the verses. Press
-Ctrl/Cmd+A, then Ctrl/Cmd+C, and paste into a plain-text editor such as
-Notepad.** *Each verse's two lines are together, with the gap between the
-verses and nothing after the last line.*
+Ctrl/Cmd+A, then Ctrl/Cmd+C.**
 
-**Paste it into a mail draft or a Google Docs document.** *The same, laid out
-that application's way: no blank line inside a verse, and a gap between them.*
+**Paste it into a mail draft or a Google Docs document.** *Each verse's
+two lines are together, with a gap between the verses, laid out that
+application's way.*
 
 ## 5. A screen reader hears a repeated message
 

@@ -13534,7 +13534,7 @@ text. The bar beside a quote stands off the words. `sw.js` is `v1.148`.
 
 Also fills `c916da3` into the previous entry's header.
 
-## 2026-12-28 — An edited autolink's address follows its text
+## 2026-12-28 — `c5d24e2` — An edited autolink's address follows its text
 
 Typing in the middle of `<http://x.com/ab>` saved the file right and raised
 “This will not reopen as it looks” all the same: the link on screen kept the
@@ -13546,3 +13546,13 @@ that read back as text. The warning still comes while an address is unfinished,
 one, where the file is right but reopens showing a space. `sw.js` is `v1.149`.
 
 Also fills `3ad540a` into the previous entry's header.
+
+## 2026-12-28 — The song and the Word export, reported by hand
+
+Erez reports that the song pastes into Notepad with its own line breaks and that
+the manuscript lands in Word, which closes the hand run 1.12 owed.
+docs/REWRITE.md's stage 5 line reads under way, as it has been since the merge,
+and names what is open.
+No code changed.
+
+Also fills `c5d24e2` into the previous entry's header.
