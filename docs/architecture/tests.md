@@ -337,6 +337,9 @@ that fixes it and a control that the reader finds what it already writes,
 `tabs-model.spec.mjs`
 parks and adopts models, and `storage-conversion.spec.mjs` seeds old HTML
 autosaves captured from both cores and checks what they convert to.
+`real-clipboard.spec.mjs` copies and pastes with trusted keys through the
+engine's own clipboard, into another page and back; `copy-gap` reads the copy
+handler's two halves off a built event instead.
 `drag-move.spec.mjs` moves a selection by drag and drop, and is the one spec
 that dispatches its events rather than making them with the mouse. When it was written
 the mouse was tried and nothing moved; tried again on 2026-12-28 it drags in

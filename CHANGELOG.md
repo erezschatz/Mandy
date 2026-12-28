@@ -13422,7 +13422,7 @@ two parts: older faults go on one list, and a reader runs no wide search.
 
 Also fills `430a638` into the previous entry's header.
 
-## 2026-12-28 — A check is tried in Playwright before a person is asked for it
+## 2026-12-28 — `dd0b26f` — A check is tried in Playwright before a person is asked for it
 
 Erez asked whether the checks waiting on him could be made by a machine. Most
 can. Probes in Playwright's Chromium and Firefox showed that Ctrl+C on one page
@@ -13438,3 +13438,18 @@ found that a copied line break pastes as a blank line in plain text, which is
 that plan's second stage. No code changed.
 
 Also fills `ee79aea` into the previous entry's header.
+
+## 2026-12-28 — A line break copies as one line break in plain text
+
+Two lines parted by Shift+Enter, copied and pasted into anything that takes
+plain text, came out with a blank line between them, so a song's verses fell
+apart in a text editor. The renderer writes a break as `<br>` and a newline,
+and the copy measures its plain half under `pre-wrap`, which draws both. The
+newline after a break now leaves the copy before it is measured. In Firefox a
+line selected from its start, just after a break, copied with an empty line
+above it for the same reason, and no longer does. The HTML half and what the
+file holds are unchanged. `tests/browser/real-clipboard.spec.mjs` is new, and is
+the first spec that copies with Ctrl/Cmd+C and pastes into another page through
+the engine's own clipboard. `sw.js` is `v1.144`.
+
+Also fills `dd0b26f` into the previous entry's header.

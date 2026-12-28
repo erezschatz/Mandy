@@ -58,7 +58,7 @@ up yet rather than tasks.
 - [6.7-file-handler](../tasks/6.7-file-handler.md) — 6.7 — Register Mandy as a file handler
 - [6.8-check-pages-under-machine](../tasks/6.8-check-pages-under-machine.md) — 6.8 — The check pages run under a machine · recorded, 3 boxes open
 - [6.9-the-recorded-firefox-failure](../tasks/6.9-the-recorded-firefox-failure.md) — 6.9 — "The one recorded Firefox failure" names no test
-- [6.10-hand-checks-under-machine](../tasks/6.10-hand-checks-under-machine.md) — 6.10 — The hand checks a machine can make · recorded, 3 boxes open
+- [6.10-hand-checks-under-machine](../tasks/6.10-hand-checks-under-machine.md) — 6.10 — The hand checks a machine can make · recorded, 2 boxes open
 - [adjacent-lists-merge](../tasks/adjacent-lists-merge.md) — Two lists parted by a paragraph merge when the paragraph is joined away · done
 - [adopt-unities](../tasks/adopt-unities.md) — Adopt the Unities · done
 - [autolink-edited-keeps-address](../tasks/autolink-edited-keeps-address.md) — An edited autolink keeps its old address

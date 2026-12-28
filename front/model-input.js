@@ -2163,6 +2163,25 @@ function modelInputPressAtom(event) {
 // Edit menu's Cut knows its copy landed before it deletes anything.
 let modelClipboardWritten = false;
 
+/**
+ * The renderer writes a line break as `<br>` and a newline, and `pre-wrap`,
+ * which the plain half is measured under, draws both: a line typed with
+ * Shift+Enter was pasted into a plain-text field with a blank line above it.
+ * The newline goes, in the copy only. A selection that starts between the two
+ * leaves the `<br>` behind, so that one is asked of the document.
+ */
+function modelInputBreaksOnce(holder, range) {
+  const drop = (text) => {
+    if (text && text.nodeType === 3 && text.data.startsWith("\n")) text.data = text.data.slice(1);
+  };
+  for (const br of holder.querySelectorAll("br")) drop(br.nextSibling);
+  const { startContainer, startOffset } = range;
+  const first = startContainer.nodeType === 1 ? startContainer.childNodes[startOffset]
+    : startOffset === 0 ? startContainer : null;
+  if (!first || first.nodeType !== 3 || !first.previousSibling || first.previousSibling.nodeName !== "BR") return;
+  drop(document.createTreeWalker(holder, NodeFilter.SHOW_TEXT).nextNode());
+}
+
 function modelInputClipboard(event, cut) {
   const doc = modelCurrentDocument();
   if (!doc || modelInputComposing() || !event.clipboardData) return;
@@ -2258,6 +2277,7 @@ function modelInputClipboard(event, cut) {
         : `$${typeset.getAttribute("data-tex")}$`;
     equation.replaceWith(document.createTextNode(source));
   }
+  modelInputBreaksOnce(holder, range);
   // A marker the copy does not already hold, equations' TeX included, so the
   // swap below can only ever find the ones put there.
   let marker = 0xe000;
