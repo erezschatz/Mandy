@@ -2,65 +2,83 @@
 // was (tasks/dragged-block-start.md): a piece of a line that would open a block
 // if it started one — a continuation line reading as a reference definition,
 // a `#` out of a line's middle — is text where it lands, and the file says so.
-// Playwright's mouse does not start a native drag of a text selection in any
-// of the three engines — pressed inside one, moved and released, nothing
-// moves — so the selection is made and the drag's own events are dispatched
-// on it: `dragstart` where it is, and `dragover` and `drop` at the place it
-// goes, with a DataTransfer. The real handlers run, and the drop finds its
-// place from the coordinates, as it does under a hand.
+// The mouse makes the selection and the drag, so `dragstart`, `dragover` and
+// `drop` are the engine's own. The paragraphs between keep the drop clear of
+// the format bar, which opens beside the selection and takes a drop aimed
+// under it.
 
 import { test, expect } from "@playwright/test";
-import { useModelPage, open, markdown, paragraph } from "./model-page.mjs";
+import { useModelPage, open, markdown, paragraph, selected } from "./model-page.mjs";
 
 useModelPage(test);
 
-// Select `text` in paragraph `n`, and drag it to just after `after` in
-// paragraph `to`.
-async function dragText(page, n, text, to, after) {
-  await page.evaluate(({ n, text, to, after }) => {
-    const find = (p, needle) => {
-      const walker = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
-      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        const at = node.data.indexOf(needle);
-        if (at >= 0) return { node, at };
-      }
-      throw new Error(`no ${needle} in paragraph`);
-    };
-    const paragraphs = editor.querySelectorAll(":scope > p");
-    const from = find(paragraphs[n], text);
+const BETWEEN = "m\n\nm\n\nm\n\nm\n\n";
+const LAST = 5;
+
+// Where `text` sits in paragraph `n`: its two ends and its middle.
+const place = (page, n, text) => paragraph(page, n).evaluate((p, text) => {
+  const walker = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const at = node.data.indexOf(text);
+    if (at < 0) continue;
     const range = document.createRange();
-    range.setStart(from.node, from.at);
-    range.setEnd(from.node, from.at + text.length);
-    getSelection().removeAllRanges();
-    getSelection().addRange(range);
-    const target = find(paragraphs[to], after);
-    const caret = document.createRange();
-    caret.setStart(target.node, target.at + after.length);
-    caret.collapse(true);
-    const spot = caret.getBoundingClientRect();
-    const data = new DataTransfer();
-    data.setData("text/plain", text);
-    const fire = (el, type, x, y) => el.dispatchEvent(new DragEvent(type,
-      { bubbles: true, cancelable: true, clientX: x, clientY: y, dataTransfer: data }));
+    range.setStart(node, at);
+    range.setEnd(node, at + text.length);
     const box = range.getBoundingClientRect();
-    fire(from.node.parentElement, "dragstart", box.left + 1, box.top + 1);
-    const x = spot.left, y = spot.top + spot.height / 2;
-    fire(paragraphs[to], "dragover", x, y);
-    fire(paragraphs[to], "drop", x, y);
-    fire(from.node.parentElement, "dragend", x, y);
-  }, { n, text, to, after });
+    return { left: box.left, right: box.right, middle: (box.left + box.right) / 2, y: box.top + box.height / 2 };
+  }
+  throw new Error(`no ${text} in paragraph`);
+}, text);
+
+// Select `text` in the first paragraph with the mouse, and drag it to just
+// after `after` in the last.
+async function dragText(page, text, after) {
+  await page.evaluate(() => {
+    window.dragEvents = [];
+    for (const type of ["dragstart", "drop"]) {
+      window.addEventListener(type, (e) => dragEvents.push(`${e.type} ${e.isTrusted}`), true);
+    }
+  });
+  const from = await place(page, 0, text);
+  await page.mouse.move(from.left, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.right, from.y, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(() => selected(page)).toBe(text);
+  // Past the double-click interval, so the press starts a drag and not a click.
+  await page.waitForTimeout(600);
+
+  const to = await place(page, LAST, after);
+  await page.mouse.move(from.middle, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.middle + 10, from.y, { steps: 3 });
+  await page.mouse.move(to.right, to.y, { steps: 10 });
+  await page.mouse.move(to.right + 0.5, to.y);
+  await page.mouse.up();
+  await expect.poll(() => page.evaluate(() => dragEvents)).toEqual(["dragstart true", "drop true"]);
 }
 
 test("a dragged line reading as a definition lands as text", async ({ page }) => {
-  await open(page, "p\n[b]: v\n\nq r\n");
-  await dragText(page, 0, "[b]: v", 1, "q");
-  await expect(paragraph(page, 1)).toHaveText("q[b]: v r");
-  expect(await markdown(page)).toMatch(/^p\n+q\[b\]: v r\n$/);
+  await open(page, `p\n[b]: v\n\n${BETWEEN}q r\n`);
+  await dragText(page, "[b]: v", "q");
+  await expect(paragraph(page, LAST)).toHaveText("q[b]: v r");
+  expect(await markdown(page)).toMatch(/^p\n+m\n[\s\S]*\nq\[b\]: v r\n$/);
+});
+
+test("the same line, parted from the one above by Shift+Enter, leaves no break behind", async ({ page }) => {
+  await open(page, `p\n\n${BETWEEN}q r\n`);
+  await paragraph(page).click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Shift+Enter");
+  await page.keyboard.type("[b]: v");
+  await dragText(page, "[b]: v", "q");
+  await expect(paragraph(page, LAST)).toHaveText("q[b]: v r");
+  expect(await markdown(page)).toMatch(/^p\n\nm\n[\s\S]*\nq\[b\]: v r\n$/);
 });
 
 test("a heading marker dragged out of a line's middle lands as text", async ({ page }) => {
-  await open(page, "a # x b\n\nq r\n");
-  await dragText(page, 0, "# x", 1, "q");
-  await expect(paragraph(page, 1)).toHaveText("q# x r");
+  await open(page, `a # x b\n\n${BETWEEN}q r\n`);
+  await dragText(page, "# x", "q");
+  await expect(paragraph(page, LAST)).toHaveText("q# x r");
   expect(await markdown(page)).toMatch(/\n\nq# x r\n$/);
 });

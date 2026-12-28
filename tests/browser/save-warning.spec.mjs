@@ -13,7 +13,7 @@
 // divergence this spec makes on purpose. Any console error still fails.
 
 import { test, expect } from "@playwright/test";
-import { mkdtempSync, rmSync, writeFileSync, utimesSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join as joinPath } from "node:path";
 import { cancelledFont, paragraph, LINE_END } from "./model-page.mjs";
@@ -51,9 +51,9 @@ async function open(page, markdown) {
 
 const warnings = (page) => page.locator(".notify-toast.notify-warn.is-in").filter({ hasText: "will not reopen" });
 
-// Backspace at the start of the second paragraph: the join that loses the italic.
-async function join(page) {
-  await paragraph(page, 1).click();
+// Backspace at the start of a paragraph, the second unless told: the join that loses the italic.
+async function join(page, at = 1) {
+  await paragraph(page, at).click();
   await page.keyboard.press(process.platform === "darwin" ? "Meta+ArrowLeft" : "Home");
   await page.keyboard.press("Backspace");
 }
@@ -534,4 +534,51 @@ test("the hand check's join, made with keys, raises the message", async ({ page 
   await expect(warnings(page)).toHaveCount(1, { timeout: 4000 });
   await expect(warnings(page)).toContainText("“See Note.Next line”");
   expect(await page.locator("#editor em").textContent()).toBe("Note.");
+});
+
+// The rest of the hand check's section 10, on a file: the message once and not
+// twice, gone with the undo, back with the save, and back again after it was
+// closed; and the file at the end holding the wanted edits alone.
+test("the hand check's sequence, from the join to a clean save", async ({ page }, info) => {
+  const MOD = process.platform === "darwin" ? "Meta" : "Control";
+  const path = joinPath(scratch, `sequence-${info.project.name}.md`);
+  writeFileSync(path, "Elsewhere\n\nSee *Note.*\n\nNext line\n");
+  await page.evaluate((path) => openFile(path), path);
+  await expect(paragraph(page, 2)).toHaveText("Next line");
+
+  await join(page, 2);
+  await expect(warnings(page)).toHaveCount(1, { timeout: 4000 });
+  await expect(warnings(page).locator("button", { hasText: "Show" })).toBeVisible();
+  await page.keyboard.press(LINE_END);
+  await page.keyboard.type(" and on");
+  await page.waitForTimeout(PAUSE);
+  await expect(warnings(page)).toHaveCount(1);
+
+  const joined = () => page.locator("#editor > p").count();
+  const press = async (key, count) => {
+    for (let i = 0; i < 20 && await joined() !== count; i++) await page.keyboard.press(key);
+    expect(await joined()).toBe(count);
+  };
+  await press(UNDO, 3);
+  await expect(warnings(page)).toHaveCount(0, { timeout: 4000 });
+  await press(REDO, 2);
+  await expect(warnings(page)).toHaveCount(1, { timeout: 4000 });
+
+  await page.keyboard.press(`${MOD}+s`);
+  await expect(reminders(page)).toHaveCount(1);
+  await expect(warnings(page)).toHaveCount(1);
+  await reminders(page).locator(".notify-close").click();
+  await expect(warnings(page)).toHaveCount(0);
+  await paragraph(page, 0).click();
+  await page.keyboard.press(LINE_END);
+  await page.keyboard.type(" too");
+  await page.waitForTimeout(PAUSE);
+  await page.keyboard.press(`${MOD}+s`);
+  await expect(reminders(page)).toHaveCount(1);
+
+  await press(UNDO, 3);
+  await expect(warnings(page)).toHaveCount(0, { timeout: 4000 });
+  await page.keyboard.press(`${MOD}+s`);
+  await expect.poll(() => readFileSync(path, "utf8")).toBe("Elsewhere\n\nSee *Note.*\n\nNext line\n");
+  await expect(warnings(page)).toHaveCount(0);
 });

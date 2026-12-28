@@ -2630,3 +2630,17 @@ machine the work is done on.
 Safari's have a file of their own (tests/fixtures/safari-check.md).
 
 Source: [tasks/6.10-hand-checks-under-machine.md](../tasks/6.10-hand-checks-under-machine.md)
+
+## D173 · 2026-12-28 · An autolink with a punycode host is left failing its test
+
+**Decision** — `daily-document.spec.mjs` fails on a document whose first web
+autolink is written `<https://xn--…>`, and that is left as a known limit. The
+app shows such a host decoded and writes the edited address as shown, which is
+right; the spec looks for its letter in the `xn--` spelling. Section 6 of the
+hand check says so.
+**Rejected** — fixing it before the commit, which would need a sixth reading or
+go in unread.
+**Why** — it takes an address nobody is likely to have written, and the worst it
+does is a false failure. Erez ordered the commit on 2026-12-28, told of it.
+
+Source: [tasks/6.10-hand-checks-under-machine.md](../tasks/6.10-hand-checks-under-machine.md)

@@ -58,7 +58,7 @@ One stage, in `front/model.js` and the drop in `front/model-input.js`.
 
 - [x] The `model` suite's drag checks pass, and fail with the drop's old parse
 - [x] `drag-move.spec.mjs` passes in Chromium, Firefox and WebKit, and fails there with `439455f`'s `model-input.js`
-- [ ] A continuation line `[b]: v` and a `# x` from a line's middle, dragged by hand in a real browser, land as text and save that way (tests/fixtures/hand-check.md, section 6)
+- [x] A continuation line `[b]: v` and a `# x` from a line's middle, dragged by hand in a real browser, land as text and save that way (tests/fixtures/hand-check.md, section 6)
 
 ## Decisions
 
@@ -362,3 +362,19 @@ throws "cannot recover the raw spelling" on an entity in an image's alt,
 change's; the throw is proposed as a task of its own.
 
 Reviewed by: the same read-only subagent, fifth reading of the restaged diff by docs/reviewer.md — ran `npm test` and `drag-move.spec.mjs` in three engines, probed `modelDropBlocks` on eighteen fragments with escaped-backslash and mixed-break starts and ends, checked the seen-and-left reasoning against `front/model.js`'s recorded rule; found nothing further, and the wording of the edge-space note was corrected from its reading.
+
+## What was done
+
+2026-12-28: **the drag is made with the mouse, and the task is done.**
+`drag-move.spec.mjs` built its own `dragstart`, `dragover` and `drop` from
+2026-12-07; it now presses inside a selection, moves and releases, and the
+engine raises all three. Its two cases, and a third where the line is parted
+from the one above by Shift+Enter as the hand check typed it, pass in
+Playwright's Chromium and Firefox. The box that asked for a hand drag is ticked
+on that, by the decision in
+[6.10-hand-checks-under-machine.md](6.10-hand-checks-under-machine.md). WebKit
+does not launch here and has not run the spec as it now is. No code changed.
+
+Status: done
+
+Reviewed by: the read-only subagents (unities:validator) that read stage 3 of [6.10-hand-checks-under-machine.md](6.10-hand-checks-under-machine.md), carrying out docs/reviewer.md against the staged diff and this file; none had a finding on this task, and the fourth ran its spec in Chromium and Firefox.

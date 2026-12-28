@@ -1,13 +1,14 @@
 # What only a person can check — hand check
 
 This file is the protocol and the document it runs on, in one, the way
-`undo-check.md` and `format-check.md` are. It collects every check still owed
-by hand as of 2026-12-07: each needs something no Playwright engine has — a
-real clipboard, Firefox as shipped, a document in daily use. What needs a
-screen reader or dictation is not here: it waits for the accessibility phase
-after 1.0 (docs/ROADMAP.md), and sections 5 and 8 say so.
-Everything a keystroke can show is already run by machine in Chromium,
-Firefox and WebKit, and is not repeated here.
+`undo-check.md` and `format-check.md` are. Each check left in it needs
+something no Playwright run has, and says what the machine does already: a
+paste into an application outside the browser, a document of your own, an
+operating system's input method, and the Word file and the PDF looked at.
+
+Everything else that was here is a spec since 2026-12-28
+(tasks/6.10-hand-checks-under-machine.md), or was run by hand and is done. The
+sections keep their numbers, since other files name them.
 
 **Bold** is what you do; *italics* is what should happen. Each section names
 the task file whose open box it closes, so a result can be written there.
@@ -21,192 +22,71 @@ answers `undefined` and prints nothing else.* Throughout, *the console stays
 empty*: a `[model] render diverged from the model` warning is a failure,
 whichever section it came in, and so is any red error.
 
-**File → Open… this file (`tests/fixtures/hand-check.md`).** *It opens.*
-That is itself a check: the paragraph below holds two autolinks that made
-Mandy throw on opening before `573585b`
-(tasks/autolink-literal-text.md).
-
-Two addresses: <http://a.com\\> and <https://example.com/caf%C3%A9/menu>.
-
-Never save over this file. Every section that saves uses File → Save As… to a
-scratch file outside the repository, such as `~/hand-check-scratch.md`, and
-compares it with this one:
-
-```bash
-diff tests/fixtures/hand-check.md ~/hand-check-scratch.md
-```
-
-To start again, File → Reload from disk, and discard.
-
-"Ctrl/Cmd" means Cmd on a Mac and Ctrl elsewhere.
+Never save over this file. "Ctrl/Cmd" means Cmd on a Mac and Ctrl elsewhere.
 
 ## 1. The format bar in real Firefox
 
-Closes the open box in tasks/format-bar-click-away.md. Firefox only.
-
-**In Firefox, File → New document, type `Run npm now.`, double-click `npm`,
-and press Code in the format bar.** *The word becomes a code span and the bar
-stays up over it.*
-
-**Press Code again without reselecting.** *The span is plain text again.*
-
-**Click in the empty margin beside the document.** *The bar goes away.*
+Done by hand on 2026-12-12 (tasks/format-bar-click-away.md).
 
 ## 2. A quote pasted outside a quote
 
-Closes the open box in tasks/1.15-pasted-quote.md. Any browser; say which.
-
-The line before the quote.
-
-> Copy this quote with the line either side of it.
-
-The line after the quote.
-
-A selection that stays inside the quote's own text copies the words and no
-quote, on GitHub and in Mandy alike: the quote is on the clipboard only when
-the selection reaches past it. So both copies below take all three lines.
-
-**Open this file's page on GitHub
-(`https://github.com/erezschatz/Mandy/blob/main/tests/fixtures/hand-check.md`),
-drag from before `The line before` to after `after the quote.` so that the
-three lines above are selected as they show there, and press Ctrl/Cmd+C.**
-Then, back in Mandy: **click at the end of the paragraph below, press Enter,
-and press Ctrl/Cmd+V.** *Three blocks land: the line before, the quote as a
-quote with its bar beside it, and the line after.*
-
-Paste the three lines from GitHub after this paragraph.
-
-**Now select the same three lines at the top of this section in Mandy itself,
-press Ctrl/Cmd+C, click at the end of the paragraph below, press Enter, and
-press Ctrl/Cmd+V.** *The same three blocks land, the middle one a quote.*
-
-Paste the three lines copied in Mandy after this paragraph.
-
-**File → Save As… to the scratch file, then File → Open… the scratch file.**
-*Both pasted quotes still show as quotes.* **Run the `diff` above.** *The
-only lines added are the three lines twice over, with blank lines between
-them, and each time the quote's line starts `> `.*
+Done by hand on 2026-12-14 (tasks/1.15-pasted-quote.md).
 
 ## 3. A quote that opens a list item
 
-Closes the open box in tasks/1.18-quote-opening-an-item.md. Any browser; say
-which. Start from a fresh copy: **File → Reload from disk, and discard.**
+Done by hand on 2026-12-14 (tasks/1.18-quote-opening-an-item.md).
 
-- > one
+## 4. A song pasted into another application
 
-Two paragraphs to copy from GitHub, the first of a pair.
+Closes stage 4's open box in tasks/1.12-blank-lines-kept.md. The rest of the
+section was run by hand on 2026-12-15, and `real-clipboard.spec.mjs` copies
+verses with the keyboard and pastes them into another page. What it cannot
+reach is the system's clipboard and another application's reading of it.
 
-The second paragraph of the pair.
+**In Firefox, File → New document, and type two verses of two lines, pressing
+Shift+Enter between a verse's lines and Enter twice between the verses. Press
+Ctrl/Cmd+A, then Ctrl/Cmd+C, and paste into a plain-text editor such as
+Notepad.** *Each verse's two lines are together, with the gap between the
+verses and nothing after the last line.*
 
-**Click at the end of `one` in the item above, press Enter, and type `two`.**
-*`two` is a new paragraph inside the same quote, inside the item.*
-
-**On this file's GitHub page, select the two paragraphs just below the item
-and press Ctrl/Cmd+C. Back in Mandy, click at the end of `two`, press Enter,
-and press Ctrl/Cmd+V.** *Both paragraphs land inside the quote, inside the
-item.*
-
-**File → Save As… to the scratch file, then File → Open… it.** *Both pasted
-paragraphs are still in the quote.* **Run the `diff`.** *Every added line
-under the item starts with `  >`, or is a blank line between two of them.*
-
-## 4. Blank lines through a real clipboard
-
-Closes stage 4's open box in tasks/1.12-blank-lines-kept.md.
-
-**In Firefox, File → New document, and type three short verses, each two
-lines, pressing Enter twice between verses.** *A gap shows between verses.*
-**Press Ctrl/Cmd+A, then Ctrl/Cmd+C. File → New document again, and press
-Ctrl/Cmd+V.** *The verses land with the same gaps between them, and no gap
-anywhere else.*
-
-**In Chrome, do the same, but paste with Edit → Paste from Mandy's own menu
-rather than Ctrl/Cmd+V.** *The gaps are there too.* Chrome reads the
-clipboard a different way from that menu, and nothing has measured whether
-it keeps the gaps.
-
-**In Firefox, copy the song with Ctrl/Cmd+A and Ctrl/Cmd+C again, and paste
-it into a plain-text editor, then into a mail draft or a Google Docs
-document.** *One blank line between verses in both, and nothing after the
-song's last line in the plain-text editor.*
-
-**Copy a few paragraphs separated by blank lines out of a Word or Google Docs
-document, and paste them into a new document.** *One gap between paragraphs,
-never two.*
-
-**Open your own song document in Firefox, File → Save As… a scratch copy,
-and `diff` the two.** *No difference.*
+**Paste it into a mail draft or a Google Docs document.** *The same, laid out
+that application's way: no blank line inside a verse, and a gap between them.*
 
 ## 5. A screen reader hears a repeated message
 
 Not run here. Moved on 2026-12-14 to the accessibility phase after 1.0, with
-its steps: docs/ROADMAP.md, "Accessibility, taken as a whole". The number is
-kept so that the sections after it keep theirs.
+its steps: docs/ROADMAP.md, "Accessibility, taken as a whole".
 
 ## 6. A document in daily use
 
-Closes the second open box in tasks/markdown-it-15-app.md, and is the real
-check of the typing fixes landed on 2026-12-07 (tasks/typed-dollar-whole-block.md,
-tasks/typed-delimiters-whole-block.md, tasks/autolink-literal-text.md,
-tasks/typed-flanking-marks.md, tasks/digit-after-equation.md,
-tasks/code-span-typed-over.md, tasks/dragged-block-start.md). Last, since it
-is your own file. Any browser; say which.
+Closes the second open box in tasks/markdown-it-15-app.md, and section 10's in
+tasks/write-read-back-check.md. The steps are `daily-document.spec.mjs`'s; the
+documents are yours to name. It copies each to a scratch directory, opens only
+the copy, and deletes it.
 
-**Open a document you use daily that holds a reference link (`[text][label]`)
-and some bold text. Before editing anything, File → Save As… a scratch copy
-and `diff` it against the original.** *No difference.*
+**Run it on one or more documents you use, at least one of them holding a
+reference link (`[text][label]`) and bold text in one paragraph**, by
+full path, several separated by `:`:
 
-**In the scratch copy, edit one paragraph that holds a reference link and
-bold text — add a sentence — and Save.** *The `diff` against the original
-shows that paragraph alone, with only the sentence added.*
+```bash
+cd tests/browser && MANDY_DAILY_DOCS=/path/to/your.md npx playwright test daily-document --project=chromium --project=firefox
+```
 
-**In the same paragraph, or one like it, type in the middle of ordinary
-prose: a price such as `$5`, a backtick, a star, a pair of brackets, and a
-space at the end of a bold word followed by another word. Save, and `diff`.**
-*The paragraph reads on screen exactly as typed, the bold covers both
-words, and the file has a backslash only in front of a character that would
-otherwise have changed what the paragraph says. The space after the bold word
-is written after its closing `**`.*
-
-**If the document holds an autolink (`<https://…>`), type a character into
-the middle of its address, Save, and `diff`.** *The address in the file is
-exactly what you typed, with no backslash added, and any `%`-escapes it had
-are unchanged.*
-
-**In the scratch copy, make a paragraph of two lines — type `p`, press
-Shift+Enter, type `[b]: v` — and a paragraph `q r` below. Select `[b]: v` with the
-mouse, drag it by the selection and drop it just after the `q`. Then type
-`a # x b` as a new paragraph, select `# x`, and drag it after the `q` the
-same way. Save, and `diff`.** *Each dragged piece shows just after the
-`q`, as the same text, so the paragraph reads `q# x[b]: v r`. Nothing
-vanishes and nothing becomes a heading. The file holds that line with no
-backslash in front of the `#` or the `:`, and the `p` line as `p` alone, with
-no backslash or spaces after it.*
+*Every test passes, or is skipped with its reason in the output: the document
+holds no autolink to a web address, or, outside its lists, quotes and tables, no
+paragraph the test can type in (none with text that does not end in an autolink,
+none with two plain words side by side, or none ending in plain text). For one
+document the output says the paragraph edited holds bold text and a reference
+link.* One failure is the test's own: an autolink whose host is written `xn--…`
+(tasks/6.10-hand-checks-under-machine.md). The document opened and saved untouched is the same bytes; a sentence added to a
+paragraph changes that paragraph alone; `$5`, a backtick, a star and brackets
+typed in prose stay what was typed, with no backslash the file does not need;
+ordinary edits, a pasted line among them, raise no "will not reopen as
+it looks" message, and reopen as they looked.
 
 ## 7. An entity in an image's alt text, and an escaped bracket in a label
 
-Closes the hand half of tasks/raw-spelling-alt-and-label.md, whose record
-left it to a real browser without a box. Any browser; say which. Opening this
-file is the first half: before `f91db21` a file holding either line below
-did not open. Start from a fresh copy: **File → Reload from disk, and
-discard.**
-
-An image whose alt holds an entity: ![a &amp; b](u), and a link whose label
-holds an escaped bracket: [z][a\]b] x.
-
-[a\]b]: /u
-
-*The paragraph above shows a broken-image placeholder, then a link `z`.*
-**Hover the link.** *It points at `/u`.*
-
-**Open this file in a text editor, select the paragraph above with its
-definition line, and copy it. Back in Mandy, click at the end of this
-paragraph, press Enter, and choose Insert → Paste markdown.** *The pasted
-paragraph shows the same placeholder and link, and the console stays empty.*
-
-**File → Save As… to the scratch file, and run the `diff`.** *The only added
-lines are the pasted paragraph and its definition, spelled as copied, with
-`&amp;` and `a\]b` as they were.*
+A spec: `raw-spellings.spec.mjs`.
 
 ## 8. Dictating a new line
 
@@ -225,133 +105,51 @@ for tests/fixtures/safari-check.md.
 code here
 ```
 
-**Click at the end of `code here` in the block above, switch to the
-Japanese input method, type `kana`, press Space to convert, and press Enter
-to commit.** *The block shows a converted word after `code here`, and the
-console stays empty.*
+**File → Open… this file (`tests/fixtures/hand-check.md`), click at the end of
+`code here` in the block above, switch to the Japanese input method, type
+`kana`, press Space to convert, and press Enter to commit.** *The block shows a
+converted word after `code here`, and the console stays empty.*
 
-**Switch back, File → Save As… to the scratch file, and run the `diff`.**
+**Switch back, File → Save As… to a scratch file outside the repository, such as
+`~/hand-check-scratch.md`, and run the `diff`:**
+
+```bash
+diff tests/fixtures/hand-check.md ~/hand-check-scratch.md
+```
+
 *The only changed line is `code here`, now followed by that word, inside the
 fence.*
 
 ## 10. The save warning on a document in daily use
 
-Closes the hand half of tasks/write-read-back-check.md's stage 4: the
-warning is driven in Chromium, Firefox and WebKit, but only a real document
-shows whether it stays quiet when nothing is wrong. How a screen reader
-reads this toast, or any other, waits for the accessibility phase after 1.0
-(docs/ROADMAP.md). Any browser; say which. Safari's run waits for
-tests/fixtures/safari-check.md.
+A spec, but for the document: `save-warning.spec.mjs` runs the sequence from
+the join to a clean save, and section 6's command shows the warning quiet on
+yours.
 
-**In the console, run `modelVerifySetEnabled(false)`.** *It answers
-`undefined`.* The verify logs every difference this section makes on purpose;
-with it off, *the console stays empty for the whole section*, and the warning
-works the same either way.
+## 11. The Word file in Word, and the PDF in a viewer
 
-**Open a document you use daily, File → Save As… a scratch copy, and edit the
-scratch copy for a few minutes as you ordinarily would: add sentences,
-delete some, bold a word, add a list item, paste a line from elsewhere.**
-*No message saying "will not reopen as it looks" appears.* If one does, it
-is wanted either way, as a fault the suites miss or as a false alarm: note
-its quoted words, press Show, and send the paragraph it took you to with
-what you had just done.
-
-**Make a new paragraph `See Note.`, select `Note.` and press Ctrl/Cmd+I,
-press → to leave the selection at its end, press Enter, type `Next line`, put the caret at the start of `Next
-line`, press Backspace, and stop typing.** *`Note.` is italic before the
-join. About a second after the Backspace one message appears in the corner:
-"This will not reopen as it looks:" with "See Note.Next line" and a Show
-button. The edit stays as you made it, the italic still drawn.* The join is
-a fault still open (tasks/mark-edge-punctuation.md), which is what makes it a
-reliable way to raise the message.
-
-**Type a few words at the end of that paragraph and stop.** *Still one
-message, not a second.*
-
-**Press Ctrl/Cmd+Z until `Next line` is a paragraph of its own again.** *The
-message goes, about a second after the last undo.*
-
-**Press Ctrl/Cmd+Shift+Z until the paragraphs are joined again, wait for the
-message, then File → Save.** *Beside the "Saved" toast, the message now
-begins "Saved, but this will not reopen as it looks:", and it is the only
-such message.*
-
-**Close the message with its ×, type a word in another paragraph, wait a
-second, then File → Save again.** *The "Saved, but" message is back, though
-you had closed it.*
-
-**Press Ctrl/Cmd+Z until `Next line` is a paragraph of its own, wait until
-the message has gone, File → Save, and `diff` the scratch copy against your
-original.** *No "will not reopen" message is on screen. The `diff` shows only
-the edits you meant to make, and `See Note.` and `Next line` as two
-paragraphs.*
-
-**In the console, run `modelVerifySetEnabled(true)`** if another section
-follows.
-
-## 11. Every export, made from one document
-
-Closes the export pass in tasks/3.1-editing-core-rewrite.md, due since the
-editing core's closing pass: every export made from one document, opened
-where it is meant to be read. The machine half is done. Each export is
-checked at the hand-over in Chromium, Firefox and WebKit
-(tests/browser/exports.spec.mjs), and on 2026-12-09 each was made from
-`tests/fixtures/torture.md` with the real libraries in the three engines,
-the Word file's text read back, and the editable copy opened from disk. What
-is left is what no engine judges: the files in their own apps, a real
-clipboard, a real download. Any browser; say which, and which app opened each
-file.
+Closes the last step of the export pass in tasks/3.1-editing-core-rewrite.md,
+and the open box in tasks/word-export-structure.md. The other exports are
+`exports-opened.spec.mjs`'s: Copy markdown pasted back byte for byte, the HTML
+page and the editable copy opened from disk, no page of the PDF blank.
+`word-export.spec.mjs` reads the Word file's text and structure. What is left
+is how it looks.
 
 Known before you start, and not to report:
 
-- The file's three pictures point at made-up `example.org` addresses, so
-  every export lacks them, and the console may print lines, some of them
-  red, saying they did not load, at opening and at each export: in Safari
-  these can read "due to access control checks" or name a service worker's
-  opaque response, or an uncaught `[object Event]` (docs/older-faults.md).
-  The Word export asks for each of them again and is refused, which prints
-  more red lines for each picture: in Chrome two, "Access to fetch … has been
-  blocked by CORS policy" and "Failed to load resource: net::ERR_FAILED"; in
-  Safari three, "Origin … is not allowed by Access-Control-Allow-Origin",
-  "Failed to load resource: Origin … is not allowed …" and an uncaught
-  "… due to access control checks"; in Firefox one, "Cross-Origin Request
-  Blocked".
-- The PDF export prints its renderer's progress lines, "Starting document
-  clone", "Finished rendering" and others like them, about ten.
-- The PDF is cut into pages at a fixed height, so a page break can run
-  through a line of text, top half on one page and bottom on the next
-  (docs/older-faults.md).
+- The file's three pictures point at made-up `example.org` addresses, so the
+  export lacks them, and the console prints lines, some of them red, saying
+  they did not load.
 - The Word file ends every code block in an empty code line
   (docs/older-faults.md).
 
-**In the console, run `modelVerifySetEnabled(false)`.** *It answers
-`undefined`.* The verify misreads this file's fence inside a list item as a
-difference (docs/older-faults.md); with it off, *the console prints nothing
-in this section but the image lines and the PDF's progress lines above*, and,
-in Firefox, if MathJax first loads during the section, one warning that
-`mathvariant='double-struck'` is deprecated.
+**In the console, run `modelVerifySetEnabled(false)`, then File → Open…
+`tests/fixtures/torture.md`.** The verify misreads this file's fence inside a
+list item as a difference (docs/older-faults.md). Do not save it.
 
-**File → Open… `tests/fixtures/torture.md`.** *It opens on a rule and a
-heading reading "title: The Bexley Valley Survey author: M. Ardenne …", the
-file's front matter, which Mandy does not parse yet, and then the title; the
-three pictures are drawn as broken.* Do not save it.
-
-**Export → Copy markdown, then in a terminal run `pbpaste | diff
-tests/fixtures/torture.md -`** (on Windows or Linux, paste into a plain-text
-file and `diff` that). *It prints nothing: the clipboard holds the file's
-bytes.*
-
-**Export → HTML page…, and open the downloaded `.html` file by
-double-clicking it.** *It opens in the browser as a page with no menu bar,
-and nothing in it is editable. The headings, the quote nested three deep,
-the code in a fixed-width font, the tables' columns aligned as each is
-written (in "2. Sites": left, left, right, centred), display maths drawn
-centred and inline maths drawn as maths, the struck word struck. The `$` in
-`$HOME` and the prices `$40` and `$5` are plain text.*
-
-**Export → PDF…, and open the downloaded `.pdf` in your PDF viewer.** *The
-same document as the HTML page, over several pages, the maths drawn. Its
-text may not be selectable: the PDF is a picture of the page.*
+**Export → PDF…, and page through the downloaded `.pdf` in your PDF viewer.** *The
+whole document is there, from the title to its last line, with the maths drawn.*
+A page break can run through a line of text (docs/older-faults.md).
 
 **Export → Word document…, and open the downloaded `.docx` in Word, Pages or
 LibreOffice.** *Headings are the app's headings and the tables are tables,
@@ -381,16 +179,6 @@ report which of these you see: "it exists" reads with one space, or with none
 or two; and the lines after "breaks here" and after "the same thing" start
 flush, or with a space.* Either is a finding to report, not a failure of the
 step: it settles the question tasks/word-export-structure.md leaves open.
-
-**Export → Editable copy…, and open the downloaded file, whose name ends
-`-editable-` and a number, by double-clicking it.** *It opens from disk, with no server, at the same
-document; its File menu has Open… and Download markdown, and no Save. Its
-console may print a line saying `favicon.svg` was not found, beside the image
-lines.*
-
-**In the editable copy, change one word in a paragraph of plain prose, File → Download
-markdown, and `diff tests/fixtures/torture.md` against the download.** *Only
-that paragraph differs.*
 
 **In the app's console, run `modelVerifySetEnabled(true)`** if another
 section follows.

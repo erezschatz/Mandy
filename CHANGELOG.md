@@ -13439,7 +13439,7 @@ that plan's second stage. No code changed.
 
 Also fills `ee79aea` into the previous entry's header.
 
-## 2026-12-28 — A line break copies as one line break in plain text
+## 2026-12-28 — `1567397` — A line break copies as one line break in plain text
 
 Two lines parted by Shift+Enter, copied and pasted into anything that takes
 plain text, came out with a blank line between them, so a song's verses fell
@@ -13453,3 +13453,23 @@ the first spec that copies with Ctrl/Cmd+C and pastes into another page through
 the engine's own clipboard. `sw.js` is `v1.144`.
 
 Also fills `dd0b26f` into the previous entry's header.
+
+## 2026-12-28 — The open hand checks that a machine can make are specs
+
+Four new specs and two changed ones make most of what
+tests/fixtures/hand-check.md still asked of Erez, in Playwright's Chromium and
+Firefox. `exports-opened` downloads the exports and opens them from disk, pastes
+Copy markdown back byte for byte, and checks each page of the PDF has something
+drawn. `raw-spellings` pastes and saves an entity in an alt text and an escaped
+bracket in a label. `repeated-toast` measures the "×2" on a repeated error in
+both themes. `daily-document` runs the edits asked for on a document in daily use,
+on scratch copies of whichever files are named to it. `drag-move` now drags with
+the mouse, and `save-warning` runs the whole sequence from the join to a clean
+save. tasks/dragged-block-start.md and tasks/4.15-repeated-error-toasts.md are
+done with that.
+
+The hand check keeps five things: a song pasted into another application, a
+document of Erez's own to name, an input method in a code block, the Word file
+seen in Word, and a look through the PDF. No code changed.
+
+Also fills `1567397` into the previous entry's header.

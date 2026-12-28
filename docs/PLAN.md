@@ -49,7 +49,7 @@ up yet rather than tasks.
 - [4.12-newtab](../tasks/4.12-newtab.md) — 4.12 — newTab() is the only path
 - [4.13-tab-switch-position](../tasks/4.13-tab-switch-position.md) — 4.13 — A tab switch always comes back to the top of the document · done
 - [4.14-reload-all](../tasks/4.14-reload-all.md) — 4.14 — Reload all from disk · done
-- [4.15-repeated-error-toasts](../tasks/4.15-repeated-error-toasts.md) — 4.15 — A repeated error is one toast, and names its file · recorded, 1 box open
+- [4.15-repeated-error-toasts](../tasks/4.15-repeated-error-toasts.md) — 4.15 — A repeated error is one toast, and names its file · done
 - [6.1-readme-rewrite](../tasks/6.1-readme-rewrite.md) — 6.1 — Rewrite the README
 - [6.3-single-executable](../tasks/6.3-single-executable.md) — 6.3 — Ship Mandy as a single executable
 - [6.4-open-html](../tasks/6.4-open-html.md) — 6.4 — Open HTML, save markdown
@@ -58,7 +58,7 @@ up yet rather than tasks.
 - [6.7-file-handler](../tasks/6.7-file-handler.md) — 6.7 — Register Mandy as a file handler
 - [6.8-check-pages-under-machine](../tasks/6.8-check-pages-under-machine.md) — 6.8 — The check pages run under a machine · recorded, 3 boxes open
 - [6.9-the-recorded-firefox-failure](../tasks/6.9-the-recorded-firefox-failure.md) — 6.9 — "The one recorded Firefox failure" names no test
-- [6.10-hand-checks-under-machine](../tasks/6.10-hand-checks-under-machine.md) — 6.10 — The hand checks a machine can make · recorded, 2 boxes open
+- [6.10-hand-checks-under-machine](../tasks/6.10-hand-checks-under-machine.md) — 6.10 — The hand checks a machine can make · done
 - [adjacent-lists-merge](../tasks/adjacent-lists-merge.md) — Two lists parted by a paragraph merge when the paragraph is joined away · done
 - [adopt-unities](../tasks/adopt-unities.md) — Adopt the Unities · done
 - [autolink-edited-keeps-address](../tasks/autolink-edited-keeps-address.md) — An edited autolink keeps its old address
@@ -70,7 +70,7 @@ up yet rather than tasks.
 - [code-tab-shifted-by-move](../tasks/code-tab-shifted-by-move.md) — A move outside a quote changes a code line whose indent holds a tab
 - [composition-in-code-block](../tasks/composition-in-code-block.md) — A composition in a code block never reaches the file · recorded, 1 box open
 - [digit-after-equation](../tasks/digit-after-equation.md) — A digit typed straight after an equation keeps the equation · done
-- [dragged-block-start](../tasks/dragged-block-start.md) — A dragged piece of a line lands as the text it was · recorded, 1 box open
+- [dragged-block-start](../tasks/dragged-block-start.md) — A dragged piece of a line lands as the text it was · done
 - [emptied-quote-not-written](../tasks/emptied-quote-not-written.md) — A quote whose only paragraph is emptied is not written
 - [enter-in-loose-item](../tasks/enter-in-loose-item.md) — Enter in a loose item moves its next paragraph out of the list · recorded, 1 box open
 - [entities-open](../tasks/entities-open.md) — A file holding an HTML entity opens · done

@@ -340,11 +340,17 @@ autosaves captured from both cores and checks what they convert to.
 `real-clipboard.spec.mjs` copies and pastes with trusted keys through the
 engine's own clipboard, into another page and back; `copy-gap` reads the copy
 handler's two halves off a built event instead.
-`drag-move.spec.mjs` moves a selection by drag and drop, and is the one spec
-that dispatches its events rather than making them with the mouse. When it was written
-the mouse was tried and nothing moved; tried again on 2026-12-28 it drags in
-Chromium and Firefox, and why the two differ is not known. 6.10's stage 3 gives
-the spec the mouse.
+`drag-move.spec.mjs` moves a selection by drag and drop with the mouse, so
+`dragstart`, `dragover` and `drop` are the engine's. Until 2026-12-28 it built
+those events itself, from a try where the mouse moved nothing; why that try
+differed is not known. WebKit has not run it since.
+`raw-spellings.spec.mjs`, `repeated-toast.spec.mjs` and
+`exports-opened.spec.mjs` make checks that were a person's: an entity and an
+escaped bracket through Paste markdown and a save, the look of a repeated
+error's count in both themes, and the exports downloaded and opened from disk.
+`daily-document.spec.mjs` edits scratch copies of the documents named in
+`MANDY_DAILY_DOCS`, and `torture.md` when none is, which tests the spec and not
+a real document.
 `write-check-cost.spec.mjs` measures nothing for correctness: it times
 `modelVerifyWrite` on the longest fixture in each engine and prints the figures,
 which [tasks/write-read-back-check.md](../../tasks/write-read-back-check.md)
@@ -386,8 +392,7 @@ left is opened as a file or from `front/`, and reports on the page.
 [tests/fixtures/hand-check.md](../../tests/fixtures/hand-check.md) is the
 same hand half as a document, in the form `undo-check.md` set: the protocol
 and the text it runs on in one file, opened in the app itself. It collects
-every check owed by a person as of 2026-12-07, some of which a machine can make
-and 6.10's stage 3 moves, and each section names the task file whose open box it closes.
+what is still a person's, with what the machine does already beside each check, and each section names the task file whose open box it closes.
 Its screen-reader and dictation sections moved on 2026-12-14 to the
 accessibility phase in [docs/ROADMAP.md](../ROADMAP.md), and are stubs.
 
