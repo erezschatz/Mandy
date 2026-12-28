@@ -61,7 +61,7 @@ up yet rather than tasks.
 - [6.10-hand-checks-under-machine](../tasks/6.10-hand-checks-under-machine.md) — 6.10 — The hand checks a machine can make · done
 - [adjacent-lists-merge](../tasks/adjacent-lists-merge.md) — Two lists parted by a paragraph merge when the paragraph is joined away · done
 - [adopt-unities](../tasks/adopt-unities.md) — Adopt the Unities · done
-- [autolink-edited-keeps-address](../tasks/autolink-edited-keeps-address.md) — An edited autolink keeps its old address
+- [autolink-edited-keeps-address](../tasks/autolink-edited-keeps-address.md) — An edited autolink keeps its old address · done
 - [autolink-literal-text](../tasks/autolink-literal-text.md) — Text inside an autolink is read and written literally · done
 - [backslash-ending-a-cell](../tasks/backslash-ending-a-cell.md) — A backslash at the end of a cell escapes the pipe after it
 - [break-made-space-joins-syntax](../tasks/break-made-space-joins-syntax.md) — Text a line break held apart can read as syntax once the break is a space

@@ -13519,7 +13519,7 @@ has for typing. `sw.js` is `v1.147`.
 
 Also fills `5aaea53` into the previous entry's header.
 
-## 2026-12-28 — A long document's PDF is drawn, and Word's inner links land
+## 2026-12-28 — `3ad540a` — A long document's PDF is drawn, and Word's inner links land
 
 Erez exported a manuscript and got a PDF of 72 blank pages. The document was
 drawn on one canvas, and past a canvas's limit Chromium draws nothing and
@@ -13533,3 +13533,16 @@ heading the same link goes to on screen, and one that names no heading is its
 text. The bar beside a quote stands off the words. `sw.js` is `v1.148`.
 
 Also fills `c916da3` into the previous entry's header.
+
+## 2026-12-28 — An edited autolink's address follows its text
+
+Typing in the middle of `<http://x.com/ab>` saved the file right and raised
+“This will not reopen as it looks” all the same: the link on screen kept the
+address it was opened with. It now takes the address its text gives, as the file
+does. Enter inside one leaves each half that is an address a link to what it
+shows, and a half that is none plain text, where it was written in angle brackets
+that read back as text. The warning still comes while an address is unfinished,
+`ann@b.` on the way to `ann@b.com`, and when an escape such as `%20` is typed into
+one, where the file is right but reopens showing a space. `sw.js` is `v1.149`.
+
+Also fills `3ad540a` into the previous entry's header.

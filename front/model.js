@@ -3977,6 +3977,53 @@ function modelElementFor(root, block) {
 }
 
 /**
+ * Give each autolink an edit changed the address its text now has, before it is
+ * drawn: its address is its text, and the tree would otherwise keep the one it
+ * was read with (tasks/autolink-edited-keeps-address.md).
+ *
+ * It stays an autolink whatever is typed, since a half-typed address is on its
+ * way to another (`ann@b.`); while the parser reads none, the last one holds and
+ * the save warning says so. Only a part cut off by Enter (`cut`), which nobody
+ * is typing, becomes the text it shows where it is no address.
+ */
+function modelFollowAutolinks(block, md) {
+  if (block.source != null) return;
+  for (const child of block.children || []) modelFollowAutolinks(child, md);
+
+  const edited = (node) => node.kind === "link" && node.markup === "autolink" && node.children.length &&
+    node.children.every((child) => child.kind === "text") && node.children.some((child) => child.raw == null);
+  const any = (nodes) => (nodes || []).some((node) => edited(node) || node.cut || any(node.children));
+  if (!any(block.inlines)) return;
+
+  modelUnshare(block);
+  const follow = (nodes) => {
+    for (let i = nodes.length - 1; i >= 0; i--) {
+      const node = nodes[i];
+      // For this render alone: a half with a mark in it is left as it is, and
+      // must not be taken for one just cut when it is typed into later.
+      const cut = node.cut;
+      node.cut = false;
+      if (!edited(node)) {
+        if (node.children) follow(node.children);
+        continue;
+      }
+      const raw = node.children.map((child) => child.raw ?? modelAutolinkText(child, md)).join("");
+      const read = md.parseInline("<" + raw + ">", {})[0].children;
+      if (read.length === 3 && read[0].markup === "autolink") {
+        node.token = modelCloneToken(node.token);
+        node.token.attrSet("href", read[0].attrGet("href"));
+      } else if (cut) {
+        // A `%0A` is held as a line break, which no paragraph's text can.
+        nodes.splice(i, 1, ...node.children.map((child) =>
+          ({ ...child, content: child.content.replace(/[\n\r]/g, " "), raw: null, spelling: null })));
+      }
+    }
+  };
+  follow(block.inlines);
+  if (block.inline) block.inline.children = modelInlineTokens(block.inlines);
+}
+
+/**
  * Build the whole document under `root`.
  *
  * **It tells the outline rather than letting it infer.** `scheduleOutline`
@@ -3996,6 +4043,7 @@ function modelElementFor(root, block) {
 function modelRender(root, doc, md, selection = null) {
   const env = {};
   root.innerHTML = "";
+  for (const block of doc.blocks) modelFollowAutolinks(block, md);
   for (const block of doc.blocks) modelBuildBlock(root, block, md, env);
   if (!root.firstChild) {
     const paragraph = root.ownerDocument.createElement("p");
@@ -4031,6 +4079,7 @@ function modelRerenderBlock(root, block, md, selection = null, env = {}) {
   while (owner && !(el = modelElementFor(root, owner))) owner = owner.parent;
   if (!el) return null;
 
+  modelFollowAutolinks(owner, md);
   const parent = el.parentNode;
   const anchor = el.nextSibling;
   parent.removeChild(el);
@@ -8158,8 +8207,12 @@ function modelPruneJoining(doc, block, keep = null) {
  * offset is an integer and the two branches above catch every case. The third
  * branch is there because a leaf that somehow reached it should go whole to one
  * side rather than be torn in half.
+ *
+ * `ended` says the two halves are to stand apart, as Enter leaves them: an
+ * autolink it cuts is marked, for `modelFollowAutolinks`. A paste splits a tree
+ * to put something between, and its halves stay links.
  */
-function modelInlineSplit(nodes, offset) {
+function modelInlineSplit(nodes, offset, ended = false) {
   const head = [];
   const tail = [];
   let seen = 0;
@@ -8170,8 +8223,9 @@ function modelInlineSplit(nodes, offset) {
     } else if (seen + length <= offset) {
       head.push(node);
     } else if (node.children) {
-      const inner = modelInlineSplit(node.children, offset - seen);
+      const inner = modelInlineSplit(node.children, offset - seen, ended);
       node.children = inner.head;
+      if (ended && node.markup === "autolink") node.cut = true;
       head.push(node);
       tail.push(Object.assign({}, node, { children: inner.tail }));
     } else if (node.kind === "text" || node.kind === "code-span") {
@@ -8272,7 +8326,7 @@ function modelSplitLeaf(doc, block, offset, trim = true) {
   modelUnshare(block);
   if (!block.inlines) return null;
   const extra = modelBlockExtra(block);
-  const cut = modelInlineSplit(block.inlines, offset);
+  const cut = modelInlineSplit(block.inlines, offset, trim);
   block.inlines = trim ? modelInlineTrimEdge(cut.head, 1, true) : cut.head;
   if (block.inline) block.inline.children = modelInlineTokens(block.inlines);
   const fresh = modelLeafLike(doc, block, trim ? modelInlineTrimEdge(cut.tail, -1, true) : cut.tail);
@@ -8393,7 +8447,7 @@ function modelInsertBreak(block, offset, spelling = "  ") {
   if (modelIsAtxHeading(block)) return null;
   modelUnshare(block);
   if (!block.inlines) return null;
-  const cut = modelInlineSplit(block.inlines, offset);
+  const cut = modelInlineSplit(block.inlines, offset, true);
   const node = {
     kind: "hardbreak",
     content: "",

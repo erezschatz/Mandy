@@ -64,13 +64,6 @@ const href = (leaf) => (leaf.tag || "").split("|")[1] || "";
 const sameAt = (report) => report.want.char === report.got.char;
 const marksOf = (leaf) => (leaf.tag || "").split("|")[0].replace(/s/g, "");
 const depth = (leaf) => (leaf.chain.match(/item#/g) || []).length;
-// A link read back from an autolink: its address is its text, decoded, with a
-// `mailto:` for an address.
-const autolinked = (leaf) => {
-  let address = href(leaf).replace(/^mailto:/, "");
-  try { address = decodeURI(address); } catch { /* left as it is */ }
-  return address !== "" && leaf.text.includes(address);
-};
 const KNOWN = [
   {
     // A run of spaces the re-wrap breaks at is written as one.
@@ -127,17 +120,22 @@ const KNOWN = [
       [...marksOf(r.got)].every((m) => marksOf(r.want).includes(m)),
   },
   {
-    // An autolink whose text is edited — typed into, or cut by Enter, a
-    // deletion or a drag — keeps its old address in the tree, and the file
-    // reads the address back from the text; a part cut off is written in angle
-    // brackets it cannot be read in.
+    // An autolink whose text is no address, by a character taken out or put in,
+    // a part dropped or pasted into, or a mark over part of it: it stays one on
+    // screen, and the file reads the angle brackets as text.
     task: "tasks/autolink-edited-keeps-address.md",
     pins: [
-      ["x <https://a.com/menu> y\n", [{ kind: "enter", leaf: 0, from: 0.75 }]],
-      ["x <http://x.com/ab> y\n", [{ kind: "type", leaf: 0, from: 0.6, text: "a" }]],
+      ["x <http://x.com/ab> y\n", [{ kind: "delete", leaf: 0, from: 0.34, span: 0.05 }]],
+      ["x <ann@b.org> y\n", [{ kind: "type", leaf: 0, from: 0.5, text: " " }]],
     ],
-    match: (r) => r.at !== null && href(r.want) !== "" &&
-      (sameAt(r) && autolinked(r.got) && href(r.want) !== href(r.got) || r.got.char === "<"),
+    match: (r) => r.at !== null && href(r.want) !== "" && r.got.char === "<",
+  },
+  {
+    // An escape typed into an autolink is written as typed, goes where it says,
+    // and reads back showing the character it stands for.
+    task: "tasks/autolink-edited-keeps-address.md",
+    pin: ["x <http://x.com/ab> y\n", [{ kind: "type", leaf: 0, from: 0.8, text: "%20" }]],
+    match: (r) => r.at !== null && r.want.char === "%" && href(r.want) !== "" && href(r.want) === href(r.got),
   },
   {
     // Two code spans left touching are written as one run of backticks.
@@ -479,6 +477,81 @@ export default function run(check) {
   const after = typed.scope.modelDocumentMarkdown(typed.scope.modelCurrentDocument(), typed.md, 0);
   check("a `$x$` typed becomes an equation when the next edit moves the caret, through `selectionchange`",
     before === "hello \\$x$ world\n\nnext\n" && after === "hello $x$ world\n\nnextz\n");
+  // An edited autolink's address follows its text, and it stays a link whatever
+  // is typed (tasks/autolink-edited-keeps-address.md), one key at a time: what
+  // is drawn and written after the last, and after which keys the file does not
+  // read back as the tree, counted from 0. `at` is the caret's place in the
+  // first block, `<` a Backspace and `\n` Enter.
+  for (const [label, src, at, keys, drawn, want, warned = []] of [
+    ["typed into", "x <http://x.com/ab> y\n", 12, "a", ["http://x.caom/ab"], "x <http://x.caom/ab> y\n"],
+    ["with a space typed in it", "x <http://x.com/ab> y\n", 16, " ", ["http://x.com/a%20b"], "x <http://x.com/a%20b> y\n"],
+    ["holding a space, a letter beside it replaced", "x <http://x.com/a%20b> y\n", 18, "<c", ["http://x.com/a%20c"], "x <http://x.com/a%20c> y\n"],
+    ["with an escape typed, which `<…>` shows decoded", "x <http://x.com/ab> y\n", 16, "%20", ["http://x.com/a%20b"], "x <http://x.com/a%20b> y\n", [1, 2]],
+    ["with an escape typed and taken out", "x <http://x.com/ab> y\n", 16, "%20<<<", ["http://x.com/ab"], "x <http://x.com/ab> y\n", [1, 2, 3]],
+    ["to an email, its ending typed over", "x <ann@b.org> y\n", 11, "<<<com", ["mailto:ann@b.com"], "x <ann@b.com> y\n", [2]],
+    ["to an email, its `@` taken out and typed again", "x <ann@b.org> y\n", 6, "<@", ["mailto:ann@b.org"], "x <ann@b.org> y\n", [0]],
+    ["with its scheme typed over", "x <http://x.com/ab> y\n", 6, "<<<ttp", ["http://x.com/ab"], "x <http://x.com/ab> y\n", [2]],
+    ["cut by Enter, whose second half is no address", "x <https://a.com/menu> y\n", 17, "\n",
+      ["https://a.com/m"], "x <https://a.com/m>\n\nenu y\n"],
+    ["cut by Enter before a line break it holds", "x <mailto:a@b.org?body=one%0Atwo> y\n", 11, "\n",
+      ["mailto:a@"], "x <mailto:a@>\n\nb.org?body=one two y\n"],
+    ["never, a link whose text is an address", "x [http://a.com](http://b.com) y\n", 14, "q", ["http://b.com"], "x [http://a.comq](http://b.com) y\n"],
+  ]) {
+    const p = page(src);
+    let caret = at;
+    const apart = [];
+    for (const [i, key] of [...keys].entries()) {
+      const now = p.scope.modelInlineText(p.scope.modelFlatten(p.scope.modelCurrentDocument()).find((b) => b.inlines).inlines).length;
+      const edit = key === "<" ? { kind: "delete", leaf: 0 } : key === "\n" ? { kind: "enter", leaf: 0 } : { kind: "type", leaf: 0, text: key };
+      edit.from = (caret + 0.5) / (now + 1);
+      apply(p, edit);
+      caret += key === "<" ? -1 : 1;
+      if (judge(p, edit)) apart.push(i);
+    }
+    const out = p.scope.modelDocumentMarkdown(p.scope.modelCurrentDocument(), p.md, 0);
+    const links = [...p.editor.querySelectorAll("a")].map((a) => a.getAttribute("href"));
+    check(`an autolink ${label}, is written as it is drawn: ${JSON.stringify(links)} ${JSON.stringify(out)}`,
+      JSON.stringify(apart) === JSON.stringify(warned) && JSON.stringify(links) === JSON.stringify(drawn) && out === want);
+  }
+  // A word pasted into one splits it to go between, and is not Enter: neither
+  // half is quietly made text, so the save warning comes.
+  for (const [src, from, to, text] of [
+    ["x <http://x.com/my-file> y\n", 19, 19, "new"],
+    ["x <http://x.com/my-file> y\n", 19, 21, "new"],
+    ["x <ann@b.org> y\n", 5, 5, "q"],
+  ]) {
+    const p = page(src);
+    const block = p.scope.modelFlatten(p.scope.modelCurrentDocument()).find((b) => b.inlines);
+    const [a, b] = [from, to].map((at) => p.scope.modelDomPosition(p.editor, block, at));
+    const r = p.document.createRange();
+    r.setStart(a.node, a.offset);
+    r.setEnd(b.node, b.offset);
+    p.document.selection.removeAllRanges();
+    p.document.selection.addRange(r);
+    p.document.dispatchEvent(new Event("selectionchange", {}));
+    p.editor.dispatchEvent(new Event("paste", { clipboardData: { getData: (type) => type === "text/plain" ? text : "" } }));
+    const links = [...p.editor.querySelectorAll("a")].map((a) => a.textContent);
+    const found = p.scope.modelVerifyWrite(p.scope.modelCurrentDocument(), p.md, p.scope.modelDocumentMarkdown(p.scope.modelCurrentDocument(), p.md, 0));
+    check(`${JSON.stringify(text)} pasted into ${src.trim()} leaves both halves links and warns: ${JSON.stringify(links)}`,
+      links.length === 2 && !!found);
+  }
+  // What Enter leaves on a half is for that render alone, also where a mark in
+  // the half has it passed over: typing later never makes it text.
+  {
+    const p = page("x <ann@bcd.org> y\n");
+    const length = () => p.scope.modelInlineText(p.scope.modelFlatten(p.scope.modelCurrentDocument()).find((b) => b.inlines).inlines).length;
+    const does = (kind, at, more = {}) => apply(p, { kind, leaf: 0, from: (at + 0.5) / (length() + 1), ...more });
+    const bold = () => does("format", 2, { span: 0.1 / length(), mark: "strong" });
+    bold();
+    does("enter", 9);
+    does("delete", 6);
+    bold();
+    does("type", 5, { text: "x" });
+    does("type", 6, { text: "@" });
+    const out = p.scope.modelDocumentMarkdown(p.scope.modelCurrentDocument(), p.md, 0);
+    check(`a half cut by Enter with bold in it is a link after the bold is gone: ${JSON.stringify(out)}`,
+      out === "x <annx@bcd>\n\n.org y\n" && p.editor.querySelectorAll("a").length === 1);
+  }
   // Shift+Enter over a selection whose deletion lands the caret in an ATX
   // heading deletes it and makes no break (tasks/paragraph-joined-into-heading.md).
   {

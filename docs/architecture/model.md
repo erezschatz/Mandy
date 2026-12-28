@@ -440,6 +440,14 @@ The decisions in its structure:
   tasks/autolink-literal-text.md: text typed so that the address can no
   longer be an autolink at all — into its scheme, or a character an email
   address cannot hold.
+- **An edited autolink's address follows its text** (`modelFollowAutolinks`,
+  first thing in `modelRender` and `modelRerenderBlock`): the address is the one
+  the parser reads from what a save would write. The link is never taken away
+  for what is typed, since an address is typed a key at a time through states
+  that are none; until the parser reads one again the last address holds.
+  Enter and Shift+Enter mark both halves of an autolink they cut (`cut`), and a
+  half that is no address becomes the text it shows. A paste or a drop splits one
+  unmarked, so its halves stay links, and the save warns where one is no address.
 - **Re-wrapping is applied to one block.** `modelEmitLeaf` takes a width and
   hands each over-long composed line to `wrapMarkdownLine` — **with the
   prefixes it recorded at parse rather than letting the wrapper read them back

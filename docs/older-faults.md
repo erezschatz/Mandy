@@ -53,3 +53,9 @@ in that task's Context, and are not repeated here.
 - 2026-12-28, [export-long-documents.md](../tasks/export-long-documents.md): in the PDF, some thin rules come out in a different shade from one export to the next.
 - 2026-12-28, [export-long-documents.md](../tasks/export-long-documents.md): in a PDF made in Firefox, a link after large pictures can be clicked only too high up, often on an earlier page.
 - 2026-12-28, [export-long-documents.md](../tasks/export-long-documents.md): a PDF made while pictures are still loading loses the document's end, and says it was saved.
+- 2026-12-28, [autolink-edited-keeps-address.md](../tasks/autolink-edited-keeps-address.md): an autolink with part of it made bold, italic or struck is written with the marks inside `<…>`, where they read as text, and keeps its old address when typed into; the save warning comes up.
+- 2026-12-28, [autolink-edited-keeps-address.md](../tasks/autolink-edited-keeps-address.md): words typed straight after an autolink go into its address, as do words typed before one that opens a block.
+- 2026-12-28, [autolink-edited-keeps-address.md](../tasks/autolink-edited-keeps-address.md): Enter inside an autolink, then Backspace, does not give the link back.
+- 2026-12-28, [autolink-edited-keeps-address.md](../tasks/autolink-edited-keeps-address.md): a word pasted or dropped into an autolink cuts it in two around the word, where typed it goes into the address; the save warning comes up where a half is no address.
+- 2026-12-28, [autolink-edited-keeps-address.md](../tasks/autolink-edited-keeps-address.md): part of an autolink dragged elsewhere lands in angle brackets that show as text, `z<enu>z`.
+- 2026-12-28, [autolink-edited-keeps-address.md](../tasks/autolink-edited-keeps-address.md): Enter over a selection that takes one end of an autolink leaves the rest, where it is no address, a link to its old address in angle brackets; the save warning comes up.

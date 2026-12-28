@@ -2759,3 +2759,34 @@ error when it is clicked.
 **Why** — it goes nowhere on screen either.
 
 Source: [tasks/export-long-documents.md](../tasks/export-long-documents.md)
+
+## D184 · 2026-12-28 · Typing never takes an autolink away
+
+**Decision** — an autolink stays one on screen whatever its text, and where the
+parser reads no address the last one holds and the save warning says so.
+**Rejected** — making it plain text, or a written-out link for a typed `%20`, the
+moment it stops reading back, built twice and put aside: a correction passes
+through such states, and each guess at which were final lost or cut a link
+without a warning.
+**Why** — a warning over an unfinished address is true, and goes when it is
+finished; a link lost silently is not seen. Chosen by Erez.
+
+Source: [tasks/autolink-edited-keeps-address.md](../tasks/autolink-edited-keeps-address.md)
+
+## D185 · 2026-12-28 · An edited autolink warns only where the file reopens otherwise
+
+**Decision** — where the link on screen and the one in the file are the same, no
+warning comes, though the edit may not be what was meant. That is words typed at
+an autolink's edge where what they make is still an address, as before an email
+(`<Email%20ann@b.org>`) and after a web address
+(`<http://x.com/ab%20or%20call>`), and not the other way round; a word pasted over the end of one, which lands
+after the link (`<http://x.com/my->new`), or anywhere both halves are addresses;
+and Enter inside one, then Backspace.
+**Rejected** — keeping the old address in those so that they warn, as they did:
+the warning says the file will not reopen as it looks, and it will.
+**Why** — the screen shows what the file holds. The file is written as before in
+each, but that a half Enter left as no address stays plain text after the
+Backspace, where it had angle brackets. Where the words land is the fault, and an
+older one.
+
+Source: [tasks/autolink-edited-keeps-address.md](../tasks/autolink-edited-keeps-address.md)

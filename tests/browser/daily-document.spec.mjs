@@ -35,7 +35,7 @@ const warnings = (page) => page.locator(".notify-toast").filter({ hasText: "will
 test.afterEach(async ({ page }, info) => {
   // The warning comes at the autosave's pause, a second after the last edit.
   await page.waitForTimeout(1600);
-  await expect(warnings(page)).toHaveCount(info.knownWarning ? 1 : 0);
+  await expect(warnings(page)).toHaveCount(0);
   expect(info.problems, "console errors").toEqual([]);
 });
 
@@ -260,10 +260,6 @@ for (const source of DOCUMENTS) {
       }, before);
       skipIf(source, address === null, "the document holds no autolink to a web address");
       expect(typeof address, `the autolink is on screen: ${JSON.stringify(address)}`).toBe("string");
-      // The file is right and the app warns all the same, since the link keeps
-      // its old address: tasks/autolink-edited-keeps-address.md. Its fix takes
-      // this line off.
-      info.knownWarning = true;
       await page.keyboard.type("q");
       const at = address.indexOf("//") + 3;
       const edited = address.slice(0, at) + "q" + address.slice(at);
