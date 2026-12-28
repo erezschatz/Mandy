@@ -574,7 +574,9 @@ over the fixtures (stage 3; see [tests.md](tests.md)).
 differs and no further, since everything before it reads back right and
 nothing after it is known once a merge or a split has put the two out of
 step; and it takes a paragraph drawn tight and one drawn loose as the same,
-since list spacing alone raises no message. `pass` lets the caller walk on
+since list spacing alone raises no message. Nor does what a code block cannot
+show or hold: the last newline of its body, and blank lines at an indented
+one's edge. `pass` lets the caller walk on
 past a pair — the warning passes a paragraph whose message the user closed —
 and is asked only where the pair is in step: in one container chain, with
 the pair after it reading back whole, or both sequences ending there, or the
@@ -743,7 +745,11 @@ block with no inline tree:
   a quote, and inside a list, which holds no gap, the zero-byte rule holds.
 - **The list rules are model rules**, with no engine in them — Enter and
   Backspace on an empty item, and outdenting one. **Tab is bound on `keydown`**,
-  since that is where Tab arrives; it is not an `inputType`.
+  since that is where Tab arrives; it is not an `inputType`. In a code block
+  outside a list it indents (`modelIndentSource`), and Shift+Tab leaves the
+  editor once there is no indent to take, so a keyboard is never held there.
+  Anywhere else Tab leaves, passing over the code blocks that scroll, which
+  Chromium and Firefox make stops of (`modelInputPassScrollers`).
 - **The indent is absolute**, so an outdent shifts every marker and
   continuation indent beneath the item it moves — and a follower that comes
   across with it does not move at all, because it goes out one level and down
@@ -840,7 +846,15 @@ block with no inline tree:
   changed must not re-emit its *old* bytes. The parser's own `content` is
   updated alongside, because that is what markdown-it's fence rule renders
   from. A gap renders to nothing and an `html_block`'s text is not its source,
-  so neither is edited.
+  so neither is edited. **A line the edit did not touch is written as its own
+  bytes**, matched from the block's start above the edit and from its end below;
+  one it did keeps the prefix the file gave it, its quote's `>` and its indent.
+  Where the code starts inside a tab that prefix is its columns, as spaces
+  (`modelSplitTabPrefix`). A line the edit made, or a blank one, whose bytes do
+  not say, takes its neighbour's, then the opening fence's, then the last the
+  block had (`sourcePrefix`). **A blank line at an indented code block's edge is not
+  written**, since the file cannot hold one there: `sourceUnwritten` counts those
+  left out at its start, and the save warning passes over them.
 - **`modelEnsureBlock` keeps somewhere for the caret to go.** A table as the
   last block would leave nowhere below it, so an empty paragraph is kept after
   one — free, because of the fold above — and nothing a key does in a cell

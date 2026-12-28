@@ -50,8 +50,9 @@ same in words.
 - **Ctrl+Y** or **Ctrl+Shift+Z** (Cmd+Shift+Z on Mac) — Redo
 - **Ctrl+Tab** / **Ctrl+Shift+Tab** (Ctrl on Mac too) — Next or previous tab,
   and **Ctrl+1**–**9** picks one by position, **Ctrl+9** being the last.
-- **Tab** / **Shift+Tab** — Indent or unindent a bullet. Only inside a list;
-  anywhere else Tab moves focus as usual.
+- **Tab** / **Shift+Tab** — Indent or unindent a bullet, or a line of code.
+  Shift+Tab with nothing left to unindent in code, and Tab anywhere else in the
+  text, move focus as usual.
 - **Ctrl+Click** (Cmd+Click on Mac) — Follow a link, or jump to a heading it
   points at. A plain click still puts the caret in the text, so link text stays
   editable.

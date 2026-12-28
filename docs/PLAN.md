@@ -66,6 +66,7 @@ up yet rather than tasks.
 - [backslash-ending-a-cell](../tasks/backslash-ending-a-cell.md) — A backslash at the end of a cell escapes the pipe after it
 - [break-made-space-joins-syntax](../tasks/break-made-space-joins-syntax.md) — Text a line break held apart can read as syntax once the break is a space
 - [claude-md-split](../tasks/claude-md-split.md) — CLAUDE.md split into a core and docs/architecture/ · done
+- [code-block-lines-and-tab](../tasks/code-block-lines-and-tab.md) — A line typed in a code block leaves it, and Tab leaps to the next one · done
 - [code-span-typed-over](../tasks/code-span-typed-over.md) — Text typed over a code span stays code · done
 - [code-tab-shifted-by-move](../tasks/code-tab-shifted-by-move.md) — A move outside a quote changes a code line whose indent holds a tab
 - [composition-in-code-block](../tasks/composition-in-code-block.md) — A composition in a code block never reaches the file · recorded, 1 box open

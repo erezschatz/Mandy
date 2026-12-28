@@ -13454,7 +13454,7 @@ the engine's own clipboard. `sw.js` is `v1.144`.
 
 Also fills `dd0b26f` into the previous entry's header.
 
-## 2026-12-28 — The open hand checks that a machine can make are specs
+## 2026-12-28 — `19af936` — The open hand checks that a machine can make are specs
 
 Four new specs and two changed ones make most of what
 tests/fixtures/hand-check.md still asked of Erez, in Playwright's Chromium and
@@ -13473,3 +13473,22 @@ document of Erez's own to name, an input method in a code block, the Word file
 seen in Word, and a look through the PDF. No code changed.
 
 Also fills `1567397` into the previous entry's header.
+
+## 2026-12-28 — A line typed in a code block stays in it, and Tab indents it
+
+Erez pressed Tab in a code block and was sent to the next one, and the save
+warned that a block would not reopen as it looks. The warning was right. A line
+added to an indented code block was written without its indent, so the file put
+it outside the block, and in a quote or a list item a fence lost its `>` or its
+indent the same way; the first letter in an empty fence there did too. A fence
+nobody closed had its last line written twice. Each line now keeps the prefix
+the file gave it and a new one takes its neighbour's. A blank line at the edge
+of an indented code block, which no file can hold, is left out of the file and
+raises no warning.
+
+Tab in a code block outside a list now indents, with the block's own indent or
+four spaces, at the caret or on each line selected. Shift+Tab takes one off, and
+leaves the editor when there is none. Tab from anywhere else no longer stops at
+the code blocks that scroll. `sw.js` is `v1.145`.
+
+Also fills `19af936` into the previous entry's header.

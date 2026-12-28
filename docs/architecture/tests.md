@@ -234,7 +234,7 @@ They cover the invariants that fail *silently* rather than loudly:
   *replacement* is refused, that a source-bearing block is routed to the source
   space and not the inline one, that the empty-item rules are asked before the
   generic edit, and that Tab is taken from the browser inside a list and left to
-  it outside one. The half neither suite can reach — does an engine actually
+  it in a paragraph. The half neither suite can reach — does an engine actually
   send these, is it actually cancelable, what does a real IME do — is the
   Playwright specs and, for what only a person can do, `front/input-check.html`.
 - **write-fuzz** — the write check

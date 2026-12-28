@@ -4203,9 +4203,15 @@ function modelWriteFirstDifference(doc, md, written, pass = null) {
   const records = modelWriteRecords(doc);
   const got = modelWriteRecords(modelParse(written, md));
   // The key is chain, kind and content joined; a paragraph's kind is the one
-  // that carries `:bare`, so this is the key with the spacing taken out.
-  const spaced = (record) => record &&
-    record.chain + "\u0003" + record.kind.replace(/:bare$/, "") + "\u0003" + record.key.slice(record.chain.length + record.kind.length + 2);
+  // that carries `:bare`, so this is the key with the spacing taken out. An
+  // indented code block cannot hold a blank line at either edge, and losing one
+  // is nothing a reader sees, so those go too.
+  const spaced = (record) => {
+    if (!record) return record;
+    const content = record.key.slice(record.chain.length + record.kind.length + 2);
+    return record.chain + "\u0003" + record.kind.replace(/:bare$/, "") + "\u0003" +
+      (record.kind === "code" ? content.replace(/^([ \t]*\n)+|(\n[ \t]*)+$/g, "") : content);
+  };
   const length = Math.max(records.length, got.length);
   for (let index = 0; index < length; index++) {
     const a = records[index] || null;
@@ -4360,7 +4366,9 @@ const MODEL_WRITE_MARK_LETTER = { strong: "b", em: "i", strike: "s" };
 function modelWriteContent(block) {
   if (!block.inlines) {
     const token = (block.tokens || []).find((t) => t.nesting === 0 && t.type !== "inline");
-    const content = token ? (token.info ? token.info + "\u0001" : "") + token.content : "";
+    // Without the newline that ends it, which a fence cut off by the end of the
+    // file has not got and no one sees.
+    const content = token ? (token.info ? token.info + "\u0001" : "") + token.content.replace(/\n$/, "") : "";
     return { content, text: content, tags: [] };
   }
   const chars = [];
@@ -9107,6 +9115,14 @@ function modelSourceText(block) {
   return token ? token.content : "";
 }
 
+// The lines of a source-bearing block's body, without the one its closing
+// newline would start.
+function modelSourceBodyLines(body) {
+  const lines = body.split("\n");
+  if (lines[lines.length - 1] === "") lines.pop();
+  return lines;
+}
+
 /**
  * What the file put in front of each of a source-bearing block's body lines.
  *
@@ -9116,20 +9132,46 @@ function modelSourceText(block) {
  * subtraction is the same one the tiler makes — a source line ends with its own
  * content line, and everything before that is the prefix.
  *
- * A line the edit added past the end takes the last prefix recorded, which is
- * `modelEmitLeaf`'s rule for a quote chain one construct along.
+ * **Null for a blank line**, whose bytes stop short of the indent a letter typed
+ * there needs. `modelSourceSplice` fills those in.
  */
-function modelSourcePrefixes(block) {
-  const lines = block.source === null ? [] : block.source.split("\n");
-  const body = modelSourceText(block).split("\n");
-  if (body.length && body[body.length - 1] === "") body.pop();
-  const first = block.kind === "fence" ? 1 : 0;
-  const out = [];
-  for (let i = 0; i < body.length; i += 1) {
-    const line = lines[first + i];
-    out.push(line !== undefined && line.endsWith(body[i]) ? line.slice(0, line.length - body[i].length) : "");
+function modelSourcePrefixes(block, lines) {
+  return modelSourceBodyLines(modelSourceText(block)).map((body, i) => {
+    const line = lines[i];
+    if (body === "" || line === undefined) return null;
+    return line.endsWith(body) ? line.slice(0, line.length - body.length) : modelSplitTabPrefix(line, body);
+  });
+}
+
+// The prefix of a line whose code starts inside a tab: `- p`, blank, then
+// `\t\tfoo` is code from column 6, and the second tab runs from 4 to 8. The
+// parser gives the rest of that tab to the code as spaces, so no spelling with
+// the tab in it is the prefix: its columns are, written as spaces.
+function modelSplitTabPrefix(line, body) {
+  for (let i = line.indexOf("\t"); i >= 0; i = line.indexOf("\t", i + 1)) {
+    const rest = line.slice(i + 1);
+    if (!body.endsWith(rest)) continue;
+    const left = body.length - rest.length;
+    if (left < 1 || left > 3 || body.slice(0, left).trim()) continue;
+    let columns = "";
+    for (const c of line.slice(0, i + 1)) columns += c === "\t" ? " ".repeat(4 - columns.length % 4) : c;
+    return columns.slice(0, columns.length - left);
   }
-  return out;
+  return null;
+}
+
+// A prefix as a line further down the same block carries it: a list marker
+// opens its item once, and stands as spaces after that.
+function modelContinuedPrefix(prefix) {
+  return prefix.replace(/[^>\t ]/g, " ");
+}
+
+// The prefix for a line with no neighbour to take one from: the opening
+// fence's, or what the block had when it last held words, or the four spaces
+// that make a block code.
+function modelSourceDefaultPrefix(block, lines) {
+  if (block.kind === "fence") return modelContinuedPrefix(/^[^`~]*/.exec(lines[0] || "")[0]);
+  return block.sourcePrefix ?? "    ";
 }
 
 /**
@@ -9157,21 +9199,114 @@ function modelSourceSplice(block, from, to, text, md) {
   const typed = modelNormaliseTyped(text);
   const next = body.slice(0, start) + typed + body.slice(end);
 
-  const prefixes = modelSourcePrefixes(block);
-  const last = prefixes.length ? prefixes[prefixes.length - 1] : "";
-  const lines = block.source === null ? [] : block.source.split("\n");
-  const head = block.kind === "fence" ? lines.slice(0, 1) : [];
-  const foot = block.kind === "fence" && lines.length > 1 ? lines.slice(-1) : [];
-
-  const bodyLines = next.split("\n");
-  if (bodyLines.length && bodyLines[bodyLines.length - 1] === "") bodyLines.pop();
-  const composed = bodyLines.map((line, i) => (line === "" ? (prefixes[i] ?? last).replace(/[ \t]+$/, "") : (prefixes[i] ?? last) + line));
-
   const token = block.tokens.find((candidate) => candidate.type === "fence" || candidate.type === "code_block");
-  if (token) token.content = next;
+  const written = block.source === null ? [] : block.source.split("\n");
+  const count = (piece) => piece.split("\n").length - 1;
+  const old = modelSourceBodyLines(body);
+  const bodyLines = modelSourceBodyLines(next);
+  const fence = block.kind === "fence";
+  // A fence with a line beyond its body is a closed one. One nobody closed runs
+  // to the end of what holds it, and the blank lines there are its body's to the
+  // parser and the separator's to the file, so they are not written twice.
+  const closed = fence && written.length >= old.length + 2;
+  const head = fence ? written.slice(0, 1) : [];
+  const foot = closed ? written.slice(-1) : [];
+  const beyond = fence && !closed ? old.length + 1 - written.length : 0;
+  // The file's line for each line of the body, by the body's own numbering.
+  const lines = fence ? written.slice(1, written.length - foot.length)
+    : Array(block.sourceUnwritten || 0).fill(undefined).concat(written);
+
+  // **A line the edit did not touch is written as the bytes it was**, found by
+  // its place from the start above the edit and from the end below it. One it
+  // did keeps its prefix, and one it made, or a blank one, takes the nearest
+  // line's above, or else below.
+  const prefixes = modelSourcePrefixes(block, lines);
+  const before = count(body.slice(0, start));
+  const made = count(typed);
+  const gone = count(body.slice(start, end));
+  const was = (i) => (i <= before ? i : i > before + made ? i - made + gone : -1);
+  const kept = bodyLines.map((_, i) => prefixes[was(i)] ?? null);
+  const known = kept.find((prefix) => prefix !== null) ?? prefixes.find((prefix) => prefix !== null);
+  let near = known === undefined ? modelSourceDefaultPrefix(block, written) : modelContinuedPrefix(known);
+  // A blank first line may hold the marker of the item the block opens, which
+  // is written nowhere else.
+  if (!fence && old[0] === "" && bodyLines.length && /[^>\s]/.test(lines[0] || "")) {
+    kept[0] = lines[0].trimEnd() + near.slice(lines[0].trimEnd().length);
+  }
+  const composed = bodyLines.map((line, i) => {
+    const prefix = kept[i] ?? near;
+    near = modelContinuedPrefix(prefix);
+    const same = was(i);
+    if ((i < before || i > before + made) && lines[same] !== undefined) return lines[same];
+    return line === "" ? prefix.replace(/[ \t]+$/, "") : prefix + line;
+  });
+  for (let i = 0; i < beyond && composed.length && !bodyLines[composed.length - 1].trim(); i++) composed.pop();
+  // A code block emptied of words keeps no indent in its bytes to read back.
+  block.sourcePrefix = near;
+
+  // The parser ends a body with a newline, but for a fence the file ends inside.
+  if (token) token.content = next === "" || next.endsWith("\n") ? next : next + "\n";
   modelTouch(block);
+  // A blank line at an indented code block's edge is one the file cannot hold:
+  // written, it is the block's no longer but a gap beside it. So it is left out
+  // until a letter makes it a line, unless it is the first and carries the
+  // marker of the item the block opens.
+  block.sourceUnwritten = 0;
+  if (block.kind === "code" && bodyLines.some((line) => line.trim())) {
+    while (!bodyLines[composed.length - 1].trim()) composed.pop();
+    const lead = /[^>\s]/.test(composed[0]) ? 0 : bodyLines.findIndex((line) => line.trim());
+    composed.splice(0, lead);
+    block.sourceUnwritten = lead;
+  }
   block.source = head.concat(composed, foot).join("\n");
   return start + typed.length;
+}
+
+// One level of a code block's own indentation: a tab where a line starts with
+// one, or its shallowest indent where that is two to four spaces, or four.
+function modelSourceIndent(body) {
+  if (/^\t/m.test(body)) return "\t";
+  const depths = [...body.matchAll(/^( {2,})\S/gm)].map((match) => match[1].length);
+  return " ".repeat(Math.min(4, ...depths));
+}
+
+/**
+ * Tab and Shift+Tab in a source-bearing block: `{ from, to }` for the selection
+ * after, or null when there is nothing to do.
+ *
+ * At a caret, an indent goes in where the caret is. Over a selection, and for
+ * Shift+Tab, it is each line the selection holds, one splice a line from the
+ * last up, so every line keeps its own prefix and no offset still to be read
+ * has moved. A line the selection only reaches the start of is not held.
+ */
+function modelIndentSource(block, from, to, outdent, md) {
+  if (!modelBearsSource(block)) return null;
+  const body = modelSourceText(block);
+  const unit = modelSourceIndent(body);
+  if (from === to && !outdent) {
+    const at = modelSourceSplice(block, from, to, unit, md);
+    return { from: at, to: at };
+  }
+  const starts = [body.lastIndexOf("\n", from - 1) + 1];
+  if (from === 0) starts[0] = 0;
+  for (let i = body.indexOf("\n", starts[0]) + 1; i > 0 && i < to; i = body.indexOf("\n", i) + 1) starts.push(i);
+  const strip = new RegExp(`^(\\t| {1,${unit === "\t" ? 4 : unit.length}})`);
+  const range = { from, to };
+  let changed = false;
+  for (const start of starts.reverse()) {
+    const end = body.indexOf("\n", start);
+    const line = body.slice(start, end < 0 ? body.length : end);
+    const cut = outdent ? (strip.exec(line) || [""])[0].length : 0;
+    const add = outdent || line === "" ? "" : unit;
+    if (!cut && !add) continue;
+    modelSourceSplice(block, start, start + cut, add, md);
+    changed = true;
+    // An end at a line's start stays there, so what was selected stays so.
+    for (const key of ["from", "to"]) {
+      if (range[key] > start) range[key] += add.length - Math.min(cut, range[key] - start);
+    }
+  }
+  return changed ? range : null;
 }
 
 /**

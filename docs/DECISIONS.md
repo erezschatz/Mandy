@@ -2644,3 +2644,47 @@ go in unread.
 does is a false failure. Erez ordered the commit on 2026-12-28, told of it.
 
 Source: [tasks/6.10-hand-checks-under-machine.md](../tasks/6.10-hand-checks-under-machine.md)
+
+## D174 · 2026-12-28 · Tab in a code block outside a list indents it
+
+**Decision** — Tab indents, by a tab where the block has them, else by its
+shallowest indent, four spaces at most. Shift+Tab takes one off and leaves the
+editor when there is none. No code block is a stop for Tab.
+**Rejected** — always a tab character; and the rule as it stood, that outside a
+list Tab only leaves the editor.
+**Why** — Erez chose it on 2026-12-28. A keyboard user still gets out: Shift+Tab
+where there is no indent, and Tab from any paragraph.
+
+Source: [tasks/code-block-lines-and-tab.md](../tasks/code-block-lines-and-tab.md)
+
+## D175 · 2026-12-28 · A blank line at an indented code block's edge is dropped quietly
+
+**Decision** — it stays on screen, is not written, and raises no save warning.
+**Rejected** — warning, which came a second after Enter, before the line had
+been typed; making the block a fence, which rewrites the file's own spelling;
+writing it, which leaves a gap beside the block when the file is reopened.
+**Why** — the file has no way to hold it, and nothing a reader sees is lost.
+
+Source: [tasks/code-block-lines-and-tab.md](../tasks/code-block-lines-and-tab.md)
+
+## D176 · 2026-12-28 · The save check does not compare the last newline of a code body
+
+**Decision** — `modelWriteContent` leaves one final newline out of a code
+block's content, on both sides.
+**Rejected** — keeping the model's body without the newline where the file ends
+inside the fence, which every splice would then have to know about.
+**Why** — a fence the file ends inside has no such newline to read back, so a
+letter typed there warned though the file was right. The cost is that a fence of
+one blank line and an empty one compare as equal; nothing written is different.
+
+Source: [tasks/code-block-lines-and-tab.md](../tasks/code-block-lines-and-tab.md)
+
+## D177 · 2026-12-28 · Typing on the blank lines after an unclosed fence is left
+
+**Decision** — a letter typed on one of them still gains blank lines in the file
+and raises the save warning, and is a line in docs/older-faults.md.
+**Rejected** — taking the lines out of the separator as the body takes them.
+**Why** — the code before was worse there, writing the last line twice, no text
+is lost, and only a fence nobody closed with blank lines after it reaches it.
+
+Source: [tasks/code-block-lines-and-tab.md](../tasks/code-block-lines-and-tab.md)

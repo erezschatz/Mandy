@@ -82,7 +82,7 @@ export default function run(check) {
     modelIsAtomNode, configureMarkdownParser, modelPlaceStops, modelInlineSourceRange, modelDropBlocks,
     modelInlineSplice, modelNormaliseTyped, modelInlineTokens,
     modelInsertParagraph, modelMergeBlocks, modelInsertBreak, modelSplitLeaf,
-    modelIndentItem, modelOutdentItem, modelEmptyItemKey, modelSourceSplice,
+    modelIndentItem, modelOutdentItem, modelEmptyItemKey, modelSourceSplice, modelIndentSource,
     modelSourceText, modelEnsureBlock, modelFlatten, modelIsEmptyBlock,
     modelPruneBlock, modelFillItem, modelItemAncestor, modelBearsSource,
     modelInlineLeaves, modelTrimRendering, modelRendersBare,
@@ -99,7 +99,7 @@ export default function run(check) {
     sniffTableConvention, formatMarkdownTable, modelCellBlocks,
     modelInsertTable, modelTableInsertRow, modelTableDeleteRow, modelTableInsertColumn, modelTableDeleteColumn,
     modelTableAlign, modelTableAlignment, modelTableDelete, modelTableRows, modelTableCellBeside, modelTableCellBelow,
-    modelDocumentMarkdown, modelGapIds, modelVerifyWrite, modelJoinCarry, modelRemoveBlock,
+    modelDocumentMarkdown, modelGapIds, modelVerifyWrite, modelWriteFirstDifference, modelJoinCarry, modelRemoveBlock,
   } = loadSource(
     // markdown-style.js comes first because model.js calls into it: slice 3's
     // step 5 re-wraps an edited block with `wrapMarkdownLine` and reads
@@ -117,7 +117,7 @@ export default function run(check) {
       " modelIsAtomNode, configureMarkdownParser, modelPlaceStops, modelInlineSourceRange, modelDropBlocks," +
       " modelInlineSplice, modelNormaliseTyped, modelInlineTokens," +
       " modelInsertParagraph, modelMergeBlocks, modelInsertBreak, modelSplitLeaf," +
-      " modelIndentItem, modelOutdentItem, modelEmptyItemKey, modelSourceSplice," +
+      " modelIndentItem, modelOutdentItem, modelEmptyItemKey, modelSourceSplice, modelIndentSource," +
       " modelSourceText, modelEnsureBlock, modelFlatten, modelIsEmptyBlock," +
       " modelPruneBlock, modelFillItem, modelItemAncestor, modelBearsSource," +
       " modelInlineLeaves, modelTrimRendering, modelRendersBare," +
@@ -135,7 +135,7 @@ export default function run(check) {
       " sniffTableConvention, formatMarkdownTable, modelCellBlocks," +
       " modelInsertTable, modelTableInsertRow, modelTableDeleteRow, modelTableInsertColumn, modelTableDeleteColumn," +
       " modelTableAlign, modelTableAlignment, modelTableDelete, modelTableRows, modelTableCellBeside, modelTableCellBelow," +
-      " modelDocumentMarkdown, modelGapIds, modelVerifyWrite, modelJoinCarry, modelRemoveBlock };",
+      " modelDocumentMarkdown, modelGapIds, modelVerifyWrite, modelWriteFirstDifference, modelJoinCarry, modelRemoveBlock };",
   );
 
   // The app's own parser configuration, not a bare one: `math` and
@@ -4921,6 +4921,106 @@ export default function run(check) {
     }
     const doc = parse("one\n");
     check("a paragraph is not edited as source", modelSourceSplice(textLeaves(doc)[0], 0, 0, "x", md) === null);
+  }
+
+  {
+    // Lines typed into a code block stay in it, whatever holds it
+    // (tasks/code-block-lines-and-tab.md): each way of adding one, in each kind
+    // of block, is written and read back.
+    const blocks = {
+      "an indented code block": "p\n\n    a\n    b\n\nq\n",
+      "one of a single line": "p\n\n    a\n\nq\n",
+      "one indented by a tab": "p\n\n\ta\n\nq\n",
+      "one in a quote": "> p\n>\n>     a\n>     b\n>\n> q\n",
+      "one in an item": "- p\n\n      a\n\n  q\n",
+      "one opening an item": "-     a\n      b\n",
+      "one with a blank line": "p\n\n    a\n\n    b\n\nq\n",
+      "a fence": "```\na\nb\n```\n",
+      "an empty fence in a quote": "> ```\n> ```\n",
+      "an empty fence in an item": "- p\n\n  ```\n  ```\n",
+      "a fence in a quote with a blank line": "> ```\n> a\n>\n> ```\n",
+      "a fence opening an item": "1. ```\n   a\n   ```\n",
+      "a fence nobody closed": "- ```\n  a\n",
+      "a longer fence with a shorter one in it": "````\n```\n````\n",
+      // Code that starts inside a tab, so no line's bytes end in its content.
+      "one of two tabs in an item": "- p\n\n\t\t{\n\t\t  x\n\t\t}\n",
+      "one of two tabs in a numbered item": "1. p\n\n\t\ta\n\t\tb\n",
+      "one of two tabs in a quote": "> p\n>\n>\t\ta\n",
+      "one of two tabs opening an item": "-\t\ta\n\t\tb\n",
+      "a fence the file ends inside": "```\na",
+      "an empty one": "```",
+      "one in a quote that ends inside it": "> ```\n> a",
+      "a fence nobody closed with blank lines after it": "```\na\n\n\n",
+      "one in an item with a paragraph after": "- ```\n  a\n\nq\n",
+      "one ending in what looks like a closing line": "```\na\n    ```\n",
+      "a closed fence in a file with no last newline": "```\na\n```",
+    };
+    // Each keystroke is `[offset, text]`, null standing for the caret.
+    const ways = {
+      "a letter typed": () => [[0, "x"]],
+      "Enter and a letter at its start": () => [[0, "\n"], [0, "x"]],
+      "Enter twice and a letter after its first line": (body) => [[body.replace(/\n+$/, "").search(/\n|$/), "\n"], [null, "\n"], [null, "x"]],
+      "Enter and a letter at its end": (body) => [[body.replace(/\n+$/, "").length, "\n"], [null, "x"]],
+      "lines put in": (body) => [[body.replace(/\n+$/, "").length, "\nx\n\ny"]],
+    };
+    for (const [name, src] of Object.entries(blocks)) {
+      for (const [way, keys] of Object.entries(ways)) {
+        const doc = parse(src);
+        const block = modelFlatten(doc).find(modelBearsSource);
+        let caret = 0;
+        for (const [at, text] of keys(modelSourceText(block))) {
+          const offset = Math.min(at === null ? caret : at, modelSourceText(block).length);
+          caret = modelSourceSplice(block, offset, offset, text, md);
+        }
+        const out = modelDocumentMarkdown(doc, md);
+        check(`${way} in ${name} reads back (${JSON.stringify(out)})`, modelVerifyWrite(doc, md, out) === null);
+      }
+    }
+    const typed = (src, ...edits) => after(src, (d) => {
+      const block = modelFlatten(d).find(modelBearsSource);
+      for (const [from, to, text] of edits) modelSourceSplice(block, from, to, text, md);
+    });
+    const lines = [
+      ["a line keeps its own prefix when one is added above it", "> ```\n> a\n>b\n> ```\n", [[1, 1, "\nx"]], "> ```\n> a\n> x\n>b\n> ```\n"],
+      ["and when one above it goes", "> ```\n> a\n> b\n>c\n> ```\n", [[1, 3, ""]], "> ```\n> a\n>c\n> ```\n"],
+      ["a code block emptied in a quote and typed in again keeps its place", "> p\n>\n>     a\n", [[0, 1, ""], [0, 0, "x"]], "> p\n>\n>     x\n"],
+      ["a blank line at its end is not written", "    a\n\nq\n", [[1, 1, "\n"]], "    a\n\nq\n"],
+      ["nor one at its start, and the lines after keep their prefixes", "p\n\n    a\n\tb\n", [[0, 0, "\n"], [2, 2, "x"]], "p\n\n    ax\n\tb\n"],
+      ["a short line in two tabs is written once", "- p\n\n\t\tls\n", [[0, 0, "x"]], "- p\n\n      x  ls\n"],
+      ["and the lines beside it keep their tabs", "- p\n\n\t\ta\n\t\tb\n", [[2, 2, "x"]], "- p\n\n        xa\n\t\tb\n"],
+      ["a marker is kept when its line is emptied and typed in", "> -     a\n", [[0, 1, ""], [0, 0, "x"]], "> -     x\n"],
+      ["blank lines after an unclosed fence are not doubled", "- ```\n  a\n\nq\n", [[1, 1, "b"]], "- ```\n  ab\n\nq\n"],
+      ["a fence nobody closed holds each line once", "```\na\n", [[1, 1, "b"]], "```\nab\n"],
+    ];
+    for (const [label, src, edits, want] of lines) {
+      const got = typed(src, ...edits);
+      check(`${label} (${JSON.stringify(got)})`, got === want);
+    }
+    const edge = parse("p\n\n    a\n\nq\n");
+    modelSourceSplice(modelFlatten(edge).find(modelBearsSource), 1, 1, "\n", md);
+    check("a blank line at an indented code block's end raises no save warning",
+      modelWriteFirstDifference(edge, md, modelDocumentMarkdown(edge, md)) === null);
+    const inner = parse("p\n\n    a\n\n    b\n");
+    check("a blank line lost from inside one does",
+      modelWriteFirstDifference(inner, md, "p\n\n    a\n    b\n") !== null);
+
+    const indents = [
+      ["Tab at a caret goes in there", "```\nab\n```\n", 1, 1, false, "```\na    b\n```\n", { from: 5, to: 5 }],
+      ["as a tab where the block has them", "```\na\n\tb\n```\n", 0, 0, false, "```\n\ta\n\tb\n```\n", { from: 1, to: 1 }],
+      ["as two spaces where it has those", "```\na\n  b\n    c\n```\n", 0, 0, false, "```\n  a\n  b\n    c\n```\n", { from: 2, to: 2 }],
+      ["Tab over lines indents each and passes a blank one", "```\na\n\nb\nc\n```\n", 0, 4, false, "```\n    a\n\n    b\nc\n```\n", { from: 0, to: 12 }],
+      ["a line only reached is not indented", "```\na\nb\n```\n", 0, 2, false, "```\n    a\nb\n```\n", { from: 0, to: 6 }],
+      ["Shift+Tab takes one off from anywhere in the line", "```\n        ab\n```\n", 9, 9, true, "```\n    ab\n```\n", { from: 5, to: 5 }],
+      ["a caret inside the indent stops at the line's start", "```\n    ab\n```\n", 2, 2, true, "```\nab\n```\n", { from: 0, to: 0 }],
+      ["a short indent goes whole", "```\n ab\n```\n", 3, 3, true, "```\nab\n```\n", { from: 2, to: 2 }],
+      ["Shift+Tab with none to take does nothing", "```\nab\n```\n", 1, 1, true, "```\nab\n```\n", null],
+      ["in a quote the prefix stays", "> ```\n> a\n> ```\n", 0, 0, false, "> ```\n>     a\n> ```\n", { from: 4, to: 4 }],
+    ];
+    for (const [label, src, from, to, outdent, want, sel] of indents) {
+      let range;
+      const got = after(src, (d) => { range = modelIndentSource(modelFlatten(d).find(modelBearsSource), from, to, outdent, md); });
+      check(`${label} (${JSON.stringify([got, range])})`, got === want && JSON.stringify(range) === JSON.stringify(sel));
+    }
   }
 
   {

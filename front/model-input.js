@@ -1297,9 +1297,10 @@ function modelIndentAtCaret(outdent) {
  * has to be: a keydown is where Tab arrives, and no engine reports it as an
  * editing intention. It is also the shape slice 7's format shortcuts take.
  *
- * **Outside a list Tab keeps its default job of leaving the editor**, which is
- * a keyboard user's only way out and is today's rule kept rather than
- * re-decided.
+ * **Outside a list, a table and a code block Tab keeps its default job of
+ * leaving the editor**, which is a keyboard user's only way out and is today's
+ * rule kept rather than re-decided. In a code block it indents, and Shift+Tab
+ * leaves once there is no indent to take.
  */
 // The last format a key applied: `{ kind, time }`. A `formatBold` or
 // `formatItalic` raised by the same keystroke is then ignored, or the two would
@@ -1364,9 +1365,45 @@ function modelInputKeydown(event) {
     modelInputTableMove("tab", event.shiftKey === true);
     return;
   }
-  if (!at || !modelItemAncestor(at.block)) return;
-  event.preventDefault();
-  modelIndentAtCaret(event.shiftKey === true);
+  if (at && modelItemAncestor(at.block)) {
+    event.preventDefault();
+    modelIndentAtCaret(event.shiftKey === true);
+    return;
+  }
+  if (at && modelInputIndentCode(doc, at, event.shiftKey === true)) event.preventDefault();
+}
+
+// Tab and Shift+Tab in a code block outside a list. Answers false where the key
+// is not the block's — no code block, a selection past its end, or no indent for
+// Shift+Tab to take — and it then leaves the editor, so a keyboard user is never
+// held in one (tasks/code-block-lines-and-tab.md). Chromium ends a triple-click
+// on a block's last line at the start of the block after, which is not past it.
+function modelInputIndentCode(doc, at, outdent) {
+  if (!modelBearsSource(at.block)) return false;
+  let to = at.to || at;
+  if (to.block !== at.block && to.offset === 0 && modelLeafBeside(doc, at.block, 1) === to.block) {
+    to = { block: at.block, offset: modelSourceText(at.block).length };
+  }
+  if (to.block !== at.block) return false;
+  const range = modelIndentSource(at.block, Math.min(at.offset, to.offset), Math.max(at.offset, to.offset), outdent, md);
+  // Tab over blank lines alone indents nothing and is still the block's.
+  if (!range) return !outdent;
+  modelInputShow(doc, at.block, { block: at.block, offset: range.from, to: { block: at.block, offset: range.to } },
+    outdent ? "formatOutdent" : "formatIndent");
+  return true;
+}
+
+// A code block wider than the page scrolls, and Chromium and Firefox make
+// whatever scrolls a stop for Tab, so a Tab leaving the editor landed on the
+// next one, and one coming back from below landed on the last. Taken out of the
+// order for this one key, wherever on the page it is pressed, and put back once
+// the engine has moved the focus: kept, a `tabindex` makes a click on the block
+// take the focus from the editor in Firefox, and is markup in the document.
+function modelInputPassScrollers(event) {
+  if (event.key !== "Tab" || event.defaultPrevented) return;
+  const blocks = [...editor.querySelectorAll("pre")];
+  for (const block of blocks) block.setAttribute("tabindex", "-1");
+  setTimeout(() => { for (const block of blocks) block.removeAttribute("tabindex"); }, 0);
 }
 
 /**
@@ -2347,6 +2384,9 @@ function modelInputInstall(root) {
   root.addEventListener("compositionstart", modelInputCompositionStart);
   root.addEventListener("compositionend", modelInputCompositionEnd);
   root.addEventListener("keydown", modelInputKeydown);
+  // On the document, so it runs after the editor's own and hears a Tab pressed
+  // anywhere.
+  root.ownerDocument.addEventListener("keydown", modelInputPassScrollers);
   root.addEventListener("paste", modelInputPasteEvent);
   root.addEventListener("dragstart", modelInputDragStart);
   root.addEventListener("dragend", modelInputDragEnd);
