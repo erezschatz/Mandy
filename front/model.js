@@ -9262,6 +9262,32 @@ function modelSourceSplice(block, from, to, text, md) {
   return start + typed.length;
 }
 
+/**
+ * Lengthen a fence whose body holds a line that would close it, which text
+ * pasted into it can bring: a fence in a document about markdown. The delimiter
+ * grows to one longer than the longest such line, both ends of it. Any indent
+ * counts, since a tab is worth fewer columns inside an item or a quote: a fence
+ * longer than it need be is right too.
+ */
+function modelFenceOutgrow(block) {
+  const token = block.kind === "fence" && block.tokens.find((candidate) => candidate.type === "fence");
+  if (!token || !token.markup || block.source === null) return;
+  const mark = token.markup[0];
+  const body = modelSourceBodyLines(token.content);
+  let longest = 0;
+  for (const line of body) {
+    const run = line.match(/^[ \t]*(`+|~+)[ \t]*$/);
+    if (run && run[1][0] === mark) longest = Math.max(longest, run[1].length);
+  }
+  if (longest < token.markup.length) return;
+  const grown = mark.repeat(longest + 1);
+  const lines = block.source.split("\n");
+  lines[0] = lines[0].replace(token.markup, grown);
+  if (lines.length >= body.length + 2) lines.push(lines.pop().replace(/[`~]+/, (run) => (run.length > longest ? run : grown)));
+  block.source = lines.join("\n");
+  token.markup = grown;
+}
+
 // One level of a code block's own indentation: a tab where a line starts with
 // one, or its shallowest indent where that is two to four spaces, or four.
 function modelSourceIndent(body) {
@@ -10158,6 +10184,15 @@ function modelInlineSourceRange(block, from, to, md, env) {
   const nodes = modelCloneInlinesInto(block.inlines, new Map());
   const before = modelInlineSplit(nodes, to).head;
   return modelInlineSource(modelInlineSplit(before, from).tail, md, modelDefinesFor(env, md));
+}
+
+// The same range as the text on screen, or null where that would lose
+// something: a mark, a link's address, an equation. What a code block takes,
+// since it would show the escapes and references the source needs.
+function modelInlinePlainRange(block, from, to) {
+  const nodes = modelInlineSplit(modelCloneInlinesInto(block.inlines, new Map()), to).head;
+  const range = modelInlineSplit(nodes, from).tail;
+  return range.every((node) => ["text", "softbreak", "hardbreak"].includes(node.kind)) ? modelInlineText(range) : null;
 }
 
 /**

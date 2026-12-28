@@ -13474,7 +13474,7 @@ seen in Word, and a look through the PDF. No code changed.
 
 Also fills `1567397` into the previous entry's header.
 
-## 2026-12-28 — A line typed in a code block stays in it, and Tab indents it
+## 2026-12-28 — `e266432` — A line typed in a code block stays in it, and Tab indents it
 
 Erez pressed Tab in a code block and was sent to the next one, and the save
 warned that a block would not reopen as it looks. The warning was right. A line
@@ -13492,3 +13492,20 @@ leaves the editor when there is none. Tab from anywhere else no longer stops at
 the code blocks that scroll. `sw.js` is `v1.145`.
 
 Also fills `19af936` into the previous entry's header.
+
+## 2026-12-28 — Text pasted or dropped into a code block goes in
+
+A paste into a code block did nothing, by Ctrl+V or by any of the menu's three,
+because each went in as blocks or as inline text, and a code block holds
+neither. It was worse over a
+selection, which was deleted first, and for a word dragged into code, which was
+taken out of its place first: both were gone from the document while the screen
+still showed them. A code block now takes the clipboard's plain text unparsed,
+and a dragged word as it reads, or as its markdown where it has a format or a
+link to lose. Nothing is taken out of the document while the clipboard has
+nothing to put in, or for a place that cannot take it; a table cell, which drops
+what it cannot hold, is still the exception. A fence that something pasted would
+close, a markdown example with a fence of its own, is lengthened to hold it.
+`sw.js` is `v1.146`.
+
+Also fills `e266432` into the previous entry's header.

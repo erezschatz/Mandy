@@ -2688,3 +2688,39 @@ and raises the save warning, and is a line in docs/older-faults.md.
 is lost, and only a fence nobody closed with blank lines after it reaches it.
 
 Source: [tasks/code-block-lines-and-tab.md](../tasks/code-block-lines-and-tab.md)
+
+## D178 · 2026-12-28 · A code block takes the clipboard's plain text
+
+**Decision** — plain text, nothing parsed or escaped, whichever paste is asked
+for; line endings are made `\n` and a non-breaking space a plain one, as typing
+makes it. Whitespace alone may land nothing, by the rules each paste has
+elsewhere. A clipboard holding only HTML gives the markdown
+that HTML converts to.
+**Rejected** — the HTML's markdown first, as elsewhere, which would put `**` and
+backslashes into code copied from a page; and refusing an HTML-only clipboard.
+**Why** — a code block shows its source, and the plain text is what the reader
+saw when copying.
+
+Source: [tasks/paste-into-code-block.md](../tasks/paste-into-code-block.md)
+
+## D179 · 2026-12-28 · Text dragged into code goes as its markdown where it has any
+
+**Decision** — words alone land as they are on screen; a range holding a format,
+a link, an image or an equation lands as its markdown, `**word**`.
+**Rejected** — the text alone always, as a paste gives; and the markdown always,
+which put the file's backslashes and references into the code.
+**Why** — a drag is a move, so what the text alone leaves out, a link's address
+or an equation, would be gone from the document.
+
+Source: [tasks/paste-into-code-block.md](../tasks/paste-into-code-block.md)
+
+## D180 · 2026-12-28 · A fence is lengthened when what lands would close it
+
+**Decision** — both its delimiters grow to one longer than the longest line in it
+that could close it, whatever its indent, for a paste and a drop (`modelFenceOutgrow`).
+**Rejected** — changing the pasted text; and doing it as one types, where the
+third backtick would change the fence under the caret.
+**Why** — it is how markdown holds a fence in a fence, and a markdown example
+pasted into a code block is an ordinary thing to do.
+
+Source: [tasks/paste-into-code-block.md](../tasks/paste-into-code-block.md)

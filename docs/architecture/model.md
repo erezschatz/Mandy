@@ -933,6 +933,12 @@ engine's behaviour and not this editor's.
   whitespace ends up mid-line where it is ordinary text, and trimming it ran
   two words together. `modelSplitLeaf` takes a `trim` flag, false for this one
   caller; the trim returns on the tail when nothing joined it.
+- **A code block takes the clipboard's plain text, never parsed**, through
+  `modelInputPlainText`, whichever paste is asked for, and `modelFenceOutgrow`
+  lengthens a fence that a landed line would close. What is to land is worked
+  out before the selection is deleted, and a drag is refused before its source
+  is taken out, so a refusal loses nothing. A cell is the exception: it flattens
+  what lands after the deletion, and may be left with nothing.
 - **Plain text is never parsed.** A pasted `*foo*` becomes a text node whose
   `raw` is null, so `modelEmitLeaf` escapes it and it stays literal in the file
   rather than becoming emphasis on the next save. One line is an ordinary

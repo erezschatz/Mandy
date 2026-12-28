@@ -72,6 +72,7 @@ export default async function run(check) {
         // case asked for, so the routing question -- inline tree or source --
         // is the only thing under test here.
         modelBearsSource: () => source,
+        modelFenceOutgrow: () => {},
         modelSourceSplice: (b, from, to, text) => {
           calls.sourceSplice.push({ block: b, from, to, text });
           return splice;
@@ -1118,6 +1119,25 @@ export default async function run(check) {
   }
 
   {
+    // Asked before the source is taken out: a refusal after it lost the text,
+    // with the screen still showing it (tasks/paste-into-code-block.md).
+    const block = { id: 49, inlines: [] };
+    const r = rig({
+      doc: { blocks: [block] }, point: {}, selection: true,
+      range: [here(block, 2), here(block, 6), here({ id: 50, kind: "html_block" }, 0)],
+    });
+    r.api.modelInputDragStart();
+    r.api.modelInputDrop({ clientX: 1, clientY: 1, preventDefault() {}, dataTransfer: { getData: () => "" } });
+    check("a drag onto a block that holds no text is refused with the source left in place",
+      r.calls.splice.length === 0 && r.calls.inserted.length === 0 && r.calls.refused.length === 1);
+
+    let asked = 0;
+    const s = rig({ doc: { blocks: [block] } });
+    s.api.modelInputPaste({ blocks: [block] }, () => { asked += 1; return here(block, 0); }, "", "");
+    check("a paste with nothing to land never reaches the selection it would delete", asked === 0);
+  }
+
+  {
     // **Without a cancelled `dragover` there is no `drop` at all**, and that is
     // the spec rather than a quirk: an element accepts a drop only if something
     // cancels `dragover` over it. The old core never had to, because a
@@ -1613,7 +1633,7 @@ export default async function run(check) {
   {
     const { cells, doc } = tableOf();
     const r = rig({ doc, html: "<h1>T</h1><p>x</p>" });
-    r.api.modelInputPaste(doc, here(cells[1], 1), "<h1>T</h1><p>x</p>", "T\n\nx");
+    r.api.modelInputPaste(doc, () => here(cells[1], 1), "<h1>T</h1><p>x</p>", "T\n\nx");
     check("a paste into a cell is flattened before it lands",
       r.calls.cellBlocks.length === 1 && r.calls.inserted.length === 1 && r.calls.inserted[0].blocks[0].flattened === true);
     const plain = rig({ doc, at: here(cells[1], 1) });
@@ -1621,7 +1641,7 @@ export default async function run(check) {
     check("and plain text pasted into one becomes one line",
       plain.calls.splice.length === 1 && plain.calls.splice[0].text === "two lines" && plain.calls.inserted.length === 0);
     const elsewhere = rig({ doc, html: "<p>x</p>" });
-    elsewhere.api.modelInputPaste(doc, here({ id: 80, kind: "paragraph", inlines: [] }, 0), "<p>x</p>", "x");
+    elsewhere.api.modelInputPaste(doc, () => here({ id: 80, kind: "paragraph", inlines: [] }, 0), "<p>x</p>", "x");
     check("while a paste anywhere else is not flattened", elsewhere.calls.cellBlocks.length === 0 && elsewhere.calls.inserted.length === 1);
   }
 

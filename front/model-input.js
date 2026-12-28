@@ -1700,14 +1700,32 @@ function modelPasteBlocks(doc, html) {
  * core's paste always used. **Plain text is never parsed as
  * markdown** — today's behaviour, and the reason Insert → *Paste markdown* is a
  * separate action: that one is this pipeline without the Turndown step.
+ *
+ * A code block takes the plain text, never parsed. `where` finds the position and
+ * deletes the selection there, so it is asked only once there is something to
+ * land (tasks/paste-into-code-block.md).
  */
-function modelInputPaste(doc, at, html, text, inputType = "insertFromPaste") {
-  if (!at) return false;
+function modelInputPaste(doc, where, html, text, inputType = "insertFromPaste") {
   const blocks = modelPasteBlocks(doc, html) || (text ? modelTextBlocks(doc, md, text) : null);
   if (!blocks || !blocks.length) return false;
+  const at = where();
+  if (!at) return false;
+  if (modelBearsSource(at.block)) {
+    // A clipboard with no plain text has only its HTML's markdown to give.
+    const plain = text || htmlFragmentToMarkdown(sanitisePastedHtml(html));
+    return modelInputPlainText(doc, at, plain, inputType);
+  }
   const landed = modelInputInsertBlocks(doc, at, blocks);
-  if (!landed) return false;
+  if (!landed) return modelInputNotLanded(doc, at, inputType);
   return modelInputRestructure(doc, landed, inputType);
+}
+
+// Content refused where it was to land. The selection it was to replace may be
+// gone by then, which is an edit and is shown as one, or the screen would go on
+// holding text the document has lost.
+function modelInputNotLanded(doc, at, inputType) {
+  if (at.deleted) modelInputRestructure(doc, { block: at.block, offset: at.offset }, inputType);
+  return false;
 }
 
 // Paste, drop, Paste markdown and a drag moving text all land blocks through
@@ -1736,7 +1754,7 @@ function modelInputCollapsed(doc) {
   const span = modelInputSpan({}, doc);
   if (!span || span.collapsed) return at;
   const landed = modelInputDelete(doc, span);
-  return landed ? { block: landed.block, offset: landed.offset } : null;
+  return landed ? { block: landed.block, offset: landed.offset, deleted: true } : null;
 }
 
 function modelInputPasteEvent(event) {
@@ -1745,7 +1763,7 @@ function modelInputPasteEvent(event) {
   event.preventDefault();
   const data = event.clipboardData;
   if (!data) return;
-  modelInputPaste(doc, modelInputCollapsed(doc), data.getData("text/html"), data.getData("text/plain"));
+  modelInputPaste(doc, () => modelInputCollapsed(doc), data.getData("text/html"), data.getData("text/plain"));
 }
 
 /**
@@ -1875,6 +1893,17 @@ function modelInputDrop(event) {
     const env = modelReferenceEnv(doc, md);
     const moved = modelInlineSourceRange(source.from.block, start, end, md, env);
     if (moved === null || !moved.trim()) return;
+    // Asked before the source is taken out, or a refusal would lose it.
+    const intoCode = modelBearsSource(at.block);
+    if (!intoCode && !at.block.inlines) return modelInputRefuseDrop("cannot hold text");
+    if (intoCode) {
+      const plain = modelInlinePlainRange(source.from.block, start, end);
+      if (modelInlineSplice(source.from.block, start, end, "") === null) return;
+      const offset = modelSourceSplice(at.block, at.offset, at.offset, plain ?? moved, md);
+      modelFenceOutgrow(at.block);
+      modelInputRestructure(doc, { block: at.block, offset }, "insertFromDrop");
+      return;
+    }
     // Read back as the inline text it was, never as a block its first
     // characters open — a continuation line's `[b]: v`, a line's middle `# x`
     // — and with its edge spaces where they land mid-line, which is the only
@@ -1899,7 +1928,7 @@ function modelInputDrop(event) {
     return;
   }
 
-  modelInputPaste(doc, at, data.getData("text/html"), data.getData("text/plain"), "insertFromDrop");
+  modelInputPaste(doc, () => at, data.getData("text/html"), data.getData("text/plain"), "insertFromDrop");
 }
 
 // ── The clipboard, reached from the menu ─────────────────────────────────────
@@ -1911,7 +1940,7 @@ function modelInputDrop(event) {
 function modelPasteInto(html, text) {
   const doc = modelCurrentDocument();
   if (!doc) return false;
-  return modelInputPaste(doc, modelInputCollapsed(doc), html, text);
+  return modelInputPaste(doc, () => modelInputCollapsed(doc), html, text);
 }
 
 function modelPastePlain(text) {
@@ -1929,17 +1958,22 @@ function modelPastePlain(text) {
  * One line is an ordinary insertion and must not split anything; several are
  * blocks. `modelInlineSplice` normalises U+00A0 on the way through, which is
  * the same boundary slice 3 put it at. In a cell several lines are one: a
- * cell cannot hold a line break.
+ * cell cannot hold a line break. In a code block they are its lines.
  */
 function modelInputPlainText(doc, at, text, inputType) {
+  if (modelBearsSource(at.block)) {
+    const offset = modelSourceSplice(at.block, at.offset, at.offset, text.replace(/\r\n?/g, "\n"), md);
+    modelFenceOutgrow(at.block);
+    return modelInputShow(doc, at.block, { block: at.block, offset }, inputType);
+  }
   if (at.block.kind === "cell") text = text.replace(/\s*[\r\n]+\s*/g, " ").trim();
   if (!/[\r\n]/.test(text)) {
     const offset = modelInlineSplice(at.block, at.offset, at.offset, text);
-    if (offset === null) return false;
+    if (offset === null) return modelInputNotLanded(doc, at, inputType);
     return modelInputShow(doc, at.block, { block: at.block, offset }, inputType);
   }
   const landed = modelInsertBlocks(doc, at.block, at.offset, modelTextBlocks(doc, md, text));
-  if (!landed) return false;
+  if (!landed) return modelInputNotLanded(doc, at, inputType);
   return modelInputRestructure(doc, landed, inputType);
 }
 
@@ -1993,8 +2027,9 @@ function modelPasteMarkdown(text) {
   if (!doc || !text || !text.trim()) return false;
   const at = modelInputCollapsed(doc);
   if (!at) return false;
+  if (modelBearsSource(at.block)) return modelInputPlainText(doc, at, text, "insertFromPaste");
   const landed = modelInputInsertBlocks(doc, at, modelParse(text, md).blocks);
-  if (!landed) return false;
+  if (!landed) return modelInputNotLanded(doc, at, "insertFromPaste");
   return modelInputRestructure(doc, landed, "insertFromPaste");
 }
 
