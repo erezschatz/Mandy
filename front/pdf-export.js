@@ -71,6 +71,56 @@ async function processImages(element) {
   return warnings;
 }
 
+// How many pages are drawn on one canvas. A browser draws nothing on a canvas
+// past its limit, 65,535 pixels high in today's Chromium and Firefox and lower
+// in others: Chromium made every page white and said nothing, and Firefox made
+// no file (tasks/export-long-documents.md). Twelve pages are some 25,000 pixels, and
+// fewer would lay the document out more times. Even, so a piece is a whole
+// number of CSS pixels at scale 2.
+const PDF_PAGES_AT_ONCE = 12;
+
+// What the two libraries leave in the page: html2pdf an unseen sheet over all of
+// it, which takes every click, for a container laid out and not drawn, as the
+// measuring one is; and html2canvas a frame holding a copy of the document for
+// each piece.
+function clearPDFLeftovers() {
+  document.querySelectorAll(".html2pdf__overlay, .html2canvas-container").forEach((left) => left.remove());
+}
+
+/**
+ * Save `element` as a PDF, drawn a few pages at a time.
+ *
+ * html2pdf draws the document on one canvas and cuts it into pages. Each piece
+ * here is a window onto that same drawing, a whole number of pages tall, and
+ * html2pdf adds its pages to the one file, so where a page ends does not
+ * depend on how many pieces there were. The links are put on with the last
+ * piece, when every page they name is there.
+ */
+async function savePagedPDF(element, options) {
+  const { scale } = options.html2canvas;
+  let worker = html2pdf().set({ ...options, enableLinks: false }).from(element).toContainer();
+  const box = (await worker.get("container")).getBoundingClientRect();
+  const { ratio } = (await worker.get("pageSize")).inner;
+  const width = Math.ceil(box.width);
+  const height = Math.ceil(box.height);
+  // The page's height as html2pdf measures it off the canvas.
+  const piece = (Math.floor(width * scale * ratio) * PDF_PAGES_AT_ONCE) / scale;
+
+  // An empty document is still one page.
+  const pieces = Math.max(1, Math.ceil(height / piece));
+  for (let i = 0; i < pieces; i++) {
+    const y = i * piece;
+    if (i) (await worker.get("pdf")).addPage();
+    worker = worker.set({
+      enableLinks: i === pieces - 1,
+      html2canvas: { ...options.html2canvas, y, width, height: Math.min(piece, height - y) },
+    }).toContainer().toCanvas().toPdf();
+    await worker;
+    clearPDFLeftovers();
+  }
+  await worker.save();
+}
+
 async function generatePDF() {
   try {
     await ensureHtml2Pdf();
@@ -166,12 +216,13 @@ async function generatePDF() {
       jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
     };
 
-    await html2pdf().set(options).from(element).save();
+    await savePagedPDF(element, options);
     return { success: true, filename: filename, warnings: warnings };
   } catch (error) {
     console.error("[PDF] PDF generation failed:", error);
     throw error;
   } finally {
+    clearPDFLeftovers();
     // Always remove the temporary wrapper from DOM
     if (wrapper.parentNode) {
       document.body.removeChild(wrapper);

@@ -845,6 +845,19 @@ function headingAnchors(root, stamp = false) {
   return anchors;
 }
 
+// The heading an inner link names, by `headingAnchors`' slugs, or undefined.
+// markdown-it percent-encodes non-ASCII in the attribute, so decode before
+// matching against a slug that kept its unicode.
+function linkedHeading(href, anchors) {
+  let wanted = href.slice(1);
+  try {
+    wanted = decodeURIComponent(wanted);
+  } catch {
+    // A malformed escape is not worth failing over; match it raw.
+  }
+  return anchors.get(wanted);
+}
+
 // An href out of a document Mandy did not write — a file off disk, or an
 // editable export that arrived by mail. `javascript:` through window.open would
 // run in the app's own origin, next to the file API, so this is an allowlist
@@ -901,15 +914,7 @@ editor.addEventListener("click", (e) => {
   e.preventDefault();
 
   if (href.startsWith("#")) {
-    // markdown-it percent-encodes non-ASCII in the attribute, so decode before
-    // matching against a slug that kept its unicode.
-    let wanted = href.slice(1);
-    try {
-      wanted = decodeURIComponent(wanted);
-    } catch {
-      // A malformed escape is not worth failing over; match it raw.
-    }
-    const target = headingAnchors(editor).get(wanted);
+    const target = linkedHeading(href, headingAnchors(editor));
     if (target) scrollToAnchor(target);
     return;
   }

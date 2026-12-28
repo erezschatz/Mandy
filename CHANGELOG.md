@@ -13510,7 +13510,7 @@ close, a markdown example with a fence of its own, is lengthened to hold it.
 
 Also fills `e266432` into the previous entry's header.
 
-## 2026-12-28 — Text pasted or dropped into an empty list item goes in
+## 2026-12-28 — `c916da3` — Text pasted or dropped into an empty list item goes in
 
 A paste into an empty bullet or numbered item did nothing, by Ctrl+V or by any
 of the menu's three, and a word dragged onto one stayed where it was: an empty
@@ -13518,3 +13518,18 @@ item holds no paragraph for text to land in. It now gets one first, as it always
 has for typing. `sw.js` is `v1.147`.
 
 Also fills `5aaea53` into the previous entry's header.
+
+## 2026-12-28 — A long document's PDF is drawn, and Word's inner links land
+
+Erez exported a manuscript and got a PDF of 72 blank pages. The document was
+drawn on one canvas, and past a canvas's limit Chromium draws nothing and
+raises no error, where Firefox failed and made no file. It is now drawn twelve pages at a time into the one file; a
+short document's pages are the same as before. In Firefox a PDF holding pictures
+was also cut short, and now has its end.
+
+In the Word file a link to a heading was written as a web address, `#1-the-army`,
+with nothing to land on. It is now Word's own inner link, to a bookmark on the
+heading the same link goes to on screen, and one that names no heading is its
+text. The bar beside a quote stands off the words. `sw.js` is `v1.148`.
+
+Also fills `c916da3` into the previous entry's header.

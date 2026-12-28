@@ -122,3 +122,16 @@ Before a broken one ![a picture that will not decode](data:image/png;base64,AAAA
 | top cell | b |
 
 $$z^2$$
+
+## 9. Straße & more
+
+An [inner link](#9-straße-more), a [first twin](#twin), a [second twin](#twin-1)
+and an [equation link](#sum-of-ab).
+
+A [lost link](#nowhere) here.
+
+### Twin
+
+### Twin
+
+### Sum of $a+b$

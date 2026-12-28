@@ -351,6 +351,12 @@ There are two, and they are different deliverables:
   should this code ever meet one, the HTML goes into the model through the paste
   converter.
 
+**The PDF is drawn twelve pages at a time** (`savePagedPDF`): past a
+canvas's limit Chromium draws nothing and says nothing, and Firefox fails, so a
+long document on one canvas came out white or not at all. **A link to a heading is Word's own inner link**, to a
+bookmark on the heading that `linkedHeading` in `app.js` finds for a click too
+(`findDocxInnerLinks` names it, `headingRuns` places it).
+
 The static export, PDF and Word all start from `modelExportClone` in
 `model.js`, which strips the model renderer's block ids, fillers, caret stops
 and `contenteditable` from a copy of the editor. A new document export starts

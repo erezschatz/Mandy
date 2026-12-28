@@ -76,6 +76,7 @@ up yet rather than tasks.
 - [enter-in-loose-item](../tasks/enter-in-loose-item.md) — Enter in a loose item moves its next paragraph out of the list · recorded, 1 box open
 - [entities-open](../tasks/entities-open.md) — A file holding an HTML entity opens · done
 - [export-equations](../tasks/export-equations.md) — Equations in the PDF and Word exports · done
+- [export-long-documents](../tasks/export-long-documents.md) — A long document's PDF is blank, and Word's inner links go nowhere · done
 - [fault-hunt-stop-rule](../tasks/fault-hunt-stop-rule.md) — The fault hunt: a stop rule for readers, and the open tasks sorted · done
 - [firefox-composition-undo](../tasks/firefox-composition-undo.md) — Firefox under Playwright does not undo a committed composition
 - [firefox-range-ends-at-editor](../tasks/firefox-range-ends-at-editor.md) — In Firefox, a selection ending at the end of a paragraph before a list deletes nothing

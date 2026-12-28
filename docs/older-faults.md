@@ -48,3 +48,8 @@ in that task's Context, and are not repeated here.
 - 2026-12-28, [paste-into-empty-item.md](../tasks/paste-into-empty-item.md): a paste over a selection that starts or ends in an empty item and reaches into another does nothing and says nothing; nothing is lost.
 - 2026-12-28, [paste-into-empty-item.md](../tasks/paste-into-empty-item.md): typing over a selection that reaches from one block into another, two paragraphs or two items, does nothing and says nothing; Backspace and a paste over it work.
 - 2026-12-28, [paste-into-empty-item.md](../tasks/paste-into-empty-item.md): two spaces, a line break and a space pasted into an item just emptied write a lone backslash and raise the save warning; an item empty in the file reaches it too since this task.
+- 2026-12-28, [export-long-documents.md](../tasks/export-long-documents.md): in the PDF, a numbered list's numbers from 10 up are cut off at the page's left edge.
+- 2026-12-28, [export-long-documents.md](../tasks/export-long-documents.md): in the PDF, a link to a heading opens the address Mandy is served from, `http://localhost:9130/#…`, rather than the heading's page.
+- 2026-12-28, [export-long-documents.md](../tasks/export-long-documents.md): in the PDF, some thin rules come out in a different shade from one export to the next.
+- 2026-12-28, [export-long-documents.md](../tasks/export-long-documents.md): in a PDF made in Firefox, a link after large pictures can be clicked only too high up, often on an earlier page.
+- 2026-12-28, [export-long-documents.md](../tasks/export-long-documents.md): a PDF made while pictures are still loading loses the document's end, and says it was saved.

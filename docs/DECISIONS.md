@@ -2736,3 +2736,26 @@ given its paragraph.
 empty item does. Nothing a reader sees is lost.
 
 Source: [tasks/paste-into-empty-item.md](../tasks/paste-into-empty-item.md)
+
+## D182 · 2026-12-28 · A PDF is drawn twelve pages at a time
+
+**Decision** — the document is laid out as before and drawn in windows of twelve
+whole pages, each added to the one file.
+**Rejected** — four at a time, which took 45 seconds on the manuscript where
+twelve take about 16, since each window lays the document out again; and a
+smaller scale, which blurs every page and only moves the limit.
+**Why** — twelve pages are some 25,000 pixels high, well inside the 65,535
+Chromium and Firefox drew here, with room for an engine whose limit is lower.
+Safari was not tried.
+
+Source: [tasks/export-long-documents.md](../tasks/export-long-documents.md)
+
+## D183 · 2026-12-28 · An inner link that names no heading is its text in Word
+
+**Decision** — `[Ian Hault](#16-ian-hault)`, with no such heading, is written as
+plain words.
+**Rejected** — a link to a bookmark that is not there, which Word reports as an
+error when it is clicked.
+**Why** — it goes nowhere on screen either.
+
+Source: [tasks/export-long-documents.md](../tasks/export-long-documents.md)

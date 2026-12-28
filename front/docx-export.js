@@ -38,6 +38,40 @@ function isGapOnly(element) {
   return element.childNodes.length === 1 && element.firstChild.nodeName === "BR";
 }
 
+// The document's links to its own headings, each `<a>` to its bookmark's name,
+// and each heading linked to, to the same. Word takes a link inside a document
+// only to a bookmark, whose name starts with a letter and has no hyphen, so a
+// slug cannot be one.
+let docxInnerLinks = new Map();
+let docxBookmarks = new Map();
+
+// Found before the equations become pictures, whose text a slug is made of.
+function findDocxInnerLinks(root) {
+  docxInnerLinks = new Map();
+  docxBookmarks = new Map();
+  const anchors = headingAnchors(root);
+  for (const link of root.querySelectorAll('a[href^="#"]')) {
+    const heading = linkedHeading(link.getAttribute("href"), anchors);
+    if (!heading) continue;
+    if (!docxBookmarks.has(heading)) docxBookmarks.set(heading, `heading_${docxBookmarks.size + 1}`);
+    docxInnerLinks.set(link, docxBookmarks.get(heading));
+  }
+}
+
+function headingRuns(element) {
+  const children = parseInlineContent(element);
+  const name = docxBookmarks.get(element);
+  if (!name) return children;
+  // Not `docx.Bookmark`, which numbers a bookmark with random letters where the
+  // format wants a number.
+  const id = name.replace(/\D/g, "");
+  return [
+    new docx.ImportedXmlComponent("w:bookmarkStart", { "w:id": id, "w:name": name }),
+    ...children,
+    new docx.ImportedXmlComponent("w:bookmarkEnd", { "w:id": id }),
+  ];
+}
+
 // The formats an inline element adds to everything inside it.
 const DOCX_INLINE_FORMATS = {
   strong: { bold: true },
@@ -74,8 +108,13 @@ function parseInlineNodes(nodes, base = {}) {
     }
     if (tagName === "br") return [new docx.TextRun({ ...format, break: 1 })];
     if (tagName === "a" && !inLink) {
+      const inner = (node.getAttribute("href") || "").startsWith("#");
+      const bookmark = docxInnerLinks.get(node);
+      // One that names no heading goes nowhere on screen either.
+      if (inner && !bookmark) return walkChildren(node, format, true);
       const children = walkChildren(node, { ...format, style: "Hyperlink" }, true);
       if (!children.length) return [];
+      if (inner) return [new docx.InternalHyperlink({ children, anchor: bookmark })];
       return [new docx.ExternalHyperlink({ children, link: node.getAttribute("href") || "" })];
     }
     return walkChildren(node, { ...format, ...DOCX_INLINE_FORMATS[tagName] }, inLink);
@@ -254,10 +293,17 @@ function isDisplayEquationOnly(element) {
 // document's own blocks have neither.
 const DOCX_TOP = { indent: 0, border: null };
 
-// The bar down a quote's left side. A function rather than a constant, since
-// `docx` is loaded lazily and is not there when this file is.
+// The bar down a quote's left side, nine points off its text. A function rather
+// than a constant, since `docx` is loaded lazily and is not there when this
+// file is.
 function docxQuoteBorder() {
-  return { left: { style: docx.BorderStyle.SINGLE, size: 24, color: "3498DB" } };
+  return { left: { style: docx.BorderStyle.SINGLE, size: 24, color: "3498DB", space: 9 } };
+}
+
+// How far left of the indent, in twips, the middle of a paragraph's bar is. A
+// table has its left edge there and no space beside its border.
+function docxBarOffset({ size, space }) {
+  return (space + size / 8 / 2) * 20;
 }
 
 // A paragraph at the context's indent, added to any of its own, and with a
@@ -379,7 +425,7 @@ function htmlElementToDocx(element, ctx = DOCX_TOP) {
     case "h1":
       paragraphs.push(
         docxParagraph(ctx, {
-          children: parseInlineContent(element),
+          children: headingRuns(element),
           heading: docx.HeadingLevel.HEADING_1,
           spacing: { before: 400, after: 200 },
         })
@@ -389,7 +435,7 @@ function htmlElementToDocx(element, ctx = DOCX_TOP) {
     case "h2":
       paragraphs.push(
         docxParagraph(ctx, {
-          children: parseInlineContent(element),
+          children: headingRuns(element),
           heading: docx.HeadingLevel.HEADING_2,
           spacing: { before: 300, after: 150 },
         })
@@ -399,7 +445,7 @@ function htmlElementToDocx(element, ctx = DOCX_TOP) {
     case "h3":
       paragraphs.push(
         docxParagraph(ctx, {
-          children: parseInlineContent(element),
+          children: headingRuns(element),
           heading: docx.HeadingLevel.HEADING_3,
           spacing: { before: 250, after: 120 },
         })
@@ -411,7 +457,7 @@ function htmlElementToDocx(element, ctx = DOCX_TOP) {
     case "h6":
       paragraphs.push(
         docxParagraph(ctx, {
-          children: parseInlineContent(element),
+          children: headingRuns(element),
           heading: docx.HeadingLevel[`HEADING_${tagName[1]}`],
           spacing: { before: 200, after: 100 },
         })
@@ -512,7 +558,7 @@ function htmlElementToDocx(element, ctx = DOCX_TOP) {
           new docx.Table({
             rows: tableRows,
             width: { size: 100, type: docx.WidthType.PERCENTAGE },
-            ...(ctx.indent ? { indent: { size: ctx.indent, type: docx.WidthType.DXA } } : {}),
+            ...(ctx.indent ? { indent: { size: ctx.indent - (ctx.border ? docxBarOffset(ctx.border.left) : 0), type: docx.WidthType.DXA } } : {}),
             // In a quote, its bar down the table's left edge, the other
             // sides as docx draws them.
             ...(ctx.border ? { borders: { left: ctx.border.left } } : {}),
@@ -644,6 +690,7 @@ async function generateDOCX() {
   // the container's own text is MathJax's assistive copy, bare letters.
   const root = modelExportClone(editor, modelGapIds(modelCurrentDocument(), md));
   markListDelimiters(editor, root, modelCurrentDocument());
+  findDocxInnerLinks(root);
   await exportEquationImages(root, { fallback: "source" });
   await loadDocxPictures(root);
   const docxElements = convertHtmlToDocxElements(root);

@@ -94,6 +94,21 @@ const embedded = (html) => {
 const bundle = (html) => html.match(/<script id="app-script">\n([\s\S]*?)\n {4}<\/script>/)?.[1];
 const editorDiv = (html) => html.match(/<div id="editor"[^>]*>([\s\S]*?)<\/div>\n {4}<\/div>/)?.[1];
 
+// html2pdf standing in, drawing nothing: hands over what it was given.
+const readyStub = (page) => page.evaluate(() => {
+  window.stubHtml2pdf = (given) => {
+    const box = { getBoundingClientRect: () => ({ width: 100, height: 100 }) };
+    const held = { container: box, pageSize: { inner: { ratio: 1.4 } }, pdf: { addPage() {} } };
+    const chain = {
+      set: () => chain, toContainer: () => chain, toCanvas: () => chain, toPdf: () => chain,
+      from: (el) => { given(el.innerHTML); return chain; },
+      get: async (key) => held[key],
+      save: async () => {},
+    };
+    window.html2pdf = () => chain;
+  };
+});
+
 test("the static export carries none of the model's view", async ({ page }) => {
   await prepare(page);
   const html = await download(page, "export-html");
@@ -108,16 +123,10 @@ test("the static export carries none of the model's view", async ({ page }) => {
 test("PDF and Word are handed the stripped clone", async ({ page }) => {
   await prepare(page);
 
+  await readyStub(page);
   const pdf = await page.evaluate(async () => {
     let captured = null;
-    window.html2pdf = () => {
-      const chain = {
-        set: () => chain,
-        from: (el) => { captured = el.innerHTML; return chain; },
-        save: async () => {},
-      };
-      return chain;
-    };
+    stubHtml2pdf((html) => { captured = html; });
     await generatePDF();
     return captured;
   });
@@ -209,12 +218,10 @@ test("the exports draw a gap where the file has one", async ({ page }) => {
   expect(body.match(GAP)?.length, "HTML: one per gap, at the top level and in the quote").toBe(2);
   expectNoView(body, "static export");
 
+  await readyStub(page);
   const pdf = await page.evaluate(async () => {
     let captured = null;
-    window.html2pdf = () => {
-      const chain = { set: () => chain, from: (el) => { captured = el.innerHTML; return chain; }, save: async () => {} };
-      return chain;
-    };
+    stubHtml2pdf((html) => { captured = html; });
     await generatePDF();
     return captured;
   });

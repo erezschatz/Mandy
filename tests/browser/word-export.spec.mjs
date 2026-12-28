@@ -91,7 +91,8 @@ function runsOf(p, rels) {
   let link = null;
   for (const [token] of p.matchAll(/<w:hyperlink\b[^>]*>|<\/w:hyperlink>|<w:r(?:\s[^>]*)?>[\s\S]*?<\/w:r>/g)) {
     if (token.startsWith("<w:hyperlink")) {
-      link = rels.get(attr(token, /r:id="([^"]*)"/)) ?? "(no target)";
+      const anchor = attr(token, /w:anchor="([^"]*)"/);
+      link = anchor ? `#${anchor}` : rels.get(attr(token, /r:id="([^"]*)"/)) ?? "(no target)";
       continue;
     }
     if (token === "</w:hyperlink>") { link = null; continue; }
@@ -141,6 +142,8 @@ function paragraphsOf(xml, rels) {
       numId: attr(props, /<w:numId w:val="(\d+)"/) ?? null,
       indent: Number(attr(props, /<w:ind\b[^>]*w:left="(\d+)"/) ?? 0),
       quoted: /<w:pBdr>[\s\S]*<w:left\b/.test(props),
+      barSpace: Number(attr(props, /<w:pBdr>[\s\S]*<w:left\b[^>]*w:space="(\d+)"/) ?? 0),
+      bookmarks: [...p.matchAll(/<w:bookmarkStart\b[^>]*w:name="([^"]*)"/g)].map((m) => m[1]),
       table: !!table,
       // The table it sits in, when it does: the table's indent and whether a
       // quote's bar runs down its left edge.
@@ -387,7 +390,10 @@ test.describe("quotes", () => {
   });
 
   test("a table in a quote is a table", () => {
-    expect(paragraph("quoted cell")).toMatchObject({ text: "quoted cell", table: true, tableIndent: 720, tableBar: true });
+    expect(paragraph("quoted cell")).toMatchObject({ text: "quoted cell", table: true, tableBar: true });
+    // Its edge is where the paragraphs' bar is: 9 points off the indent, and
+    // half the bar's 3.
+    expect(paragraph("quoted cell").tableIndent).toBe(720 - 210);
     expect(paragraph("top cell"), "a table outside a quote has no bar").toMatchObject({ tableIndent: 0, tableBar: false });
   });
 
@@ -447,5 +453,52 @@ test.describe("headings, pictures and tables", () => {
     expect(picture, "a drawing in the paragraph").toBeTruthy();
     const png = Buffer.from(FIXTURE.match(/a blue dot\]\(data:image\/png;base64,([^)]*)\)/)[1], "base64");
     expect(word.zip.get(`word/${picture}`)?.equals(png), "the embedded part is the picture").toBe(true);
+  });
+});
+
+test.describe("links inside the document (tasks/export-long-documents.md)", () => {
+  // The heading's paragraph holding the bookmark a link's run points at.
+  const landing = (text) => {
+    const { link } = run(text);
+    const found = word.paragraphs.filter((p) => p.bookmarks.some((name) => `#${name}` === link));
+    expect(found, `one bookmark for "${text}", ${link}`).toHaveLength(1);
+    return found[0];
+  };
+
+  test("a link to a heading lands on it", () => {
+    expect(landing("inner link").text).toBe("9. Straße & more");
+    expect(landing("inner link").style).toBe("Heading2");
+  });
+
+  test("two headings of one name each have their own", () => {
+    const first = landing("first twin");
+    const second = landing("second twin");
+    expect([first.text, second.text]).toEqual(["Twin", "Twin"]);
+    expect(word.paragraphs.indexOf(first)).toBeLessThan(word.paragraphs.indexOf(second));
+  });
+
+  test("a link to a heading holding an equation lands on it", () => {
+    expect(landing("equation link").text).toContain("Sum of");
+  });
+
+  test("a bookmark's name is one Word takes, and each is used once", () => {
+    const names = word.paragraphs.flatMap((p) => p.bookmarks);
+    expect(new Set(names).size).toBe(names.length);
+    for (const name of names) expect(name).toMatch(/^[A-Za-z]\w{0,39}$/);
+    const ids = (tag) => [...word.xml.matchAll(new RegExp(`<w:${tag}\\b[^>]*w:id="([^"]*)"`, "g"))].map((m) => m[1]);
+    expect(ids("bookmarkStart")).toHaveLength(names.length);
+    expect(ids("bookmarkEnd").sort()).toEqual(ids("bookmarkStart").sort());
+    for (const id of ids("bookmarkStart")) expect(id).toMatch(/^\d+$/);
+  });
+
+  test("a link naming no heading is its text", () => {
+    expect(paragraph("lost link").text).toBe("A lost link here.");
+    expect(paragraph("lost link").runs.every((r) => r.link === null)).toBe(true);
+  });
+
+  test("a quote's bar stands off its text", () => {
+    const quoted = word.paragraphs.filter((p) => p.quoted);
+    expect(quoted.length).toBeGreaterThan(0);
+    for (const p of quoted) expect(p.barSpace, p.text).toBeGreaterThanOrEqual(4);
   });
 });

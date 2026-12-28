@@ -123,12 +123,11 @@ toolbar, and the Export menu has room for whatever earns it. What remains is
 that each format is another heavy library behind an `ensure*` loader in
 `lazy-load.js`.
 
-One of today's five has a gap that belongs to the same question. **PDF has no
-live links at all**, internal or external: html2pdf rasterises through
-html2canvas, so `pdf-export.js` only restyles `A` to blue and nothing survives
-as a clickable annotation. Heading ids do not help — it needs a different PDF
-path, which is to say a different library, which is the decision this section
-is about anyway.
+One of today's five has a gap that belongs to the same question. **A PDF's inner
+links go nowhere useful**: html2pdf draws the page as a picture and lays a link
+over each `A`, by its full address, so one to a heading opens the address Mandy
+was served from rather than the heading's page. Its web links work, but in
+Firefox they lie too high after large pictures.
 
 ## A desktop build
 
