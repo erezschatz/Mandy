@@ -2724,3 +2724,15 @@ third backtick would change the fence under the caret.
 pasted into a code block is an ordinary thing to do.
 
 Source: [tasks/paste-into-code-block.md](../tasks/paste-into-code-block.md)
+
+## D181 · 2026-12-28 · Whitespace pasted into an empty item is an edit
+
+**Decision** — a space or a line break pasted there by Ctrl+V or Paste without
+formatting counts as one, though nothing of it shows: the item's `- ` is written
+as `-`, and undo brings it back.
+**Rejected** — asking whether the text is only whitespace before the item is
+given its paragraph.
+**Why** — a space typed there does the same, and typing is the measure of what an
+empty item does. Nothing a reader sees is lost.
+
+Source: [tasks/paste-into-empty-item.md](../tasks/paste-into-empty-item.md)

@@ -939,6 +939,8 @@ engine's behaviour and not this editor's.
   out before the selection is deleted, and a drag is refused before its source
   is taken out, so a refusal loses nothing. A cell is the exception: it flattens
   what lands after the deletion, and may be left with nothing.
+- **An empty item gets its paragraph before anything lands in it**
+  (`modelInputFilled`), as it does for typing.
 - **Plain text is never parsed.** A pasted `*foo*` becomes a text node whose
   `raw` is null, so `modelEmitLeaf` escapes it and it stays literal in the file
   rather than becoming emphasis on the next save. One line is an ordinary

@@ -13493,7 +13493,7 @@ the code blocks that scroll. `sw.js` is `v1.145`.
 
 Also fills `19af936` into the previous entry's header.
 
-## 2026-12-28 — Text pasted or dropped into a code block goes in
+## 2026-12-28 — `5aaea53` — Text pasted or dropped into a code block goes in
 
 A paste into a code block did nothing, by Ctrl+V or by any of the menu's three,
 because each went in as blocks or as inline text, and a code block holds
@@ -13509,3 +13509,12 @@ close, a markdown example with a fence of its own, is lengthened to hold it.
 `sw.js` is `v1.146`.
 
 Also fills `e266432` into the previous entry's header.
+
+## 2026-12-28 — Text pasted or dropped into an empty list item goes in
+
+A paste into an empty bullet or numbered item did nothing, by Ctrl+V or by any
+of the menu's three, and a word dragged onto one stayed where it was: an empty
+item holds no paragraph for text to land in. It now gets one first, as it always
+has for typing. `sw.js` is `v1.147`.
+
+Also fills `5aaea53` into the previous entry's header.

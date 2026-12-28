@@ -1740,6 +1740,13 @@ function modelInputInsertBlocks(doc, at, blocks) {
   return modelInsertBlocks(doc, at.block, at.offset, landing);
 }
 
+// The same place with an empty item given the paragraph typing gives it, so
+// content can land there (tasks/paste-into-empty-item.md).
+function modelInputFilled(doc, at) {
+  const { from } = modelInputRetarget(doc, { from: at, to: at, collapsed: true });
+  return from === at ? at : { ...from, deleted: at.deleted };
+}
+
 // Where an edit lands: the selection, with any range it covers deleted first.
 // Hands back null when the model cannot name the position, which is a refusal
 // rather than a guess about where the content should go.
@@ -1747,14 +1754,14 @@ function modelInputCollapsed(doc) {
   const at = modelReadSelection(editor, doc);
   if (!at) return null;
   const live = window.getSelection();
-  if (!live || !live.rangeCount || live.getRangeAt(0).collapsed) return at;
+  if (!live || !live.rangeCount || live.getRangeAt(0).collapsed) return modelInputFilled(doc, at);
   // No event to read a target range off — a menu click and a drop have none —
   // so `modelInputSpan` falls through to the live selection, which is what a
   // paste replaces.
   const span = modelInputSpan({}, doc);
-  if (!span || span.collapsed) return at;
+  if (!span || span.collapsed) return modelInputFilled(doc, at);
   const landed = modelInputDelete(doc, span);
-  return landed ? { block: landed.block, offset: landed.offset, deleted: true } : null;
+  return landed ? modelInputFilled(doc, { block: landed.block, offset: landed.offset, deleted: true }) : null;
 }
 
 function modelInputPasteEvent(event) {
@@ -1893,10 +1900,7 @@ function modelInputDrop(event) {
     const env = modelReferenceEnv(doc, md);
     const moved = modelInlineSourceRange(source.from.block, start, end, md, env);
     if (moved === null || !moved.trim()) return;
-    // Asked before the source is taken out, or a refusal would lose it.
-    const intoCode = modelBearsSource(at.block);
-    if (!intoCode && !at.block.inlines) return modelInputRefuseDrop("cannot hold text");
-    if (intoCode) {
+    if (modelBearsSource(at.block)) {
       const plain = modelInlinePlainRange(source.from.block, start, end);
       if (modelInlineSplice(source.from.block, start, end, "") === null) return;
       const offset = modelSourceSplice(at.block, at.offset, at.offset, plain ?? moved, md);
@@ -1919,6 +1923,9 @@ function modelInputDrop(event) {
     // A fragment that lands nothing — a break and nothing else — is not taken
     // out of where it was either.
     if (!blocks.length || (blocks.length === 1 && blocks[0].inlines && !modelInlineText(blocks[0].inlines))) return;
+    // Asked before the source is taken out, or a refusal would lose it.
+    at = modelInputFilled(doc, at);
+    if (!at.block.inlines) return modelInputRefuseDrop("cannot hold text");
     if (modelInlineSplice(source.from.block, start, end, "") === null) return;
     // Only when the two are in the same block does taking the source out move
     // the target; anywhere else the offset still names the same place.
@@ -1928,7 +1935,7 @@ function modelInputDrop(event) {
     return;
   }
 
-  modelInputPaste(doc, () => at, data.getData("text/html"), data.getData("text/plain"), "insertFromDrop");
+  modelInputPaste(doc, () => modelInputFilled(doc, at), data.getData("text/html"), data.getData("text/plain"), "insertFromDrop");
 }
 
 // ── The clipboard, reached from the menu ─────────────────────────────────────
