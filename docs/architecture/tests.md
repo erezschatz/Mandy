@@ -282,12 +282,18 @@ editor: the save was markdown → HTML → an editing engine → HTML → markdo
 2026-09-13 lived in exactly that seam — Turndown wrote the break and the
 re-wrapper ate it, each passing its own checks.
 
-**So when a change's real verification is something no suite reaches — a real
-IME, a real clipboard, Safari as shipped, a document in daily use — say so, and
-give the recipe**: what to open, what to do, what to look at afterwards. Never
-report such a change as verified because `npm test` passed. This is the rule
-the check pages below exist under, and the same honesty `npm test` gets for
-what it *does* cover.
+**So when a change's real verification is something no suite reaches — an
+operating system's input method, Safari as shipped, how a file looks in the
+application it is for, a clipboard shared with an application outside the
+browser — say so, and give the recipe**: what to open, what to do, what to look
+at afterwards. A document in daily use is Erez's to name and a spec's to run,
+on a scratch copy; a fixture does not stand in for it. Try it in Playwright
+first: "a real clipboard" stood on this list until 2026-12-28, and a real drag
+was held to be beyond its mouse, and both work in its Chromium and Firefox
+([tasks/6.10-hand-checks-under-machine.md](../../tasks/6.10-hand-checks-under-machine.md)).
+Never report such a change as verified because `npm test` passed. This is the
+rule the check pages below exist under, and the same honesty `npm test` gets
+for what it *does* cover.
 
 [tests/fixtures/break-test.md](../../tests/fixtures/break-test.md) is the document for
 that recipe on the save path, and `open-edit-save.spec.mjs`'s, kept because the alternative was measured: it was
@@ -332,10 +338,10 @@ that fixes it and a control that the reader finds what it already writes,
 parks and adopts models, and `storage-conversion.spec.mjs` seeds old HTML
 autosaves captured from both cores and checks what they convert to.
 `drag-move.spec.mjs` moves a selection by drag and drop, and is the one spec
-that dispatches its events rather than making them with the mouse:
-Playwright's mouse starts no native drag of a text selection in any of the
-three engines, so `dragstart`, `dragover` and `drop` are fired on the page,
-and the real handlers find the drop's place from the coordinates.
+that dispatches its events rather than making them with the mouse. When it was written
+the mouse was tried and nothing moved; tried again on 2026-12-28 it drags in
+Chromium and Firefox, and why the two differ is not known. 6.10's stage 3 gives
+the spec the mouse.
 `write-check-cost.spec.mjs` measures nothing for correctness: it times
 `modelVerifyWrite` on the longest fixture in each engine and prints the figures,
 which [tasks/write-read-back-check.md](../../tasks/write-read-back-check.md)
@@ -364,23 +370,21 @@ usually runs ahead of the shipping Safari, so a measurement with a Safari
 version on it still wants real Safari by hand. Its Firefox is likewise a pinned
 build rather than the one installed.
 
-**The check pages are the hand half**, for what only a person at a real
-keyboard, clipboard or browser can do. **It is the only thing in the repo that
-can tell measurement from folklore** — every engine-specific claim in `front/`
-and in the metafiles came from a check page, a spec, or is a guess — and the
-pages that watched the old core proved it: their first run killed two
-long-standing beliefs about execCommand. Those three (`browser-check`,
-`list-indent-check`, `list-empty-item-check`) retired with the old core in
-stage 4's slice 6, and with them the server's `/tests/:name` route and its
-`/report` sink. Every page left is opened as a file or from `front/`, and
-reports on the page.
+**The check pages are the hand half**, for what an engine-driven run does not
+reach, or has not been tried at. **It is the only thing in the repo that can
+tell measurement from folklore** — every engine-specific claim in `front/` and
+in the metafiles came from a check page, a spec, or is a guess — and the pages
+that watched the old core proved it: their first run killed two long-standing
+beliefs about execCommand. Those three (`browser-check`, `list-indent-check`,
+`list-empty-item-check`) retired with the old core in stage 4's slice 6, and
+with them the server's `/tests/:name` route and its `/report` sink. Every page
+left is opened as a file or from `front/`, and reports on the page.
 
 [tests/fixtures/hand-check.md](../../tests/fixtures/hand-check.md) is the
 same hand half as a document, in the form `undo-check.md` set: the protocol
 and the text it runs on in one file, opened in the app itself. It collects
-every check owed by a person as of 2026-12-07 — the format bar in Firefox as
-shipped, quotes and blank lines through a real clipboard, and a document in
-daily use — and each section names the task file whose open box it closes.
+every check owed by a person as of 2026-12-07, some of which a machine can make
+and 6.10's stage 3 moves, and each section names the task file whose open box it closes.
 Its screen-reader and dictation sections moved on 2026-12-14 to the
 accessibility phase in [docs/ROADMAP.md](../ROADMAP.md), and are stubs.
 
@@ -391,61 +395,61 @@ only the shipping Safari can give — its own input methods, its own keyboard
 handling — adds a section there, naming its task file, instead of asking for
 the run when it lands; stage 5's pass runs the whole file.
 
-[front/input-check.html](../../front/input-check.html) is TODO 3.1's, and it is the
-one the rewrite's riskiest stage is measured by: does an engine send a
+[front/input-check.html](../../front/input-check.html) is TODO 3.1's, and it is
+the one the rewrite's riskiest stage is measured by: does an engine send a
 `beforeinput` for each thing a keystroke means, is it cancelable, what does
-`getTargetRanges()` say, and what does a real IME do. Most of what it
-asks is now asked by the Playwright specs above, in the app, in three engines;
-its keyboard step is driven on the page itself by `final-pass.spec.mjs`. **What
-is left for a person** is what no engine-driven run reaches: a real IME (the
+`getTargetRanges()` say, and what does a real IME do. Most of what it asks is
+now asked by the Playwright specs above, in the app, in three engines; its
+keyboard step is driven on the page itself by `final-pass.spec.mjs`. **What is
+left for a person** is what no engine-driven run reaches: a real IME (the
 press-and-hold accent), the engine's own undo gesture and menu, a formatted
-paste from another application, a real drag — moving a selection, the two
-refused drags, and a drop from another window — and whether Cmd+B opens
-Firefox's bookmarks sidebar. Run by hand in Chrome and Firefox on 2026-11-14
-for stage 4's slice 6, clean in both. It reports every event the engine sent
-and, after each one, whether any block's DOM text has come adrift from its
-model's. Slice 4 added eight steps to its protocol — the split, the merge across
-a block boundary, Tab and Shift+Tab, the empty-item rules, a fence edited as
-source, the table refusing the caret (typing in a cell since stage 3's slice 4),
-and the guard paragraph that stops a trailing table trapping it, and slice 5
-added seven more for paste and drop.
+paste from another application, a drop from another window — and whether Cmd+B
+opens Firefox's bookmarks sidebar. Moving a selection by drag is a machine's
+now (6.10); the two refused drags have not been tried there. Run by hand in
+Chrome and Firefox on 2026-11-14 for stage 4's slice 6, clean in both. It
+reports every event the engine sent and, after each one, whether any block's
+DOM text has come adrift from its model's. Slice 4 added eight steps to its
+protocol — the split, the merge across a block boundary, Tab and Shift+Tab, the
+empty-item rules, a fence edited as source, the table refusing the caret
+(typing in a cell since stage 3's slice 4), and the guard paragraph that stops
+a trailing table trapping it, and slice 5 added seven more for paste and drop.
 **It reports a drag that never begins**, added 2026-09-21: pressing inside a
 selection is the gesture that should start one, so the page logs that and then
 whether a `dragstart` followed — a drag that does not happen logs nothing
 otherwise, and a page that says nothing reads as having no opinion. The same
-lesson the divergence banner learnt. **Driven in Gecko on 2026-09-21, and it earned its
-keep twice over.** Two real bugs, both of which the whole suite passed over
-because the emitted markdown was right in each: a hard break the renderer
-dropped, and a bullet's trailing space the DOM builder's `trim()` ate. One
-per-engine fact — Blink keeps the caret out of the uneditable table and Gecko
-and WebKit both let it in. One instruction that was wrong rather than the code,
-about dragging over part of an equation. And three faults in the page: its document was set in
-the page's own monospace, so a fenced code block was indistinguishable from a
-paragraph; the divergence banner sat below the fold; and a divergence that fixed
-itself left no trace at all, so one was hit and then lost. The banner is first
-and sticky now, it keeps a count that survives a recovery, and every divergence
-goes into the log as well. **All three engines pass the whole protocol** — the
-same gate stage 0 set, and the same answer — including the merge, which no
-machine can drive in any of them: a constructed `InputEvent` carries no target
-ranges, so a synthetic Backspace at a block's start is a zero-width deletion
-where a real keystroke hands over a range spanning two blocks. It lives in `front/` so the static handler already serves it
-same-origin with `/model.js`, and it installs the input layer on its own
-document, so running it does not touch the app's state on the same origin. It is in none of
-the three registries: it is a page, not a module.
+lesson the divergence banner learnt. **Driven in Gecko on 2026-09-21, and it
+earned its keep twice over.** Two real bugs, both of which the whole suite
+passed over because the emitted markdown was right in each: a hard break the
+renderer dropped, and a bullet's trailing space the DOM builder's `trim()` ate.
+One per-engine fact — Blink keeps the caret out of the uneditable table and
+Gecko and WebKit both let it in. One instruction that was wrong rather than the
+code, about dragging over part of an equation. And three faults in the page:
+its document was set in the page's own monospace, so a fenced code block was
+indistinguishable from a paragraph; the divergence banner sat below the fold;
+and a divergence that fixed itself left no trace at all, so one was hit and
+then lost. The banner is first and sticky now, it keeps a count that survives a
+recovery, and every divergence goes into the log as well. **All three engines
+pass the whole protocol** — the same gate stage 0 set, and the same answer —
+including the merge, which no machine can drive in any of them: a constructed
+`InputEvent` carries no target ranges, so a synthetic Backspace at a block's
+start is a zero-width deletion where a real keystroke hands over a range
+spanning two blocks. It lives in `front/` so the static handler already serves
+it same-origin with `/model.js`, and it installs the input layer on its own
+document, so running it does not touch the app's state on the same origin. It
+is in none of the three registries: it is a page, not a module.
 
-[tests/paste-check.html](../../tests/paste-check.html) cannot be run by a machine at
-all: it measures what a browser puts in a
-paste event for the paste-as-plain-text binding, which needs a real clipboard
-and a real keystroke. **It answered the question in all three engines, and the
-answer was no every time** — Chrome 152 and Firefox 154 on 2026-08-30, Safari
-26.6.2 on 2026-09-18: each offers `text/plain` alone on its own plain-text
-binding, so the plain branch already fires and there was never
-anything to build. That is the opposite of what the item behind it predicted for
-all three, which is the whole argument for the check pages, and it is what
-closed that item with no code — see CHANGELOG.md, since the item has left
-docs/TODO.md and its number is free for something else. All three deliver the
-`keydown` to the page as well, so the flag-from-keydown shape stays available if
-a browser ever changes its mind.
+[tests/paste-check.html](../../tests/paste-check.html) is run by hand: it
+measures what a browser puts in a paste event for the paste-as-plain-text
+binding. Whether Playwright's keyboard reaches that binding has not been tried.
+**It answered the question in all three engines, and the answer was no every
+time** — Chrome 152 and Firefox 154 on 2026-08-30, Safari 26.6.2 on 2026-09-18:
+each offers `text/plain` alone on its own plain-text binding, so the plain
+branch already fires and there was never anything to build. That is the
+opposite of what the item behind it predicted for all three, which is the whole
+argument for the check pages, and it is what closed that item with no code —
+see CHANGELOG.md, since the item has left docs/TODO.md and its number is free
+for something else. All three deliver the `keydown` to the page as well, so the
+flag-from-keydown shape stays available if a browser ever changes its mind.
 
 **So the page is now a regression check rather than an open question, and that
 is why it stays**: the answer is per browser and per version, and the way it

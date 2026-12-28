@@ -2595,3 +2595,38 @@ still ends the readings. Its other two parts are what keep each reading short,
 so they stay.
 
 Source: [tasks/adopt-unities.md](../tasks/adopt-unities.md)
+
+## D171 · 2026-12-28 · A check is a person's only once a machine has been tried
+
+**Decision** — before a check is written up for a person, it is tried in
+Playwright, and the hand check says what was tried and what it could not see.
+A box that says Erez runs or reports something may be ticked on a spec that
+does the same steps with trusted input, naming the spec. What is left to a
+person is an operating system's input method, Safari as shipped, how a file
+looks in the application it is for, and a clipboard shared with an application
+outside the browser. A document in daily use is a person's to name and a
+machine's to run: a spec takes its path and works on a scratch copy, and a box
+asking for one is ticked on that run and never on a fixture's.
+**Rejected** — keeping "a real clipboard" and "a real drag" as beyond any
+suite: `keys-clipboard.spec.mjs` already pasted through the engine's clipboard,
+and the try of 2026-12-07 that found the mouse starts no drag does not hold in
+Chromium and Firefox when made again; letting a fixture stand for the document
+in daily use, since only a real one shows the save warning quiet when nothing
+is wrong (D154, which stands); ticking such boxes with no rule saying so, since each was written as
+Erez's word.
+**Why** — the lull of December 2026 was finished work waiting on hand runs a
+spec can make. Erez agreed to it on 2026-12-28, told that boxes reading "Erez
+reports" would be closed by machine.
+
+Source: [tasks/6.10-hand-checks-under-machine.md](../tasks/6.10-hand-checks-under-machine.md)
+
+## D172 · 2026-12-28 · These checks are held by Chromium and Firefox
+
+**Decision** — a box this task closes is met by a pass in Playwright's Chromium
+and Firefox. The specs run in WebKit too wherever it launches.
+**Rejected** — holding each box for WebKit, which does not launch on the WSL
+machine the work is done on.
+**Why** — the hand checks asked for Chrome or Firefox, or "any browser", and
+Safari's have a file of their own (tests/fixtures/safari-check.md).
+
+Source: [tasks/6.10-hand-checks-under-machine.md](../tasks/6.10-hand-checks-under-machine.md)

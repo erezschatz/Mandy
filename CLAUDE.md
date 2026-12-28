@@ -69,9 +69,16 @@ adding a check, a suite or a check page. What every change needs from it:
   first time only, `cd tests/browser && npm install && npm run engines`.
 - **Never save over [tests/fixtures/break-test.md](tests/fixtures/break-test.md)**:
   Save As to a scratch name, diff, delete the scratch.
-- **When a change's real verification is something no suite reaches** — a real
-  IME, a real clipboard, Safari as shipped, a document in daily use — say so
-  and give the recipe: what to open, what to do, what to look at afterwards.
+- **Try a check in Playwright before asking a person for it.** Its keys and
+  mouse are trusted, its clipboard is the engine's own, and it drags a
+  selection, downloads a file and opens one from disk. A hand check says what
+  was tried and what it could not see.
+- **When a change's real verification is something no suite reaches** — an
+  operating system's input method, Safari as shipped, how a file looks in the
+  application it is for, a clipboard shared with an application outside the
+  browser — say so and give the recipe: what to open, what to do, what to look
+  at afterwards. A document in daily use is Erez's to name and a spec's to run,
+  on a scratch copy; a fixture does not stand in for it.
   Never report such a change as verified because `npm test` passed. The check
   pages (`front/input-check.html`, `tests/paste-check.html`,
   `tests/tab-shortcut-check.html`, `tests/caret-guard-check.html`) are the
@@ -233,8 +240,9 @@ reaches, by the rule in "Making a change" above — the suite that names the
 touched file, `npm test` when the change reaches across `front/`, and `npm run
 test:browser` under Playwright's Chromium, Firefox and WebKit when only a real
 engine can see it. **Erez is who says a change works**
-— in a real browser, by hand, for what no engine-driven run can see (a real IME,
-a real clipboard, Safari as shipped, a real document in daily use). Claude never
+— in a real browser, by hand, for what no engine-driven run can see (the list
+under Tests, above). A box that asks for a hand run a spec can make is ticked on
+the spec, by name (tasks/6.10-hand-checks-under-machine.md). Claude never
 reports a change as working because a suite passed when the suite does not
 reach it; it says so and gives the recipe (Tests, above). In a task file, a
 box, a comment or a commit message, refer to a person by the role they hold in

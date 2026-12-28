@@ -13406,7 +13406,7 @@ until it is run.
 
 Also fills `9a57239` into the previous entry's header.
 
-## 2026-12-19 — The Unities procedure brought up to 0.8.4, and a reader stops at the fourth reading
+## 2026-12-19 — `ee79aea` — The Unities procedure brought up to 0.8.4, and a reader stops at the fourth reading
 
 The planted runbook, the gate script, its suite and their manifest are now the
 plugin's 0.8.4 files. The gate's one change only matters before a new
@@ -13421,3 +13421,20 @@ and a decision in tasks/adopt-unities.md supersedes D139 and keeps its other
 two parts: older faults go on one list, and a reader runs no wide search.
 
 Also fills `430a638` into the previous entry's header.
+
+## 2026-12-28 — A check is tried in Playwright before a person is asked for it
+
+Erez asked whether the checks waiting on him could be made by a machine. Most
+can. Probes in Playwright's Chromium and Firefox showed that Ctrl+C on one page
+and Ctrl+V in Mandy go through the engine's own clipboard, that the mouse drags
+a selection natively, and that both HTML exports open from disk, where CLAUDE.md and
+docs/architecture/tests.md listed a real clipboard as beyond any suite, and the
+second a real drag. Both now say to try a check there first, and keep for a person what
+is left: an operating system's input method, Safari as shipped, the Word file in
+Word, and a clipboard shared with another application. A document in daily use
+is still Erez's to name, and a spec's to run on a scratch copy. The plan for moving the
+open hand checks is tasks/6.10-hand-checks-under-machine.md. The probes also
+found that a copied line break pastes as a blank line in plain text, which is
+that plan's second stage. No code changed.
+
+Also fills `ee79aea` into the previous entry's header.
