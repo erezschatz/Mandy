@@ -2790,3 +2790,15 @@ Backspace, where it had angle brackets. Where the words land is the fault, and a
 older one.
 
 Source: [tasks/autolink-edited-keeps-address.md](../tasks/autolink-edited-keeps-address.md)
+
+## D186 · 2026-12-29 · An empty wrapper goes and its whitespace stays as written
+
+**Decision** — `sanitisePastedHtml` puts an inline wrapper's own whitespace in
+its place, unchanged but for U+FEFF, which goes.
+**Rejected** — not counting a wrapper with a space in it as empty, which leaves
+in place the tag, and any U+FEFF beside the space; putting one plain space there, which
+flattens the newlines and indents of highlighted code; keeping U+FEFF, which
+editors write in a span to hold a caret and which would reach the file unseen.
+**Why** — the tag is what nobody asked for. The space was on the page.
+
+Source: [tasks/pasted-space-in-its-own-tag.md](../tasks/pasted-space-in-its-own-tag.md)

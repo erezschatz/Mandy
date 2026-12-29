@@ -59,3 +59,5 @@ in that task's Context, and are not repeated here.
 - 2026-12-28, [autolink-edited-keeps-address.md](../tasks/autolink-edited-keeps-address.md): a word pasted or dropped into an autolink cuts it in two around the word, where typed it goes into the address; the save warning comes up where a half is no address.
 - 2026-12-28, [autolink-edited-keeps-address.md](../tasks/autolink-edited-keeps-address.md): part of an autolink dragged elsewhere lands in angle brackets that show as text, `z<enu>z`.
 - 2026-12-28, [autolink-edited-keeps-address.md](../tasks/autolink-edited-keeps-address.md): Enter over a selection that takes one end of an autolink leaves the rest, where it is no address, a link to its old address in angle brackets; the save warning comes up.
+- 2026-12-29, [pasted-space-in-its-own-tag.md](../tasks/pasted-space-in-its-own-tag.md): code pasted from a page that holds it in a `<pre>` with no `<code>` inside lands as a paragraph, not a code block.
+- 2026-12-29, [pasted-space-in-its-own-tag.md](../tasks/pasted-space-in-its-own-tag.md): a blank line in pasted code that the page holds as a blank `<div>` inside `<pre><code>` is dropped.

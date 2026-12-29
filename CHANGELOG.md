@@ -13547,7 +13547,7 @@ one, where the file is right but reopens showing a space. `sw.js` is `v1.149`.
 
 Also fills `3ad540a` into the previous entry's header.
 
-## 2026-12-28 — The song and the Word export, reported by hand
+## 2026-12-28 — `8c7609b` — The song and the Word export, reported by hand
 
 Erez reports that the song pastes into Notepad with its own line breaks and that
 the manuscript lands in Word, which closes the hand run 1.12 owed.
@@ -13556,3 +13556,16 @@ and names what is open.
 No code changed.
 
 Also fills `c5d24e2` into the previous entry's header.
+
+## 2026-12-29 — A space the clipboard wraps in a tag of its own is kept
+
+A sentence copied from a web page in WebKit pasted with the spaces beside its
+bold words, italics and links gone: `A line from**elsewhere**`, on screen and in
+the file. WebKit copies such a space as a span of its own, and the paste took a
+span with nothing visible in it for junk, space and all. Highlighted code lost its
+spaces, newlines and indents the same way in any browser, wherever a page holds
+each in a span. The empty tag still goes, and what whitespace it held stays.
+Playwright's WebKit found it, on a Mac, the first time
+`daily-document.spec.mjs` ran there. `sw.js` is `v1.150`.
+
+Also fills `8c7609b` into the previous entry's header.

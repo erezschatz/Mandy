@@ -999,7 +999,14 @@ function sanitisePastedHtml(html) {
   for (;;) {
     const ghosts = Array.from(container.querySelectorAll("*")).filter(isGhostElement);
     if (!ghosts.length) break;
-    ghosts.forEach((node) => node.remove());
+    ghosts.forEach((node) => {
+      // An inline wrapper's whitespace is the space between two words, or a
+      // newline in highlighted code, and is not junk with it: WebKit copies the
+      // space beside a bold word as a span of its own. U+FEFF, which editors
+      // park a caret in, is nothing at all.
+      const space = GHOST_INLINE_TAGS.has(node.tagName) ? node.textContent.replace(/\uFEFF/g, "") : "";
+      node.replaceWith(space);
+    });
   }
 
   return container.innerHTML;

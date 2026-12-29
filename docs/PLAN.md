@@ -104,6 +104,7 @@ up yet rather than tasks.
 - [paragraph-joined-into-heading](../tasks/paragraph-joined-into-heading.md) — A paragraph joined into a heading splits it at its line breaks · done
 - [paste-into-code-block](../tasks/paste-into-code-block.md) — Text pasted or dropped into a code block goes in · done
 - [paste-into-empty-item](../tasks/paste-into-empty-item.md) — Text pasted or dropped into an empty list item goes in · done
+- [pasted-space-in-its-own-tag](../tasks/pasted-space-in-its-own-tag.md) — A space the clipboard wraps in a tag of its own is lost in a paste · done
 - [quote-carried-list-not-joined](../tasks/quote-carried-list-not-joined.md) — A list carried by a join inside a quote is not joined to the list beside it
 - [quote-lift-doubles-blank-line](../tasks/quote-lift-doubles-blank-line.md) — An item lifted out of a list inside a quote writes its blank `>` line twice
 - [quote-opening-item-emptied](../tasks/quote-opening-item-emptied.md) — A quote that opens a list item loses the item once its first paragraph is empty · done

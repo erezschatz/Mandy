@@ -1177,7 +1177,9 @@ argument. U+00A0 is normalised to a plain space at the boundary — typed text i
 also lets the code-span shield see a trailing space — and the engine cannot
 write one in place of a trailing space, since it writes nothing.
 `sanitisePastedHtml` drops the empty inline wrappers and blank `<p>`/`<div>`
-blocks a paste brings in. It is targeted rather than a round-trip through
+blocks a paste brings in, and leaves an inline wrapper's own whitespace where it
+stood: WebKit copies the space beside a bold word as a span of its own, and
+highlighted code holds its newlines so. It is targeted rather than a round-trip through
 markdown, so a pasted page keeps its bold, links and tables; and
 `isGhostElement` treats `<br>` asymmetrically on purpose — a `<p>` or `<div>`
 holding only one *is* the ghost line Word and Docs emit, while inside an inline

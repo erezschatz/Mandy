@@ -96,6 +96,19 @@ is still inside the first bullet, holding `one`, with no empty line above it:
 the file cannot hold an empty paragraph, and reopens without it.*
 **Run the `diff`.** *The item reads `- >`, then `  >`, then `  > one`.*
 
+## 4. Text copied from a web page keeps its spaces
+
+From tasks/pasted-space-in-its-own-tag.md. Start from a fresh copy:
+**File → Reload from disk, and discard.**
+
+A line to paste after.
+
+**In another Safari tab, open a web page with a bold word or a link inside a
+sentence, such as a Wikipedia article, select that sentence and press Cmd+C.
+Back in Mandy, click at the end of `A line to paste after.`, press Enter and
+Cmd+V.** *The sentence is there with a space on each side of every bold word
+and link that had one on the page.*
+
 ## What to send back
 
 The Safari version, and for each section whether every italic line held. For
