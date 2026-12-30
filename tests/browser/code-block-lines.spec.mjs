@@ -83,7 +83,7 @@ test("Tab over a selection of lines indents each, and keeps them selected", asyn
   await open(page, "```\none\n\ttwo\nthree\n```\n");
   await caretIn(page, 0, LINE_START);
   await page.keyboard.press("Shift+ArrowDown");
-  await page.keyboard.press("Shift+End");
+  await page.keyboard.press(`Shift+${LINE_END}`);
   await page.keyboard.press("Tab");
   expect(await file(page)).toBe("```\n\tone\n\t\ttwo\nthree\n```\n");
   await page.keyboard.press("Shift+Tab");

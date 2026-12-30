@@ -346,10 +346,15 @@ handler's two halves off a built event instead.
 `drag-move.spec.mjs` moves a selection by drag and drop with the mouse, so
 `dragstart`, `dragover` and `drop` are the engine's. Until 2026-12-28 it built
 those events itself, from a try where the mouse moved nothing; why that try
-differed is not known. WebKit has not run it since.
+differed is not known.
+Two things a spec does through `model-page.mjs`, or it fails on a Mac: it goes to
+a line's ends with `LINE_START` and `LINE_END`, since `Home` and `End` do not go
+there on macOS, and it presses the button over selected text with `pressToDrag`,
+which holds it still a moment, as Chromium and WebKit want there before a drag.
 `raw-spellings.spec.mjs`, `repeated-toast.spec.mjs` and
 `exports-opened.spec.mjs` make checks that were a person's: an entity and an
-escaped bracket through Paste markdown and a save, the look of a repeated
+escaped bracket through Paste markdown and a save (WebKit is granted the
+clipboard read, which Safari asks a person for), the look of a repeated
 error's count in both themes, and the exports downloaded and opened from disk.
 `daily-document.spec.mjs` edits scratch copies of the documents named in
 `MANDY_DAILY_DOCS`, and `torture.md` when none is, which tests the spec and not

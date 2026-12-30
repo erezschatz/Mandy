@@ -13557,7 +13557,7 @@ No code changed.
 
 Also fills `c5d24e2` into the previous entry's header.
 
-## 2026-12-29 — A space the clipboard wraps in a tag of its own is kept
+## 2026-12-29 — `bf6ede8` — A space the clipboard wraps in a tag of its own is kept
 
 A sentence copied from a web page in WebKit pasted with the spaces beside its
 bold words, italics and links gone: `A line from**elsewhere**`, on screen and in
@@ -13569,3 +13569,17 @@ Playwright's WebKit found it, on a Mac, the first time
 `daily-document.spec.mjs` ran there. `sw.js` is `v1.150`.
 
 Also fills `8c7609b` into the previous entry's header.
+
+## 2026-12-30 — The browser specs pass on a Mac
+
+Five of the specs written since 2026-12-27 failed on a Mac with nothing wrong in
+the editor. Three pressed `Home` and `End`, which do not go to a line's ends on
+macOS; three moved the mouse the moment the button was down, which Chromium and
+WebKit there take for a new selection and not a drag; and one had not given
+WebKit leave to read the clipboard. They now use the keys a Mac has, hold the
+button first through a `pressToDrag` in `model-page.mjs`, and grant the read. What
+each asserts is as it was. `npm run test:browser` passes on a Mac in Chromium,
+Firefox and WebKit, which closes the WebKit run the move to markdown-it 15 owed.
+No code in `front/` changed.
+
+Also fills `bf6ede8` into the previous entry's header.

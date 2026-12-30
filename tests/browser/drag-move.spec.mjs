@@ -8,7 +8,7 @@
 // under it.
 
 import { test, expect } from "@playwright/test";
-import { useModelPage, open, markdown, paragraph, selected } from "./model-page.mjs";
+import { useModelPage, open, markdown, paragraph, selected, pressToDrag, LINE_END } from "./model-page.mjs";
 
 useModelPage(test);
 
@@ -50,7 +50,7 @@ async function dragText(page, text, after) {
 
   const to = await place(page, LAST, after);
   await page.mouse.move(from.middle, from.y);
-  await page.mouse.down();
+  await pressToDrag(page);
   await page.mouse.move(from.middle + 10, from.y, { steps: 3 });
   await page.mouse.move(to.right, to.y, { steps: 10 });
   await page.mouse.move(to.right + 0.5, to.y);
@@ -68,7 +68,7 @@ test("a dragged line reading as a definition lands as text", async ({ page }) =>
 test("the same line, parted from the one above by Shift+Enter, leaves no break behind", async ({ page }) => {
   await open(page, `p\n\n${BETWEEN}q r\n`);
   await paragraph(page).click();
-  await page.keyboard.press("End");
+  await page.keyboard.press(LINE_END);
   await page.keyboard.press("Shift+Enter");
   await page.keyboard.type("[b]: v");
   await dragText(page, "[b]: v", "q");

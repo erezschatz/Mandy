@@ -9,6 +9,14 @@ import { expect } from "@playwright/test";
 export const LINE_START = process.platform === "darwin" ? "Meta+ArrowLeft" : "Home";
 export const LINE_END = process.platform === "darwin" ? "Meta+ArrowRight" : "End";
 
+// Press the button over selected text to drag it. On macOS Chromium and WebKit
+// start a drag only when the button is held still a moment first; moved at once,
+// the press makes a new selection instead.
+export async function pressToDrag(page) {
+  await page.mouse.down();
+  if (process.platform === "darwin") await page.waitForTimeout(400);
+}
+
 // Gecko reports a web font whose download was cancelled as a console error,
 // with status NS_BINDING_ABORTED (2152398850 = 0x804B0002), which is what a
 // navigation does to MathJax's and Source Serif's fonts still in flight. Blink

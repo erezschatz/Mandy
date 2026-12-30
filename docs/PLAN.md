@@ -65,6 +65,7 @@ up yet rather than tasks.
 - [autolink-literal-text](../tasks/autolink-literal-text.md) — Text inside an autolink is read and written literally · done
 - [backslash-ending-a-cell](../tasks/backslash-ending-a-cell.md) — A backslash at the end of a cell escapes the pipe after it
 - [break-made-space-joins-syntax](../tasks/break-made-space-joins-syntax.md) — Text a line break held apart can read as syntax once the break is a space
+- [browser-specs-on-a-mac](../tasks/browser-specs-on-a-mac.md) — The browser specs that fail on a Mac pass there · done
 - [claude-md-split](../tasks/claude-md-split.md) — CLAUDE.md split into a core and docs/architecture/ · done
 - [code-block-lines-and-tab](../tasks/code-block-lines-and-tab.md) — A line typed in a code block leaves it, and Tab leaps to the next one · done
 - [code-span-typed-over](../tasks/code-span-typed-over.md) — Text typed over a code span stays code · done
@@ -93,7 +94,7 @@ up yet rather than tasks.
 - [list-tightness-after-edit](../tasks/list-tightness-after-edit.md) — A list drawn tight or loose reopens the other way after some edits
 - [lists-left-touching](../tasks/lists-left-touching.md) — Edits other than a join leave two lists of a kind touching
 - [mark-edge-punctuation](../tasks/mark-edge-punctuation.md) — Punctuation at a mark's edge against a letter outside it loses the mark · recorded, 2 boxes open
-- [markdown-it-15-app](../tasks/markdown-it-15-app.md) — The app on markdown-it 15 · recorded, 2 boxes open
+- [markdown-it-15-app](../tasks/markdown-it-15-app.md) — The app on markdown-it 15 · recorded, 1 box open
 - [markdown-it-15-suite](../tasks/markdown-it-15-suite.md) — The model suite on markdown-it 15 · done
 - [marker-alone-item-emptied](../tasks/marker-alone-item-emptied.md) — An item written with its marker alone loses what follows when its first paragraph is emptied
 - [model-md-current-state](../tasks/model-md-current-state.md) — docs/architecture/model.md as a description of the running code · done

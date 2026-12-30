@@ -2,7 +2,7 @@
 // mouse (tasks/paste-into-code-block.md).
 
 import { test, expect } from "@playwright/test";
-import { open, useModelPage } from "./model-page.mjs";
+import { open, useModelPage, pressToDrag, LINE_START, LINE_END } from "./model-page.mjs";
 
 useModelPage(test);
 
@@ -24,7 +24,7 @@ async function copyText(page, text) {
 const code = (page) => page.locator("#editor pre code").first();
 async function caretAtEnd(page) {
   await code(page).click({ position: { x: 3, y: 5 } });
-  await page.keyboard.press("End");
+  await page.keyboard.press(LINE_END);
 }
 
 for (const [name, before, prefix, foot] of [
@@ -153,8 +153,8 @@ for (const [name, written, landed] of [
   test(`${name} dragged into code lands as ${landed}`, async ({ page }) => {
     await open(page, `${written}\n\n\`\`\`\nab\n\`\`\`\n`);
     await page.locator("#editor > p").click({ position: { x: 4, y: 8 } });
-    await page.keyboard.press("Home");
-    await page.keyboard.press("Shift+End");
+    await page.keyboard.press(LINE_START);
+    await page.keyboard.press(`Shift+${LINE_END}`);
     await dragToCode(page);
     await expect.poll(() => code(page).textContent()).toBe(`ab${landed}\n`);
     expect(await file(page)).not.toContain(written + "\n\n```");
@@ -165,7 +165,7 @@ async function dragToCode(page) {
   const from = await page.locator("#editor > p").boundingBox();
   const to = await code(page).boundingBox();
   await page.mouse.move(from.x + 10, from.y + from.height / 2);
-  await page.mouse.down();
+  await pressToDrag(page);
   await page.mouse.move(from.x + 30, from.y + 20, { steps: 4 });
   await page.mouse.move(to.x + 100, to.y + 8, { steps: 8 });
   await page.mouse.up();

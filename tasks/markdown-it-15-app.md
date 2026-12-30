@@ -43,7 +43,7 @@ Tests: the `model` suite for the check and `npm test` for the rest, since the
 parser reaches across `front/`; `npm run test:browser` in all three engines for
 the running app.
 
-- [ ] `npm run test:browser` passes in WebKit, run on a host that has
+- [x] `npm run test:browser` passes in WebKit, run on a host that has
       Playwright's WebKit libraries installed.
 - [ ] Erez opens a document in daily use in a browser, edits a paragraph that
       holds a reference link and bold text, does Save As to a scratch file,
@@ -97,3 +97,12 @@ should be the only difference, and the link should still be written
 `[text][label]`.
 
 Reviewed by: a read-only subagent that had not seen the work, carrying out docs/reviewer.md against the staged diff. It ran the model suite (1,046 passing), diffed `referenceAwareLink` against 15.0.3's `link` rule, confirmed the UMD build defines `markdownit` and is the only browser build 15 ships, compared jsDelivr's copy byte for byte with the npm package's, and ran the new check's patterns against a different version, a missing tag, two tags and a missing pin, all failing as they should. It found one fault: the root `deno.json`'s comment named only `front/index.html` as moving with the pin. Fixed before the commit. It did not run Playwright, the full `npm test`, or the scratch measurements in the Context, which were not kept.
+
+## What was done
+
+2026-12-30: **done and tested**, the WebKit half. The browser suite passes in
+Playwright's WebKit on a Mac, with the specs put right by
+[browser-specs-on-a-mac.md](browser-specs-on-a-mac.md), which says how it was run.
+Erez's hand pass is the box still open.
+
+Reviewed by: a read-only subagent (unities:validator) that had not seen the work, carrying out docs/reviewer.md against the staged diff and both task files, checking the runs from their logs and running none itself. No finding on this section.

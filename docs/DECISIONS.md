@@ -2802,3 +2802,24 @@ editors write in a span to hold a caret and which would reach the file unseen.
 **Why** — the tag is what nobody asked for. The space was on the page.
 
 Source: [tasks/pasted-space-in-its-own-tag.md](../tasks/pasted-space-in-its-own-tag.md)
+
+## D187 · 2026-12-30 · A drag holds the button first on macOS alone
+
+**Decision** — `pressToDrag` waits after the press on macOS and nowhere else.
+**Rejected** — waiting on every platform, which is one line simpler; a wait
+written into each spec.
+**Why** — the drags already passed on the other host this suite runs on, which
+this Mac cannot check, and `LINE_START` and `LINE_END` part the platforms the same
+way. In one helper, the next drag spec gets it by name.
+
+Source: [tasks/browser-specs-on-a-mac.md](../tasks/browser-specs-on-a-mac.md)
+
+## D188 · 2026-12-30 · WebKit is granted the clipboard read
+
+**Decision** — `raw-spellings.spec.mjs` grants WebKit `clipboard-read`.
+**Rejected** — skipping the spec in WebKit; pasting with the keyboard there, which
+is another path through the app.
+**Why** — in Safari a person is asked and agrees, and the grant is that answer.
+The menu's own path is what the spec is for.
+
+Source: [tasks/browser-specs-on-a-mac.md](../tasks/browser-specs-on-a-mac.md)

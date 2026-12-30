@@ -18,6 +18,9 @@ test.afterAll(() => { rmSync(scratch, { recursive: true, force: true }); });
 
 test.beforeEach(async ({ context, browserName }) => {
   if (browserName === "chromium") await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  // Safari asks the person before a page may read the clipboard; this answers.
+  // Playwright's WebKit knows no "clipboard-write", and throws at it.
+  if (browserName === "webkit") await context.grantPermissions(["clipboard-read"]);
 });
 
 // A picture the app's server has, so nothing is reported missing.

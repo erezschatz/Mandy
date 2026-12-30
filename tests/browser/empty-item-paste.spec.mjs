@@ -2,7 +2,7 @@
 // and mouse (tasks/paste-into-empty-item.md).
 
 import { test, expect } from "@playwright/test";
-import { useModelPage } from "./model-page.mjs";
+import { useModelPage, pressToDrag } from "./model-page.mjs";
 
 useModelPage(test);
 
@@ -74,7 +74,7 @@ test("a word dragged onto an empty bullet is moved there", async ({ page }) => {
   const from = await page.locator("#editor > p").boundingBox();
   const to = await page.locator("#editor li").nth(1).boundingBox();
   await page.mouse.move(from.x + 10, from.y + from.height / 2);
-  await page.mouse.down();
+  await pressToDrag(page);
   await page.mouse.move(from.x + 30, from.y + 20, { steps: 4 });
   await page.mouse.move(to.x + 20, to.y + to.height / 2, { steps: 8 });
   await page.mouse.up();
