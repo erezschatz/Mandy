@@ -121,6 +121,7 @@ up yet rather than tasks.
 - [typed-dollar-whole-block](../tasks/typed-dollar-whole-block.md) — A typed `$` is judged against the whole block · done
 - [typed-flanking-marks](../tasks/typed-flanking-marks.md) — A mark keeps its delimiters readable when text is typed at its edge · done
 - [typed-newline-throws](../tasks/typed-newline-throws.md) — Typed text that holds a newline cannot be saved · done
+- [typing-over-blocks](../tasks/typing-over-blocks.md) — Typing over a selection that spans blocks replaces it · done
 - [unities-plugin-asks](../tasks/unities-plugin-asks.md) — Unities plugin: three asks from Mandy's 0.6.8 upgrade · done
 - [word-export-structure](../tasks/word-export-structure.md) — The Word export flattens the document's structure · recorded, 1 box open
 - [wrap-at-a-run-of-spaces](../tasks/wrap-at-a-run-of-spaces.md) — A re-wrapped paragraph loses a run of spaces it breaks at

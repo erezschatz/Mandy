@@ -343,6 +343,8 @@ handler's two halves off a built event instead.
 `code-block-paste.spec.mjs` pastes and drags into code blocks, and
 `empty-item-paste.spec.mjs` into empty list items.
 `pasted-spaces.spec.mjs` pastes text whose spaces are each in a tag of their own.
+`typing-over-blocks.spec.mjs` replaces a selection that spans blocks, by letters, a
+composition, a paste and Shift+Enter, and types over a triple-clicked paragraph.
 `drag-move.spec.mjs` moves a selection by drag and drop with the mouse, so
 `dragstart`, `dragover` and `drop` are the engine's. Until 2026-12-28 it built
 those events itself, from a try where the mouse moved nothing; why that try

@@ -13570,7 +13570,7 @@ Playwright's WebKit found it, on a Mac, the first time
 
 Also fills `8c7609b` into the previous entry's header.
 
-## 2026-12-30 — The browser specs pass on a Mac
+## 2026-12-30 — `17217fe` — The browser specs pass on a Mac
 
 Five of the specs written since 2026-12-27 failed on a Mac with nothing wrong in
 the editor. Three pressed `Home` and `End`, which do not go to a line's ends on
@@ -13583,3 +13583,22 @@ Firefox and WebKit, which closes the WebKit run the move to markdown-it 15 owed.
 No code in `front/` changed.
 
 Also fills `bf6ede8` into the previous entry's header.
+
+## 2026-12-30 — Typing over a selection that spans blocks replaces it
+
+With a selection from one paragraph into the next, a typed letter did nothing. It
+now takes the selection's place, with its bold or italic if all of it had one, and
+one undo brings the selection back. The same goes for a paragraph triple-clicked
+in Chromium or WebKit, which select up to the start of the next: typing did
+nothing there and a paste pulled the next paragraph up, and both now replace the
+one paragraph. Deleting or replacing a selection that runs across a whole table
+takes the table, where its pipes had stayed in the file. An accent or an input method's word over such a selection had gone
+in on screen and left the file holding the second paragraph still; screen and file
+now agree. Paste without formatting and Shift+Enter wrote the right file and went on
+showing the paragraph they had taken away.
+
+A selection with one end in a code block or a table and the other outside it is
+still not replaced, nor deleted, and text over a selection across table cells is
+still refused, as decided for tables. `sw.js` is `v1.151`.
+
+Also fills `17217fe` into the previous entry's header.

@@ -109,6 +109,24 @@ Back in Mandy, click at the end of `A line to paste after.`, press Enter and
 Cmd+V.** *The sentence is there with a space on each side of every bold word
 and link that had one on the page.*
 
+## 5. An accent over a selection that spans two paragraphs
+
+From tasks/typing-over-blocks.md. Start from a fresh copy:
+**File → Reload from disk, and discard.**
+
+The first of two lines.
+
+And the second of them.
+
+**Click right after `first`, Shift+click right after `second`, press Option+E and
+then E.** *The two lines are one: `The firsté of them.`* **Press Cmd+Z once.** *Both lines are back.* **Make the
+same selection, switch to the Japanese or Chinese input source, type a word and
+commit it.** *The word stands where the selection was, in one line, and the line
+under it is gone.* **Switch back to your usual input source.**
+
+**File → Save As… to the scratch file, then File → Open… it.** *It reads as it did
+on screen.*
+
 ## What to send back
 
 The Safari version, and for each section whether every italic line held. For

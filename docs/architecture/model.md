@@ -648,6 +648,16 @@ already decided what a word is and says so in `getTargetRanges()` — which is
 also why "a deletion whose target range spans two blocks is a merge" falls out
 rather than being special-cased.
 
+Text over a selection that spans blocks is that merge and then the text where it
+closed, drawn as a whole document (`modelInputWriteAcross`), and what the merge
+refuses is refused, as is text across table cells. A selection of whole blocks
+that ends at the start of the next, which is a triple-click in Chromium and
+WebKit, leaves the next one out of it (`modelInputReplaced`), for text and a
+paste alike, and takes the blocks before it whole, whatever their kind. A table
+a deletion runs across goes as one block, not cell by cell. A composition that begins over such a selection has the document
+drawn again as the model holds it when it ends, and its text goes in the same way,
+since the engine has by then joined the blocks' elements in its own fashion.
+
 `modelInlineSplice` is the mutation on the tree, and the contract it keeps is
 `modelInlineSource`'s: every leaf emits `raw ?? <rebuilt from content>`, so an
 edit sets `content` and **clears `raw`** — `modelTouch`'s rule one level down,

@@ -2823,3 +2823,92 @@ is another path through the app.
 The menu's own path is what the spec is for.
 
 Source: [tasks/browser-specs-on-a-mac.md](../tasks/browser-specs-on-a-mac.md)
+
+## D189 · 2026-12-30 · Whole blocks replaced leave the next block alone
+
+**Decision** — for text and a paste, a selection that begins at a block's start and
+ends at the very start of a later block takes the blocks before that one whole,
+whatever their kind, and leaves that one alone. One that begins partway through a block joins, as Backspace over it does,
+unless the two cannot join, as before a table.
+**Rejected** — joining always, as Backspace does, which pulls the next paragraph up
+into what was typed over a triple-clicked one; stopping short always, which leaves
+a selected paragraph break standing where the person selected just that; changing
+Backspace and Enter to match, which work today and were not asked about.
+**Why** — a triple-click means the paragraph, and Chromium and WebKit report it as
+reaching the next. Firefox does not, and this is what typing over one does there.
+
+Source: [tasks/typing-over-blocks.md](../tasks/typing-over-blocks.md)
+
+## D190 · 2026-12-30 · A composition over blocks is redone on the model when it ends
+
+**Decision** — the selection is kept when the composition starts; when it ends the
+document is drawn as the model holds it and the composed text is typed over the
+kept selection. One taken back deletes the selection, as one inside a block does.
+**Rejected** — deleting the selection on the model when the composition starts,
+which draws the document under an input method that owns the text; comparing the
+page with the model afterwards, as inside one block, since the engine has joined
+the blocks' elements in its own way.
+**Why** — nothing may be drawn while an input method holds the text, and the text
+it commits is the one thing about the page that is known for certain.
+
+Source: [tasks/typing-over-blocks.md](../tasks/typing-over-blocks.md)
+
+## D191 · 2026-12-30 · Text across table cells is still refused
+
+**Decision** — typing or composing over a selection across cells changes nothing,
+and a composition's text is taken off the screen again.
+**Rejected** — emptying the cells and typing into the first, as a paste does.
+**Why** — it was settled on 2026-10-31 (docs/REWRITE.md, stage 3), and settled
+because a selection across blocks was refused too. That reason is gone, so it is
+Erez's to look at again, not this change's to turn over.
+
+Source: [tasks/typing-over-blocks.md](../tasks/typing-over-blocks.md)
+
+## D192 · 2026-12-30 · A table a deletion runs across goes whole
+
+**Decision** — `modelInputDelete` takes a table that lies wholly between the two
+ends out as one block, for Backspace, Enter, a cut, a paste and typed text alike.
+**Rejected** — leaving it as an older fault, which a letter would now reach where
+before it did nothing; refusing the selection, which would take Backspace over it
+away.
+**Why** — its cells taken one by one emptied the table on screen and left `||` in
+the file, which reads back as text.
+
+Source: [tasks/typing-over-blocks.md](../tasks/typing-over-blocks.md)
+
+## D193 · 2026-12-30 · An empty last item stays under Select all in Chromium and WebKit
+
+**Decision** — where a selection ends at the start of an empty item, the item is
+left, though Select all may have meant it.
+**Rejected** — taking the item, which would also take it when the item before it is
+triple-clicked.
+**Why** — both browsers give the same end for the two, and leaving a bullet loses
+nothing. Firefox gives different ends, and there the item goes.
+
+Source: [tasks/typing-over-blocks.md](../tasks/typing-over-blocks.md)
+
+## D194 · 2026-12-31 · A line after a hard break or an equation is a line's start
+
+**Decision** — a selection that starts straight after a hard break or an equation and
+ends at the start of a later block leaves that block alone, as one from a block's
+start does. At the end of a block's text it joins, since no line is selected.
+**Rejected** — joining, which pulled the next paragraph onto a triple-clicked last
+line of a verse; leaving the equation out, which cannot be told from a drag begun
+there but is the same gesture in both engines; counting clicks.
+**Why** — Chromium and WebKit start a triple-click there, and a paragraph pulled up
+unasked is worse than one a drag leaves standing.
+
+Source: [tasks/typing-over-blocks.md](../tasks/typing-over-blocks.md)
+
+## D195 · 2026-12-31 · The line after a display equation still joins
+
+**Decision** — Erez ruled that a triple-clicked line after a display equation and a
+space or a newline is left joining the next block, as a known fault in
+docs/older-faults.md.
+**Rejected** — taking a start past that white space for a line's start too, which asks
+for a sixth reading.
+**Why** — it takes text straight after a display equation in one paragraph,
+triple-clicked and typed over, which is rarer than anything found before it, and it
+shows at once.
+
+Source: [tasks/typing-over-blocks.md](../tasks/typing-over-blocks.md)

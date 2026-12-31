@@ -316,6 +316,16 @@ export function apply(p, edit) {
     input("insertText", r, edit.text, edit.text[0]);
     return true;
   }
+  if (edit.kind === "across") {
+    // Typed over a selection from this block into one of the two after it.
+    const index = leaves.indexOf(block);
+    const end = leaves[Math.min(leaves.length - 1, index + 1 + Math.floor(edit.on * 2))];
+    if (end === block) return false;
+    const r = range(block, from, Math.floor(edit.toAt * (lengthOf(end) + 1)), end);
+    if (!r) return false;
+    input("insertText", r, edit.text, edit.text[0]);
+    return true;
+  }
   if (edit.kind === "delete") {
     // A collapsed Backspace targets the character before the caret.
     const start = to > from ? from : Math.max(0, from - 1);
@@ -458,7 +468,35 @@ export function fuzz() {
   return { edits, failures, known };
 }
 
+// Text typed over a selection from one block into another, each on a fresh copy
+// (tasks/typing-over-blocks.md). A run of its own, since a kind added to
+// `makeEdit` would move every edit after it. A space alone is not typed: over a
+// whole sub-item it leaves the item empty, whose `-` reads as a heading's
+// underline, as deleting the item's text does (docs/older-faults.md).
+export function fuzzAcross() {
+  const failures = [];
+  let edits = 0;
+  for (const path of FIXTURES) {
+    const markdown = repoFile(path);
+    const next = random(SEEDS[0]);
+    for (let i = 0; i < EDITS; i++) {
+      const edit = {
+        kind: "across", leaf: next(), from: next() < 0.3 ? 0 : next(), on: next(),
+        toAt: next() < 0.3 ? 0 : next(), text: ["x", "ab", "a b", "1. ", "- ", "# ", "`", "é"][Math.floor(next() * 8)],
+      };
+      edits++;
+      const result = replay(markdown, [edit]);
+      if (result) failures.push({ path, edit, failure: result.failure });
+    }
+  }
+  return { edits, failures };
+}
+
 export default function run(check) {
+  const across = fuzzAcross();
+  check(`text typed over a selection across blocks reads back as the tree (${across.edits} edits)` +
+    across.failures.map((f) => `\n    ${f.path} ${JSON.stringify(f.edit)}: ${JSON.stringify(f.failure).slice(0, 700)}`).join(""),
+  across.failures.length === 0);
   const { edits, failures, known } = fuzz();
   const shown = failures.map((f) =>
     `\n    seed ${f.seed}, ${f.path}, ${f.edits.length} edit(s) ${JSON.stringify(f.edits)}:\n      ` +
@@ -611,6 +649,125 @@ export default function run(check) {
     const found = scope.modelVerifyWrite(doc, p.md, out);
     check(`a selection deleted across list items, ${label}, written ${JSON.stringify(out)}, reads back as drawn (${JSON.stringify(found)})`,
       out === want && found === null);
+  }
+  // Text typed over a selection across blocks takes the selection's place
+  // (tasks/typing-over-blocks.md). The screen is asked as well as the file, since
+  // a block that has gone has to leave both.
+  const ITEMS = { "last li": -1, "second li": 1 };
+  for (const [label, src, [fromText, fromAt], [toText, toAt], text, want, drawn] of [
+    ["two paragraphs", "one two\n\nthree four\n", ["one two", 3], ["three four", 5], "X", "oneX four\n", ["oneX four"]],
+    ["three paragraphs", "ab\n\nmid\n\ncd\n", ["ab", 1], ["cd", 1], "X", "aXd\n", ["aXd"]],
+    ["two list items", "- ab\n- cd\n", ["ab", 1], ["cd", 1], "X", "- aXd\n", ["aXd"]],
+    ["a heading and a paragraph", "# ab\n\ncd\n", ["ab", 1], ["cd", 1], "X", "# aXd\n", ["aXd"]],
+    ["a paragraph and a code block after it, whole", "ab\n\n```\nq\n```\n\ncd\n", ["ab", 1], ["cd", 1], "X", "aXd\n", ["aXd"]],
+    ["all bold", "a **bc**\n\n**de** f\n", ["a bc", 2], ["de f", 2], "X", "a **X** f\n", ["a X f"]],
+    ["bold in one block alone", "a **bc**\n\nde f\n", ["a bc", 2], ["de f", 2], "X", "a X f\n", ["a X f"]],
+    ["a line ending in the text", "ab\n\ncd\n", ["ab", 1], ["cd", 1], "x\n\ny", "ax\n\nyd\n", ["ax", "yd"]],
+    ["a whole paragraph, up to the next", "ab\n\ncd\n", ["ab", 0], ["cd", 0], "X", "X\n\ncd\n", ["X", "cd"]],
+    ["two whole paragraphs, up to the next", "ab\n\nmid\n\ncd\n", ["ab", 0], ["cd", 0], "X", "X\n\ncd\n", ["X", "cd"]],
+    ["a whole item, up to the next", "- ab\n- cd\n", ["ab", 0], ["cd", 0], "X", "- X\n- cd\n", ["X", "cd"]],
+    ["a paragraph's end, up to the next, which joins", "ab\n\ncd\n", ["ab", 1], ["cd", 0], "X", "aXcd\n", ["aXcd"]],
+    ["a paragraph's end, up to a table", "ab\n\n| p | q |\n| - | - |\n", ["ab", 1], ["p", 0], "X", "aX\n\n| p | q |\n| - | - |\n", ["aX", "p", "q"]],
+    ["a paragraph and a rule, up to the next", "ab\n\n***\n\ncd\n", ["ab", 0], ["cd", 0], "X", "X\n\ncd\n", ["X", "cd"]],
+    ["a paragraph and a code block, up to the next", "ab\n\n```\nq\n```\n\ncd\n", ["ab", 0], ["cd", 0], "X", "X\n\ncd\n", ["X", "cd"]],
+    ["a paragraph and a table, up to the next", "ab\n\n| p | q |\n| - | - |\n\ncd\n", ["ab", 0], ["cd", 0], "X", "X\n\ncd\n", ["X", "cd"]],
+    ["a paragraph and a rule, up to a list", "ab\n\n***\n\n- cd\n", ["ab", 0], ["cd", 0], "X", "X\n\n- cd\n", ["X", "cd"]],
+    ["an item and an empty one, up to the next", "- ab\n-\n- cd\n", ["ab", 0], ["cd", 0], "X", "- X\n- cd\n", ["X", "cd"]],
+    ["part of a paragraph, across code, up to the next, which joins", "ab\n\n```\nq\n```\n\ncd\n", ["ab", 1], ["cd", 0], "X", "aXcd\n", ["aXcd"]],
+    ["part of a paragraph, across a table, into the next", "ab\n\n| p | q |\n| - | - |\n\ncd\n", ["ab", 1], ["cd", 1], "X", "aXd\n", ["aXd"]],
+    // Ends in the editor itself, `null`, before and after a child of it.
+    ["a paragraph and the rule after it", "ab\n\n***\n\ncd\n", [null, 0], [null, 2], "X", "X\n\ncd\n", ["X", "cd"]],
+    ["a paragraph, up to the rule after it", "ab\n\n***\n\ncd\n", [null, 0], [null, 1], "X", "X\n\n***\n\ncd\n", ["X", "cd"]],
+    ["a whole document ending in code", "ab\n\n```\nq\n```\n", [null, 0], [null, 2], "X", "X\n", ["X"]],
+    ["a whole document ending in a table", "ab\n\n| p | q |\n| - | - |\n", [null, 0], [null, 2], "X", "X\n", ["X"]],
+    ["a whole list ending in an empty item", "- ab\n-\n\ncd\n", [null, 0], [null, 1], "X", "- X\n\ncd\n", ["X", "cd"]],
+    ["a whole list ending in an empty item, as Firefox ends it", "- ab\n- cd\n-\n", ["ab", 0], ["last li", 1], "X", "- X\n", ["X"]],
+    ["an item, up to an empty one", "- ab\n-\n- cd\n", ["ab", 0], ["second li", 0], "X", "- X\n-\n- cd\n", ["X", "cd"]],
+    ["a paragraph and a table, up to a second table", "ab\n\n| p | q |\n| - | - |\n\n| r | s |\n| - | - |\n", ["ab", 0], ["r", 0], "X", "X\n\n| r | s |\n| - | - |\n", ["X", "r", "s"]],
+    ["the line after a hard break, up to the next", "ab  \ncd\n\nef\n", ["ab\ncd", 3], ["ef", 0], "X", "ab  \nX\n\nef\n", ["ab\nX", "ef"]],
+    ["partway through the line after a hard break, which joins", "ab  \ncd\n\nef\n", ["ab\ncd", 4], ["ef", 0], "X", "ab  \ncXef\n", ["ab\ncXef"]],
+    ["the text after an equation, up to the next item", "- $x$ ab\n- cd\n", ["\uFFFC ab", 1], ["cd", 0], "X", "- $x$X\n- cd\n", ["\u200B$x$X", "cd"]],
+    ["the end of a block after an equation, which joins", "ab $x$\n\ncd\n", ["ab \uFFFC", 4], ["cd", 0], "X", "ab $x$Xcd\n", ["ab $x$Xcd"]],
+    ["a cell, up to the next", "| p | q |\n| - | - |\n", ["p", 0], ["q", 0], "X", "| X | q |\n| - | - |\n", ["X", "q"]],
+    ["a table's last cell, up to a second table", "| p | q |\n| - | - |\n\n| r | s |\n| - | - |\n", ["q", 0], ["r", 0], "X", "| p | X |\n| - | - |\n\n| r | s |\n| - | - |\n", ["p", "X", "r", "s"]],
+    ["a paragraph, up to a later cell, refused", "ab\n\n| p | q |\n| - | - |\n", ["ab", 0], ["q", 0], "X", "ab\n\n| p | q |\n| - | - |\n", ["ab", "p", "q"]],
+    ["a whole document of one paragraph", "ab\n", [null, 0], [null, 1], "X", "X\n", ["X"]],
+    ["a paragraph into a table, refused", "ab\n\n| p | q |\n| - | - |\n", ["ab", 1], ["q", 1], "X", "ab\n\n| p | q |\n| - | - |\n", ["ab", "p", "q"]],
+    ["two cells, refused", "| pp | qq |\n| - | - |\n", ["pp", 1], ["qq", 1], "X", "| pp | qq |\n| - | - |\n", ["pp", "qq"]],
+  ]) {
+    for (const how of ["typed", "composed", ...(/refused|bold|line ending/.test(label) ? [] : ["pasted"])]) {
+      const p = page(src);
+      const { document, editor, scope } = p;
+      const leaves = scope.modelFlatten(scope.modelCurrentDocument()).filter((b) => b.inlines);
+      const place = (t, at) => t === null ? { node: editor, offset: at }
+        : t in ITEMS ? { node: [...editor.querySelectorAll("li")].at(ITEMS[t]), offset: at }
+        : scope.modelDomPosition(editor, leaves.find((b) => scope.modelInlineText(b.inlines) === t), at);
+      const [a, b] = [place(fromText, fromAt), place(toText, toAt)];
+      const r = document.createRange();
+      r.setStart(a.node, a.offset);
+      r.setEnd(b.node, b.offset);
+      document.selection.removeAllRanges();
+      document.selection.addRange(r.cloneRange());
+      document.dispatchEvent(new Event("selectionchange", {}));
+      if (how === "typed") {
+        editor.dispatchEvent(new InputEvent("beforeinput", { inputType: "insertText", data: text, getTargetRanges: () => [r] }));
+      } else if (how === "pasted") {
+        editor.dispatchEvent(new Event("paste", { clipboardData: { getData: (type) => type === "text/plain" ? text : "" } }));
+      } else {
+        // The engine's own hand on the page, which is no block's.
+        editor.dispatchEvent(new Event("compositionstart", {}));
+        editor.innerHTML = "<p>what the engine made of it</p>";
+        editor.dispatchEvent(new Event("compositionend", { data: text }));
+      }
+      const doc = scope.modelCurrentDocument();
+      const out = scope.modelDocumentMarkdown(doc, p.md, 0);
+      const found = scope.modelVerifyWrite(doc, p.md, out);
+      const shown = [...editor.querySelectorAll("p, li, h1, th")].map((el) => el.textContent).filter(Boolean);
+      check(`${how} over ${label}: ${JSON.stringify(out)}, drawn ${JSON.stringify(shown)}`,
+        out === want && found === null && JSON.stringify(shown) === JSON.stringify(drawn));
+    }
+  }
+  // A composition taken back over a whole block leaves the block after it alone.
+  for (const [src, to, want, at = 0] of [
+    ["# ab\n\ncd\n", "cd", "#\n\ncd\n"],
+    ["ab\n\n- cd\n- ef\n", "cd", "- cd\n- ef\n"],
+    ["ab\n\n```\nq\n```\n", null, "```\nq\n```\n"],
+    ["| ab | cd |\n| -- | -- |\n", "cd", "| ab | cd |\n| -- | -- |\n", 1],
+  ]) {
+    const p = page(src);
+    const { document, editor, scope } = p;
+    const leaves = scope.modelFlatten(scope.modelCurrentDocument()).filter((b) => b.inlines);
+    const a = scope.modelDomPosition(editor, leaves[0], at);
+    const b = to ? scope.modelDomPosition(editor, leaves[1], at) : { node: editor.querySelector("pre"), offset: 0 };
+    const r = document.createRange();
+    r.setStart(a.node, a.offset);
+    r.setEnd(b.node, b.offset);
+    document.selection.removeAllRanges();
+    document.selection.addRange(r);
+    editor.dispatchEvent(new Event("compositionstart", {}));
+    editor.innerHTML = "";
+    editor.dispatchEvent(new Event("compositionend", { data: "" }));
+    const out = scope.modelDocumentMarkdown(scope.modelCurrentDocument(), p.md, 0);
+    check(`a composition taken back over the first block of ${JSON.stringify(src)}: ${JSON.stringify(out)}`,
+      out === want && editor.textContent.trim() === scope.modelFlatten(scope.modelCurrentDocument())
+        .map((x) => x.inlines ? scope.modelInlineText(x.inlines) : x.kind === "fence" ? "q" : "").join(""));
+  }
+  // A deletion across a whole table takes the table, not its cells' text alone,
+  // which left the pipes in the file.
+  for (const inputType of ["deleteContentBackward", "insertParagraph"]) {
+    const p = page("ab\n\n| p | q |\n| - | - |\n\ncd\n");
+    const { document, editor, scope } = p;
+    const leaves = scope.modelFlatten(scope.modelCurrentDocument()).filter((b) => b.inlines);
+    const [a, b] = [scope.modelDomPosition(editor, leaves[0], 1), scope.modelDomPosition(editor, leaves[3], 1)];
+    const r = document.createRange();
+    r.setStart(a.node, a.offset);
+    r.setEnd(b.node, b.offset);
+    document.selection.removeAllRanges();
+    document.selection.addRange(r.cloneRange());
+    editor.dispatchEvent(new InputEvent("beforeinput", { inputType, data: null, getTargetRanges: () => [r] }));
+    const out = scope.modelDocumentMarkdown(scope.modelCurrentDocument(), p.md, 0);
+    check(`${inputType} over a whole table between two paragraphs takes the table: ${JSON.stringify(out)}`,
+      out === (inputType === "insertParagraph" ? "a\n\nd\n" : "ad\n"));
   }
   // Typed text holding a line ending lands as Paste without formatting lands
   // it, and the document is written and reads back as the tree

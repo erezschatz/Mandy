@@ -53,6 +53,8 @@ const MODEL_INPUT_DELETE_TYPES = new Set([
 // composition takes the node the IME is holding out from under it, and that is
 // how CJK input breaks outright rather than subtly.
 let modelComposingBlock = null;
+// The selection a composition began over, where no one block holds it.
+let modelComposingSpan = null;
 
 function modelInputComposing() {
   return modelComposingBlock !== null;
@@ -100,12 +102,32 @@ function modelInputSpan(event, doc) {
   // character inserted before the equation rather than one that destroys it.
   const collapsed = range.collapsed === true ||
     (range.startContainer === range.endContainer && range.startOffset === range.endOffset);
-  const from = modelDomBlockAt(editor, doc, range.startContainer, range.startOffset, -1);
-  const to = collapsed
-    ? from
-    : modelDomBlockAt(editor, doc, range.endContainer, range.endOffset, 1);
+  // A range can also end in the editor itself, between two blocks, as a
+  // triple-click before a table does in Chromium and WebKit. That is the edge of
+  // the block on the range's side. Such an end is after everything in that block,
+  // a rule or an empty item included, which no offset says, so the last leaf in it
+  // is named as `past`.
+  let past = null;
+  const at = (node, offset, bias) => {
+    const child = !collapsed && node === editor ? node.childNodes[bias < 0 ? offset : offset - 1] : null;
+    if (child) {
+      if (bias > 0) past = modelInputLeaves({ blocks: doc.blocks.filter((block) => modelElementFor(editor, block) === child) }).pop() || null;
+      [node, offset] = [child, bias < 0 ? 0 : child.childNodes.length];
+    }
+    return modelDomBlockAt(editor, doc, node, offset, bias);
+  };
+  const from = at(range.startContainer, range.startOffset, -1);
+  const to = collapsed ? from : at(range.endContainer, range.endOffset, 1);
   if (!from || !to) return null;
-  return { from, to, collapsed: collapsed || (from.block === to.block && from.offset === to.offset) };
+  // Firefox ends Select all inside an empty last item, after its line break, which
+  // is past the item as an end in the editor is. An end before it only reaches it.
+  if (!past && !collapsed && to.block.kind === "item" && range.endContainer.nodeType === 1 && range.endOffset > 0) past = to.block;
+  return { from, to, past, collapsed: collapsed || (from.block === to.block && from.offset === to.offset) };
+}
+
+// The blocks text sits in, or that stand for themselves, in document order.
+function modelInputLeaves(doc) {
+  return modelFlatten(doc).filter((block) => !block.children && block.kind !== "gap");
 }
 
 // The same span, when both ends land in one block. Kept because most of this
@@ -188,6 +210,11 @@ function modelInputRetarget(doc, span) {
  * **A merge needs two blocks with a common text space.** A paragraph and a
  * fence have none, so this refuses rather than approximating — the same refusal
  * slice 3 made in the same place, now with one case fewer behind it.
+ *
+ * A span that is `whole` takes every block after its first out and merges
+ * nothing, so its last can be any kind (`modelInputReplaced`). A table between
+ * the two ends goes as one block, since its cells taken one by one would leave
+ * the pipes.
  */
 function modelInputDelete(doc, span) {
   const from = span.from;
@@ -207,7 +234,7 @@ function modelInputDelete(doc, span) {
   // stays. Between a cell and anything outside its table it is refused, which
   // is also what Backspace at a cell's start is, since its range reaches into
   // the cell before — and that has no text to lose, so it changes nothing.
-  if (from.block.kind === "cell" || to.block.kind === "cell") {
+  if (!span.whole && (from.block.kind === "cell" || to.block.kind === "cell")) {
     const table = (block) => {
       let node = block;
       while (node && node.kind !== "table") node = node.parent;
@@ -236,8 +263,8 @@ function modelInputDelete(doc, span) {
     return covered ? { block: from.block, offset: from.offset, structural: true } : null;
   }
 
-  if (!from.block.inlines || !to.block.inlines) return null;
-  const flat = modelFlatten(doc).filter((block) => !block.children && block.kind !== "gap");
+  if (!from.block.inlines || (!span.whole && !to.block.inlines)) return null;
+  const flat = modelInputLeaves(doc);
   const first = flat.indexOf(from.block);
   const last = flat.indexOf(to.block);
   if (first < 0 || last < 0 || last < first) return null;
@@ -247,15 +274,15 @@ function modelInputDelete(doc, span) {
   // steps before it left, so the whole deletion runs on a fork first, and one
   // whose carry is refused at any step cuts nothing. An item whose every
   // block the deletion takes has nothing to carry.
-  const ids = flat.slice(first, last + 1).map((block) => block.id);
+  const ids = [...new Set(flat.slice(first, last + 1).map((block) => (block.kind === "cell" ? modelTableOf(block) : block).id))];
   const remove = (d) => {
     const [head, ...rest] = ids.map((id) => modelBlockById(d, id));
-    const tail = rest.pop();
+    const tail = span.whole ? null : rest.pop();
     if (modelInlineSplice(head, from.offset, Number.MAX_SAFE_INTEGER, "") === null) return null;
-    if (modelInlineSplice(tail, 0, to.offset, "") === null) return null;
+    if (tail && modelInlineSplice(tail, 0, to.offset, "") === null) return null;
     // What the deletion takes whole, its own blocks between the two ends, is
     // pruned rather than carried, and refuses nothing.
-    const taken = new Set(rest);
+    const taken = new Set(modelInputLeaves({ blocks: rest }));
     const moved = [];
     for (const block of rest) {
       const carry = modelJoinCarry(head, block, taken);
@@ -264,7 +291,7 @@ function modelInputDelete(doc, span) {
       // A carry removes the item the paragraph opened, the paragraph with it.
       if (!carry.host) modelPruneJoining(d, block, tail);
     }
-    const offset = modelMergeBlocks(d, head, tail);
+    const offset = tail ? modelMergeBlocks(d, head, tail) : from.offset;
     if (offset === null) return null;
     modelJoinCarried(d, moved);
     return offset;
@@ -275,20 +302,89 @@ function modelInputDelete(doc, span) {
 }
 
 /**
+ * What a replacement takes out: the span, or whole blocks where that is what is
+ * selected (tasks/typing-over-blocks.md).
+ *
+ * A span ending at the very start of a block only reaches that block. A
+ * triple-click ends there in Chromium and WebKit, and deleting up to it would
+ * join the block onto the text that lands. So the blocks before it go and it is
+ * left alone. A span that starts partway through a line joins, as Backspace
+ * over it does, unless the two cannot join at all. Straight after a hard break
+ * or an equation counts as a line's start, since both engines start a
+ * triple-click there; a drag begun after an equation looks the same. And a span ending after a
+ * block that holds no text to join takes that block too.
+ */
+function modelInputReplaced(doc, span) {
+  const { from, to, past } = span;
+  if (span.collapsed || span.whole) return span;
+  const inline = (block) => !!block.inlines && block.kind !== "cell";
+  const partway = ({ block, offset }) => {
+    if (offset === 0) return false;
+    // The end of the block's text starts no line, whatever stands before it.
+    if (offset >= modelInlineText(block.inlines).length) return true;
+    // A boundary belongs to the node that ends there; both kinds are one character.
+    const { node } = modelInlineAt(block.inlines, offset);
+    return node.kind !== "hardbreak" && node.kind !== "math";
+  };
+  let last = null;
+  if (past && !inline(past)) {
+    last = past;
+  } else if (!past && from.block !== to.block && to.offset === 0 && !(inline(from.block) && inline(to.block) && partway(from))) {
+    const leaves = modelInputLeaves(doc);
+    last = leaves[leaves.indexOf(to.block) - 1];
+    // Ending at a later cell of a table covers only part of the table.
+    if (last && last !== from.block && to.block.kind === "cell" && modelTableOf(last) === modelTableOf(to.block)) last = null;
+  }
+  if (!last || (last !== from.block && !inline(from.block))) return span;
+  const length = modelBearsSource(last)
+    ? modelSourceText(last).replace(/\n$/, "").length
+    : modelInlineText(last.inlines || []).length;
+  const offset = Math.max(length, last === from.block ? from.offset : 0);
+  return { from, to: { block: last, offset }, whole: last !== from.block, collapsed: false };
+}
+
+/**
+ * Text over a selection that spans blocks: out as Backspace takes it, and the
+ * text in where it closed, with the marks all of the selection had. Across
+ * cells it is refused, as decided for tables, and so is whatever a deletion
+ * refuses; nothing has changed then.
+ */
+function modelInputWriteAcross(doc, span, text, inputType) {
+  if (!span.whole && modelInputInCell(span)) return false;
+  const inherit = modelInputMarksAcross(doc, span);
+  const landed = modelInputDelete(doc, span);
+  if (!landed) return false;
+  const { block, offset: start } = landed;
+  const at = { block, offset: start, deleted: true };
+  if (/[\r\n]/.test(text)) {
+    modelPendingMarks = null;
+    return modelInputPlainText(doc, at, text, inputType);
+  }
+  const offset = modelInlineSplice(block, start, start, text);
+  if (offset === null) return modelInputNotLanded(doc, at, inputType);
+  modelInputMarkTyped(doc, block, start, start, offset, text, inherit);
+  modelPendingTyped = { block, from: start, to: offset };
+  modelMathNext = { doc, id: block.id, at: offset };
+  modelInputRestructure(doc, { block, offset }, inputType);
+  modelInputSettleMath(false);
+  return true;
+}
+
+/**
  * Text typed, or a deletion. One block or two.
  *
  * A deletion spanning two blocks is a merge and changes the shape of the
- * document, so it is shown as a restructure; anything inside one block is the
- * block. **Text across two blocks is refused**: replacing a multi-block
- * selection with typed characters is a paste in everything but name, and paste
- * is slice 5's.
+ * document, so it is shown as a restructure, and so is text that replaces one;
+ * anything inside one block is the block.
  */
 function modelInputWrite(doc, span, text, inputType = "") {
   if (!span) return false;
-  const target = modelInputRetarget(doc, span);
+  let target = modelInputRetarget(doc, span);
 
   if (text) {
-    if (target.from.block !== target.to.block) return false;
+    target = modelInputReplaced(doc, target);
+    const typed = inputType || "insertText";
+    if (target.from.block !== target.to.block) return modelInputWriteAcross(doc, target, text, typed);
     const block = target.from.block;
     // **Text with line endings in it lands as Paste without formatting lands
     // it** (tasks/typed-newline-throws.md): spliced as it stands, the newline
@@ -300,7 +396,7 @@ function modelInputWrite(doc, span, text, inputType = "") {
       if (!modelBearsSource(block)) {
         const start = Math.min(target.from.offset, target.to.offset);
         const end = Math.max(target.from.offset, target.to.offset);
-        return modelInputLandLines(doc, block, start, end, text, "insertText");
+        return modelInputLandLines(doc, block, start, end, text, typed);
       }
       text = text.replace(/\r\n?/g, "\n");
     }
@@ -320,7 +416,7 @@ function modelInputWrite(doc, span, text, inputType = "") {
     // A rewrite extends the run it joined rather than starting a new one.
     modelPendingTyped = { block, from: revise ? modelLastTyped.from : start, to: offset };
     modelMathNext = { doc, id: block.id, at: offset };
-    modelInputShow(doc, block, { block, offset }, "insertText");
+    modelInputShow(doc, block, { block, offset }, typed);
     modelInputSettleMath(false);
     return true;
   }
@@ -1006,6 +1102,15 @@ function modelInputMarksOf(block, start, end) {
   return marks.size ? marks : null;
 }
 
+// The same for a selection across blocks: a mark holds where every block's part
+// of the selection has it.
+function modelInputMarksAcross(doc, span) {
+  const parts = modelSelectedRanges(doc, { ...span.from, to: span.to })
+    .map((part) => modelInputMarksOf(part.block, part.from, part.to)).filter(Boolean);
+  if (!parts.length) return null;
+  return new Map([...MODEL_MARK_KINDS].map((kind) => [kind, parts.every((marks) => marks.get(kind) === true)]));
+}
+
 /**
  * Give text just typed the marks it should have, after the splice.
  *
@@ -1249,6 +1354,7 @@ function modelInputLineBreak(doc, span) {
   if (modelIsAtxHeading(target.from.block)) return true;
   let block = target.from.block;
   let offset = target.from.offset;
+  let structural = false;
   if (!target.collapsed) {
     const landed = modelInputDelete(doc, target);
     if (!landed) return false;
@@ -1257,6 +1363,7 @@ function modelInputLineBreak(doc, span) {
     // A deletion that took whole blocks can land the caret in a heading
     // before them; the selection is gone, as asked, and the break is not made.
     if (modelIsAtxHeading(block)) return modelInputRestructure(doc, landed, "deleteContentBackward");
+    structural = landed.structural;
   }
   // In a fence a line break is a newline in the body, as Enter's is: its
   // content is source and holds no break to make.
@@ -1268,6 +1375,8 @@ function modelInputLineBreak(doc, span) {
   const spelling = typeof markdownStyle === "object" && markdownStyle ? markdownStyle.hardBreak : "  ";
   const at = modelInsertBreak(block, offset, spelling);
   if (at === null) return false;
+  // A deletion that took blocks away shows only in the whole document.
+  if (structural) return modelInputRestructure(doc, { block, offset: at }, "insertLineBreak");
   return modelInputShow(doc, block, { block, offset: at }, "insertLineBreak");
 }
 
@@ -1582,12 +1691,30 @@ function modelInputCompositionStart() {
   // A composition starting somewhere the model cannot name would end by
   // reading a block it never held. Better to know now.
   if (!modelComposingBlock) modelComposingBlock = false;
+  const span = modelInputSpan({}, doc);
+  // Kept too where the selection's ends are the editor's own and name no block
+  // to compose in, as Firefox's Select all does.
+  modelComposingSpan = span && !span.collapsed && (!modelComposingBlock || span.from.block !== span.to.block) ? span : null;
 }
 
-function modelInputCompositionEnd() {
+function modelInputCompositionEnd(event) {
   const block = modelComposingBlock;
+  const span = modelComposingSpan;
   modelComposingBlock = null;
+  modelComposingSpan = null;
   const doc = modelCurrentDocument();
+  // Over a selection that spans blocks the engine has joined their elements in
+  // its own way, so no one block's text says what was composed. The document is
+  // drawn as the model still holds it, and the text goes in as typed there, or,
+  // cancelled, as the deletion the engine made (tasks/typing-over-blocks.md).
+  if (doc && span) {
+    modelRender(editor, doc, md, { ...span.from, to: span.to });
+    const taken = modelInputReplaced(doc, span);
+    // Across cells text is refused, so taking it back changes nothing either.
+    if (!event.data && !taken.whole && taken.from.block !== taken.to.block && modelInputInCell(taken)) return;
+    modelInputWrite(doc, taken, event.data || "", "insertCompositionText");
+    return;
+  }
   if (!doc || !block) return;
 
   const el = modelElementFor(editor, block);
@@ -1751,16 +1878,18 @@ function modelInputFilled(doc, at) {
 // Hands back null when the model cannot name the position, which is a refusal
 // rather than a guess about where the content should go.
 function modelInputCollapsed(doc) {
-  const at = modelReadSelection(editor, doc);
-  if (!at) return null;
   const live = window.getSelection();
-  if (!live || !live.rangeCount || live.getRangeAt(0).collapsed) return modelInputFilled(doc, at);
+  if (!live || !live.rangeCount || live.getRangeAt(0).collapsed) {
+    const at = modelReadSelection(editor, doc);
+    return at && modelInputFilled(doc, at);
+  }
   // No event to read a target range off — a menu click and a drop have none —
   // so `modelInputSpan` falls through to the live selection, which is what a
   // paste replaces.
   const span = modelInputSpan({}, doc);
-  if (!span || span.collapsed) return modelInputFilled(doc, at);
-  const landed = modelInputDelete(doc, span);
+  if (!span) return null;
+  if (span.collapsed) return modelInputFilled(doc, span.from);
+  const landed = modelInputDelete(doc, modelInputReplaced(doc, span));
   return landed ? modelInputFilled(doc, { block: landed.block, offset: landed.offset, deleted: true }) : null;
 }
 
@@ -1977,6 +2106,8 @@ function modelInputPlainText(doc, at, text, inputType) {
   if (!/[\r\n]/.test(text)) {
     const offset = modelInlineSplice(at.block, at.offset, at.offset, text);
     if (offset === null) return modelInputNotLanded(doc, at, inputType);
+    // A deletion that took blocks away shows only in the whole document.
+    if (at.deleted) return modelInputRestructure(doc, { block: at.block, offset }, inputType);
     return modelInputShow(doc, at.block, { block: at.block, offset }, inputType);
   }
   const landed = modelInsertBlocks(doc, at.block, at.offset, modelTextBlocks(doc, md, text));
