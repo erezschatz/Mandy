@@ -13584,7 +13584,7 @@ No code in `front/` changed.
 
 Also fills `bf6ede8` into the previous entry's header.
 
-## 2026-12-30 — Typing over a selection that spans blocks replaces it
+## 2026-12-30 — `62817d7` — Typing over a selection that spans blocks replaces it
 
 With a selection from one paragraph into the next, a typed letter did nothing. It
 now takes the selection's place, with its bold or italic if all of it had one, and
@@ -13602,3 +13602,16 @@ still not replaced, nor deleted, and text over a selection across table cells is
 still refused, as decided for tables. `sw.js` is `v1.151`.
 
 Also fills `17217fe` into the previous entry's header.
+
+## 2026-12-31 — `5889dee` — A task for the README in one voice, with a screenshot
+
+tasks/the-readme-in-one-voice.md takes up what a reading of the GitHub page as
+a visitor found in the README: the top half is still the copy inherited from
+Marky and the bottom half is this project's own, nothing shows the editor, the
+reason the project exists is one bullet near the end, and the Unities are named
+without a link to their repository. The plan is written and nothing is built:
+one stage, in `README.md` and one image file. That commit carried the task file
+and the compiled plan line without this entry, so it is written here with its
+hash already known.
+
+Also fills `62817d7` into the previous entry's header.
