@@ -116,6 +116,7 @@ up yet rather than tasks.
 - [renumber-faults-before-quote-fix](../tasks/renumber-faults-before-quote-fix.md) — Five ways renumbering a list writes what does not read back
 - [safari-check-document](../tasks/safari-check-document.md) — The Safari checks, gathered for the pass before 1.0 · done
 - [struck-edge-space](../tasks/struck-edge-space.md) — A struck space at a strike's edge is written outside it
+- [the-readme-in-one-voice](../tasks/the-readme-in-one-voice.md) — The README is in one voice, and shows the editor
 - [touching-code-spans](../tasks/touching-code-spans.md) — Two code spans left touching are written as one
 - [typed-delimiters-whole-block](../tasks/typed-delimiters-whole-block.md) — Every typed delimiter is judged against the whole block · done
 - [typed-dollar-whole-block](../tasks/typed-dollar-whole-block.md) — A typed `$` is judged against the whole block · done
