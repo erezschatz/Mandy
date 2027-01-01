@@ -2,10 +2,8 @@
 
 ## Context
 
-From a reading of the GitHub page on 2026-12-31, as a visitor who has never seen
-the project reads it, asked for by the maintainer. The repository is one of the
-pinned ones on the maintainer's profile, and the README is the first thing such a
-visitor reads.
+From a reading of the README on 2026-12-31, as someone who has never seen the
+project reads it. The README is the first thing such a reader meets.
 
 What the reading found:
 

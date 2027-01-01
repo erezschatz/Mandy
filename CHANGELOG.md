@@ -13605,8 +13605,8 @@ Also fills `17217fe` into the previous entry's header.
 
 ## 2026-12-31 — `5889dee` — A task for the README in one voice, with a screenshot
 
-tasks/the-readme-in-one-voice.md takes up what a reading of the GitHub page as
-a visitor found in the README: the top half is still the copy inherited from
+tasks/the-readme-in-one-voice.md takes up what a reading of the README as
+someone new to the project found in it: the top half is still the copy inherited from
 Marky and the bottom half is this project's own, nothing shows the editor, the
 reason the project exists is one bullet near the end, and the Unities are named
 without a link to their repository. The plan is written and nothing is built:
@@ -13616,7 +13616,7 @@ hash already known.
 
 Also fills `62817d7` into the previous entry's header.
 
-## 2027-01-01 — A selection out of a code block or a table can be replaced
+## 2027-01-01 — `8dc5df2` — A selection out of a code block or a table can be replaced
 
 A selection with one end in a code block or a table and the other outside it could
 not be typed over, deleted, cut or pasted over, and nothing said so. Select all was
@@ -13638,3 +13638,13 @@ table. A deletion that would leave indented code straight after a list or other
 indented code is refused, since the file would read the two as one. Enter over
 several cells keeps them, also when the selection ends just below the table, unless
 it covers the whole table, which then goes. `sw.js` is `v1.152`.
+
+## 2027-01-01 — The README task says what was found, not why it was asked
+
+tasks/the-readme-in-one-voice.md opened with where the request came from, which
+is nobody's business but the asker's and says nothing about the work. Its
+context now starts from the README and its reader, and the entry of 2026-12-31
+above is reworded the same way. The plan and the acceptance boxes are as they
+were.
+
+Also fills `8dc5df2` into the previous entry's header.
