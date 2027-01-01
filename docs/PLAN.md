@@ -117,6 +117,7 @@ up yet rather than tasks.
 - [safari-check-document](../tasks/safari-check-document.md) — The Safari checks, gathered for the pass before 1.0 · done
 - [selection-out-of-code-or-table](../tasks/selection-out-of-code-or-table.md) — A selection from a code block or a table to outside it can be replaced and deleted · done
 - [struck-edge-space](../tasks/struck-edge-space.md) — A struck space at a strike's edge is written outside it
+- [text-lost-between-lists](../tasks/text-lost-between-lists.md) — Text over a selection between two lists of a kind is not lost · done
 - [the-readme-in-one-voice](../tasks/the-readme-in-one-voice.md) — The README is in one voice, and shows the editor
 - [touching-code-spans](../tasks/touching-code-spans.md) — Two code spans left touching are written as one
 - [typed-delimiters-whole-block](../tasks/typed-delimiters-whole-block.md) — Every typed delimiter is judged against the whole block · done

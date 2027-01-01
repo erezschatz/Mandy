@@ -2991,3 +2991,26 @@ cell and ends past the last. That one takes the table.
 and it should clear the document.
 
 Source: [tasks/selection-out-of-code-or-table.md](../tasks/selection-out-of-code-or-table.md)
+
+## D203 · 2027-01-01 · The paragraph a deletion leaves parts two lists, empty or not
+
+**Decision** — two lists of a kind never join over the paragraph the selection began
+in, also when the deletion leaves it empty and nothing is typed.
+**Rejected** — joining them on Backspace, when nothing was left of the last block,
+and keeping them apart only for text about to land.
+**Why** — the caret is in that paragraph, so what is typed next goes with it. Until
+then the file reads the two lists as one and the save warning says so, as
+selection-out-of-code-or-table.md settled for the same shape.
+
+Source: [tasks/text-lost-between-lists.md](../tasks/text-lost-between-lists.md)
+
+## D204 · 2027-01-01 · The three checks of a padded number join their lists directly
+
+**Decision** — three checks in `tests/model.test.mjs` of how a join renumbers an item
+now call `modelJoinAdjacentList` on an empty line between two lists.
+**Rejected** — keeping them as they were, a deletion that leaves its own paragraph
+empty between the two, which is the fault; dropping them.
+**Why** — what they check is the number's width, and a join over an empty line that no
+edit needs still writes it.
+
+Source: [tasks/text-lost-between-lists.md](../tasks/text-lost-between-lists.md)

@@ -834,7 +834,7 @@ export default function run(check) {
   // leaf and an offset in it. Wanted: a letter's file, Backspace's, Enter's and
   // Shift+Enter's, where the last two differ.
   const CODE = "```\nab\ncd\n```\n", TABLE = "| p | q |\n| - | - |\n| r | s |\n";
-  for (const [label, src, from, to, typed, gone, enter = null, shift = enter] of [
+  for (const [label, src, from, to, typed, gone, enter = null, shift = enter, emptied = false] of [
     ["text into code", `one\n\n${CODE}`, [0, 1], [1, 4], "oX\n\n```\nd\n```\n", "o\n\n```\nd\n```\n"],
     ["code into text", `${CODE}\ntwo\n`, [0, 4], [1, 1], "```\nab\ncX\n```\n\nwo\n", "```\nab\nc\n```\n\nwo\n", "```\nab\nc\n\n```\n\nwo\n"],
     ["all of the code into text, which joins", `${CODE}\ntwo\n`, [0, 0], [1, 1], "Xwo\n", "wo\n"],
@@ -880,6 +880,21 @@ export default function run(check) {
     ["a table's last row, up to the next block", `${TABLE}\ntwo\n`, [2, 0], [4, 0], null, "| p | q |\n| - | - |\n| | |\n\ntwo\n", `${TABLE}\ntwo\n`],
     ["part of a table's first cell to its end, up to the next block", "| pp | q |\n| - | - |\n\n***\n", [0, 1], [2, 0], null, "| p | |\n| - | - |\n\n***\n", "| pp | q |\n| - | - |\n\n***\n"],
     ["a whole table, up to the next block", `${TABLE}\ntwo\n`, [0, 0], [4, 0], null, "two\n"],
+    // Between two lists of a kind, which would read as one: they do not join over
+    // the paragraph the text lands in (tasks/text-lost-between-lists.md).
+    ["two paragraphs between two lists, into the second", "- a\n\nmid\n\nmore\n\n- two\n- c\n", [1, 0], [3, 1], "- a\n\nXwo\n\n- c\n", "- a\n\nwo\n\n- c\n", "- a\n\n\nwo\n\n- c\n", "- a\n\n\\\nwo\n\n- c\n"],
+    ["two paragraphs between two lists, and all of an item", "- a\n\nmid\n\nmore\n\n- two\n- c\n", [1, 0], [3, 3], "- a\n\nX\n\n- c\n", "- a\n\n\n- c\n", "- a\n\n\n\n- c\n", "- a\n\n\n- c\n", true],
+    ["two paragraphs between two lists, up to the second", "- a\n\nmid\n\nmore\n\n- two\n- c\n", [1, 0], [3, 0], "- a\n\nX\n\n- two\n- c\n", "- a\n\ntwo\n\n- c\n", "- a\n\n\ntwo\n\n- c\n", "- a\n\n\\\ntwo\n\n- c\n"],
+    ["two paragraphs between two numbered lists, into the second", "1. a\n\nmid\n\nmore\n\n2. two\n", [1, 0], [3, 1], "1. a\n\nXwo\n", "1. a\n\nwo\n", "1. a\n\n\nwo\n", "1. a\n\n\\\nwo\n"],
+    ["two paragraphs between two lists in a quote, into the second", "> - a\n>\n> mid\n>\n> more\n>\n> - two\n> - c\n", [1, 0], [3, 1], "> - a\n>\n> Xwo\n>\n> - c\n", "> - a\n>\n> wo\n>\n> - c\n", "> - a\n>\n>\n> wo\n>\n> - c\n", "> - a\n>\n> \\\n> wo\n>\n> - c\n"],
+    ["two paragraphs between two lists in an item, into the second", "- - a\n\n  mid\n\n  more\n\n  - two\n- c\n", [1, 0], [3, 1], "- - a\n\n  Xwo\n- c\n", "- - a\n\n  wo\n- c\n", null, "- - a\n\n  \\\n  wo\n- c\n"],
+    ["a paragraph and a rule between two lists, into the second", "- a\n\nmid\n\n***\n\n- two\n", [1, 0], [3, 1], "- a\n\nXwo\n", "- a\n\nwo\n", "- a\n\n\nwo\n", "- a\n\n\\\nwo\n"],
+    ["a paragraph and a list between two lists, into the third", "- a\n\nmid\n\n* x\n\nmore\n\n- two\n", [1, 0], [4, 1], "- a\n\nXwo\n", "- a\n\nwo\n", "- a\n\n\nwo\n", "- a\n\n\\\nwo\n"],
+    ["a paragraph and an item's two paragraphs, between two lists", "- a\n\nmid\n\n* x\n\n  y\n\n- c\n", [1, 0], [3, 1], "- a\n\nX\n\n- c\n", "- a\n\n\n- c\n", "- a\n\n\n\n- c\n", "- a\n\n\n- c\n", true],
+    ["a paragraph and an item's line, its sub-list like the list before", "- a\n\nmid\n\n* x\n  - sub\n", [1, 0], [2, 1], "- a\n\nX\n\n- sub\n", "- a\n\n\n- sub\n", "- a\n\n\n\n- sub\n", "- a\n\n\n- sub\n", true],
+    ["code and an item's line, its sub-list like the list before", "- a\n\n```\nmid\n```\n\n* x\n  - sub\n", [1, 0], [2, 1], "- a\n\nX\n\n- sub\n", "- a\n\n\n- sub\n", "- a\n\n\n\n- sub\n", "- a\n\n\n- sub\n", true],
+    ["a table and an item's line, its sub-list like the list before", "- a\n\n| m | n |\n| - | - |\n\n* x\n  - sub\n", [1, 0], [3, 1], "- a\n\nX\n\n- sub\n", "- a\n\n\n- sub\n", "- a\n\n\n\n- sub\n", "- a\n\n\n- sub\n", true],
+    ["partway through a paragraph between two lists, into the second", "- a\n\nmid\n\nmore\n\n- two\n", [1, 1], [3, 1], "- a\n\nmXwo\n", "- a\n\nmwo\n", "- a\n\nm\n\nwo\n", "- a\n\nm  \nwo\n"],
     ["code straight under a heading", "# h\n```\nzz\n```\ntwo\n", [1, 0], [2, 1], "# h\nXwo\n", "# h\nwo\n"],
     ["code up to a rule left first in its quote", "```\nzz\n```\n\n> one\n> ***\n> two\n", [0, 0], [1, 3], "X\n\n> ***\n> two\n", null],
     ["code in an item into the next", "- ```\n  qc\n  ```\n- two\n", [0, 0], [1, 1], "- Xwo\n", "- wo\n"],
@@ -910,9 +925,15 @@ export default function run(check) {
       }
       const doc = scope.modelCurrentDocument();
       const out = scope.modelDocumentMarkdown(doc, p.md, 0);
-      const again = page(out);
+      // An empty paragraph is not in the file until something is typed in it.
+      if (emptied && data === null) {
+        const caret = document.selection.getRangeAt(0).cloneRange();
+        editor.dispatchEvent(new InputEvent("beforeinput", { inputType: "insertText", data: "X", getTargetRanges: () => [caret] }));
+      }
+      const after = emptied && data === null ? scope.modelDocumentMarkdown(scope.modelCurrentDocument(), p.md, 0) : out;
+      const again = page(after);
       const drawn = (at) => [...at.editor.querySelectorAll("p, li, pre, th, td")].map((el) => el.textContent.trim()).filter(Boolean).join("|");
-      check(`${inputType} over ${label}: ${JSON.stringify(out)}`, out === want && drawn(p) === drawn(again));
+      check(`${inputType} over ${label}: ${JSON.stringify(out)}`, out === want && (!emptied || after.includes("X")) && drawn(p) === drawn(again));
     };
     run("insertText", "X", typed);
     if (typed !== null && !/refused/.test(label)) run("paste", "X", typed);

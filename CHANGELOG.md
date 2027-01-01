@@ -13639,7 +13639,7 @@ indented code is refused, since the file would read the two as one. Enter over
 several cells keeps them, also when the selection ends just below the table, unless
 it covers the whole table, which then goes. `sw.js` is `v1.152`.
 
-## 2027-01-01 — The README task says what was found, not why it was asked
+## 2027-01-01 — `b4290d5` — The README task says what was found, not why it was asked
 
 tasks/the-readme-in-one-voice.md opened with where the request came from, which
 is nobody's business but the asker's and says nothing about the work. Its
@@ -13648,3 +13648,17 @@ above is reworded the same way. The plan and the acceptance boxes are as they
 were.
 
 Also fills `8dc5df2` into the previous entry's header.
+
+## 2027-01-01 — Text over a selection between two lists of a kind is not lost
+
+With a paragraph, or more, between two lists of the same kind, a selection from the
+start of the first paragraph into the second list, or over an item before it, could
+lose text when it was typed over, pasted over or deleted. The two lists joined, and
+what was typed went, with what was left of the last block. Nothing said so, since
+screen and file agreed. The lists now stay apart, with the text between them.
+
+Backspace over such a selection leaves an empty paragraph between the two lists
+where it took everything, and the save warning is up until something is typed there,
+since markdown cannot write it. `sw.js` is `v1.153`.
+
+Also fills `b4290d5` into the previous entry's header.

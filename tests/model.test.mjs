@@ -8121,7 +8121,7 @@ export default function run(check) {
         });
         check(`Shift+Tab with a follower padded in zeros over a tabbed quoted fence, written ${JSON.stringify(out)}, reads back as drawn (${shown(kept)})`, out === want && tightnessOnly(kept));
       }
-      // A join that carries a numbered list into the one beside it renumbers
+      // A join of a numbered list into the one before it, over an empty line, renumbers
       // its items in the document's own pad; over a tabbed quoted fence the
       // width is kept in spaces up to four and zeros past them, never past
       // nine digits; with no tab the number narrows and the fence moves.
@@ -8133,17 +8133,15 @@ export default function run(check) {
           ["nine digits, a pad of four, a tabbed fence", "100000000.    ", 17, true, "000000002.    "],
           ["two digits, a pad of four, a tabbed fence", "10.    ", 10, true, "02.    "],
         ]) {
-          const src = "1. a\n   1. p\n\n   s\n2. q\n\n   " + marker + "y\n\n" + fence(col, tab);
+          const src = "1. a\n   1. p\n\n   s\n\n   " + marker + "y\n\n" + fence(col, tab);
           const want = "1. a\n   1. p\n   " + written + "y\n\n" + fence(col, tab);
           let out = "";
           const kept = verdict(src, undefined, (doc) => {
-            const from = text(doc, "s"), to = text(doc, "q");
-            modelInlineSplice(from, 0, 1e9, "");
-            modelInlineSplice(to, 0, 1e9, "");
-            modelMergeBlocks(doc, from, to);
+            modelInlineSplice(text(doc, "s"), 0, 1e9, "");
+            modelJoinAdjacentList(doc, text(doc, "y").parent.parent, null);
             out = modelDocumentMarkdown(doc, md);
           });
-          check(`a join renumbering a carried item, ${label}, written ${JSON.stringify(out)}, reads back as drawn (${shown(kept)})`, out === want && tightnessOnly(kept));
+          check(`a join renumbering an item, ${label}, written ${JSON.stringify(out)}, reads back as drawn (${shown(kept)})`, out === want && tightnessOnly(kept));
         }
       }
       // Tab and then Shift+Tab put a tab-indented quote back where it was,

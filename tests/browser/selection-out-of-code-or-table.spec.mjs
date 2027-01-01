@@ -42,9 +42,11 @@ for (const [name, src, from, to, typed, gone] of [
   ["a table into a paragraph", `${TABLE}\ntwo\n`, ["r", 0], ["two", 1], "| p | q |\n| - | - |\n| X | |\n\nwo\n", "| p | q |\n| - | - |\n| | |\n\nwo\n"],
   ["code into the paragraph straight under it", "one\n```\nzz\n```\ntwo\n", ["zz", 0], ["two", 1], "one\n\nXwo\n", "one\n\nwo\n"],
   ["code between two lists into the second", "- a\n\n```\nzz\n```\n\nmid\n\n- two\n- c\n", ["zz", 0], ["two", 1], "- a\n\nXwo\n\n- c\n", "- a\n\nwo\n\n- c\n"],
+  // tasks/text-lost-between-lists.md
+  ["two paragraphs between two lists into the second", "- a\n\nmid\n\nmore\n\n- two\n- c\n", ["mid", 0], ["two", 1], "- a\n\nXwo\n\n- c\n", "- a\n\nwo\n\n- c\n"],
   ["a table over a rule into another straight under it", `${TABLE}***\n| t | u |\n| - | - |\n`, ["r", 0], ["t", 1], "| p | q |\n| - | - |\n| X | |\n\n| | u |\n| - | - |\n", "| p | q |\n| - | - |\n| | |\n\n| | u |\n| - | - |\n"],
 ]) {
-  test(`a selection from ${name} is typed over and deleted, and typing goes on there`, async ({ page }) => {
+  test(`a selection from ${name} is typed over and deleted, undone and redone, and typing goes on there`, async ({ page }) => {
     for (const [key, want] of [["X", typed], ["Backspace", gone]]) {
       await open(page, src);
       await page.evaluate(([[a, i], [b, j]]) => {
@@ -57,6 +59,10 @@ for (const [name, src, from, to, typed, gone] of [
         getSelection().setBaseAndExtent(n, x + i, m, y + j);
       }, [from, to]);
       await page.keyboard.press(key);
+      expect(await markdown(page)).toBe(want);
+      await page.keyboard.press("ControlOrMeta+z");
+      expect(await markdown(page)).toBe(src);
+      await page.keyboard.press("ControlOrMeta+Shift+z");
       expect(await markdown(page)).toBe(want);
       if (key === "Backspace") await page.keyboard.press("X");
       expect(await markdown(page)).toBe(typed);

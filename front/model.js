@@ -6711,7 +6711,7 @@ function modelRestartList(list) {
 // alone — the joined list is then loose, which is what the file says. Without
 // it the join is tight, which is right for a list just made by wrapping, the
 // way a new item joins the list it is added to.
-function modelJoinAdjacentList(doc, list, md, keep = false) {
+function modelJoinAdjacentList(doc, list, md, keep = false, needed = []) {
   let host = list;
   const moved = list.children.slice();
   let offset = 0;
@@ -6724,7 +6724,7 @@ function modelJoinAdjacentList(doc, list, md, keep = false) {
   const gapsBeside = (from, step) => {
     const gaps = [];
     for (let i = from; siblings[i] && siblings[i].kind === "paragraph" && !siblings[i].children &&
-      siblings[i].inlines && modelIsEmptyBlock(siblings[i]); i += step) gaps.push(siblings[i]);
+      siblings[i].inlines && modelIsEmptyBlock(siblings[i]) && !needed.includes(siblings[i]); i += step) gaps.push(siblings[i]);
     return gaps;
   };
   const joinAcross = (gaps, other) => {
@@ -8499,9 +8499,9 @@ function modelMergeBlocks(doc, first, second) {
   if (first.inline) first.inline.children = modelInlineTokens(first.inlines);
   modelHeadingOneLine(first);
   modelTouch(first);
-  const moved = modelCarryRest(doc, carry);
+  const moved = modelCarryRest(doc, carry, first);
   if (!carry.host) modelPruneJoining(doc, second, first);
-  modelJoinCarried(doc, moved);
+  modelJoinCarried(doc, moved, first);
   return at;
 }
 
@@ -8621,8 +8621,8 @@ function modelJoinCarry(first, second, taken = null) {
 // Move what the line's containers hold besides it to where `modelJoinCarry`
 // said, remove the outermost item the line opened, the paragraph with it, and
 // hand back the blocks that moved. A caller handed a carry with a `host` has
-// no paragraph left to remove.
-function modelCarryRest(doc, carry) {
+// no paragraph left to remove. `keep` is `modelPruneJoining`'s.
+function modelCarryRest(doc, carry, ...keep) {
   if (!carry || !carry.host) return [];
   const { host, groups } = carry;
   const leaves = modelFlatten({ blocks: groups.flatMap((g) => g.blocks) }).filter((node) => !node.children);
@@ -8710,7 +8710,7 @@ function modelCarryRest(doc, carry) {
   for (const group of top) for (const block of group.moved) modelShiftUnder(block, group.columns, extras);
   for (const block of rest) if (block.children) modelTouch(block);
   if (carry.into) modelTouch(carry.into);
-  modelPruneJoining(doc, host);
+  modelPruneJoining(doc, host, ...keep);
   // What landed in a quote of the chain may stand beside a list of its kind
   // there too, so it is handed back with the rest to be joined.
   return rest.concat(groups.filter((group) => group.quote).flatMap((group) => group.moved));
@@ -8731,11 +8731,12 @@ function modelCarryExtra(leaf) {
   return modelIndentColumn(affix.slice(0, at)) === column ? affix.slice(at) : modelBlockExtra(leaf);
 }
 
-// A list carried in beside a list it would read as one with joins it.
-function modelJoinCarried(doc, moved) {
+// A list carried in beside a list it would read as one with joins it, unless an
+// empty block the edit still needs, in `keep`, stands between them.
+function modelJoinCarried(doc, moved, ...keep) {
   for (const block of moved) {
     if (block.kind === "list" && block.children && block.children.length && modelSiblings(doc, block).includes(block)) {
-      modelJoinAdjacentList(doc, block, null);
+      modelJoinAdjacentList(doc, block, null, false, keep);
     }
   }
 }

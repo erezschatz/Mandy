@@ -293,13 +293,15 @@ function modelInputDelete(doc, span) {
     for (const block of rest) {
       const carry = modelJoinCarry(head, block, taken);
       if (!carry) return null;
-      moved.push(...modelCarryRest(d, carry));
+      // `head` has nothing in it yet where the selection began at its start, and
+      // is where the text lands, so no two lists join over it.
+      moved.push(...modelCarryRest(d, carry, tail, head));
       // A carry removes the item the paragraph opened, the paragraph with it.
-      if (!carry.host) modelPruneJoining(d, block, tail);
+      if (!carry.host) modelPruneJoining(d, block, tail, head);
     }
     const offset = tail ? modelMergeBlocks(d, head, tail) : from.offset;
     if (offset === null) return null;
-    modelJoinCarried(d, moved);
+    modelJoinCarried(d, moved, head);
     return offset;
   };
   if (remove(modelForkDocument(doc)) === null) return null;
@@ -402,13 +404,13 @@ function modelInputDeleteApart(doc, span) {
     for (const block of rest) {
       const carry = modelJoinCarry(start, block, taken);
       if (!carry) return null;
-      moved.push(...modelCarryRest(d, carry));
+      moved.push(...modelCarryRest(d, carry, end, start));
       // `start` holds what lands, or will, though nothing is in it yet.
       if (!carry.host) modelPruneJoining(d, block, end, start);
     }
     const beside = join && start.parent === end.parent;
     if (join && modelMergeBlocks(d, start, end) === null) return null;
-    modelJoinCarried(d, moved);
+    modelJoinCarried(d, moved, start);
     modelInputPart(d, neighbours, join && tail.kind === "paragraph" && beside ? { start: start.id, tail: tail.id } : null);
     return at;
   };
