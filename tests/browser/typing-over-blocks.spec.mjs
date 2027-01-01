@@ -228,8 +228,6 @@ test("a composition taken back over two paragraphs leaves screen and file agreei
 });
 
 for (const [name, src, from, to] of [
-  ["a paragraph into a code block", "one\n\n```\ncode\n```\n", "#editor > p", "#editor pre code"],
-  ["a paragraph into a table", "one\n\n| a | b |\n| - | - |\n", "#editor > p", "#editor th:last-child"],
   ["one cell into another", "| aa | bb |\n| -- | -- |\n", "#editor th", "#editor th:last-child"],
 ]) {
   test(`text over a selection from ${name} changes nothing, typed or composed`, async ({ page, browserName }) => {

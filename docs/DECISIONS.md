@@ -2912,3 +2912,82 @@ triple-clicked and typed over, which is rarer than anything found before it, and
 shows at once.
 
 Source: [tasks/typing-over-blocks.md](../tasks/typing-over-blocks.md)
+
+## D196 · 2026-12-31 · Two ends that cannot join stay two blocks
+
+**Decision** — a selection between blocks with no text in common to join is deleted
+from each end, and the two stay apart. A code block selected to its end goes, and a
+table all of whose cells were selected.
+**Rejected** — turning what is left of the code or the cell into a paragraph so that
+the two join; taking the whole code block or table whatever was selected of it.
+**Why** — what was not selected should be as it was, and code turned into text, or a
+table that goes for one cell, is not. It replaces the refusal settled on 2026-10-31
+for a cell and anything outside its table (docs/REWRITE.md, stage 3).
+
+Source: [tasks/selection-out-of-code-or-table.md](../tasks/selection-out-of-code-or-table.md)
+
+## D197 · 2026-12-31 · Text over a selection that leaves a table lands in the cell it began in
+
+**Decision** — the text goes in the cell, or the code, that the selection began in.
+Text over cells of one table is still refused.
+**Rejected** — refusing the text and allowing the deletion, for a selection that
+leaves the table; allowing text across cells of one table too.
+**Why** — a paste lands there already, and a selection that Backspace deletes and a
+letter does not reads as broken. The other is Erez's to look at (D191).
+
+Source: [tasks/selection-out-of-code-or-table.md](../tasks/selection-out-of-code-or-table.md)
+
+## D198 · 2026-12-31 · Only a selection somebody made
+
+**Decision** — `modelInputDeleteApart` runs only where the live selection is not a
+bare caret.
+**Rejected** — going by the event's range alone.
+**Why** — Backspace, and Ctrl+Backspace above all, at the start of a paragraph
+reports a range into the block before, and would eat the end of the code there.
+
+Source: [tasks/selection-out-of-code-or-table.md](../tasks/selection-out-of-code-or-table.md)
+
+## D199 · 2026-12-31 · A deletion that would run indented code into a list or other code is refused
+
+**Decision** — nothing changes when the deletion would leave an indented code block
+straight after a list or another indented code block.
+**Rejected** — writing it, since the file reads the two as one; making the code a
+fence, which rewrites a block nobody selected.
+**Why** — markdown has no other way to keep them apart, and the shape is rare.
+
+Source: [tasks/selection-out-of-code-or-table.md](../tasks/selection-out-of-code-or-table.md)
+
+## D200 · 2026-12-31 · A blank line goes only between neighbours the deletion made
+
+**Decision** — after the deletion, two blocks that were not neighbours before get a
+blank line when one line end parts them and the lower could be read as more of the
+upper. Neighbours the document already had are left as written.
+**Rejected** — a blank line at every cut, which adds lines the file did not need;
+writing the document and reading it back to see, which costs a parse on every such
+key.
+**Why** — a file's own spacing is kept where it works (D1), and the shapes that do
+not part by themselves are few and known.
+
+Source: [tasks/selection-out-of-code-or-table.md](../tasks/selection-out-of-code-or-table.md)
+
+## D201 · 2026-12-31 · A rule or a fence left first in its quote keeps its bytes
+
+**Decision** — `modelRemoveBlock` no longer marks such a block edited when it opens no
+list item.
+**Rejected** — refusing the deletion here.
+**Why** — it takes no marker, so its bytes are still right, and a rule marked edited
+cannot be written, which stops the whole document from saving. Deleting the paragraph
+before it did that already, so this mends that too.
+
+Source: [tasks/selection-out-of-code-or-table.md](../tasks/selection-out-of-code-or-table.md)
+
+## D202 · 2027-01-01 · Enter over every cell of a table is Enter over the table
+
+**Decision** — Enter and Shift+Enter keep the cells when the selection, as narrowed,
+starts and ends in one table, unless it starts at the very beginning of the first
+cell and ends past the last. That one takes the table.
+**Rejected** — keeping the cells there too; telling Select all from a drag.
+**Why** — Select all in a document that is only a table gives that same selection,
+and it should clear the document.
+
+Source: [tasks/selection-out-of-code-or-table.md](../tasks/selection-out-of-code-or-table.md)

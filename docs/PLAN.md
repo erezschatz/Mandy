@@ -115,6 +115,7 @@ up yet rather than tasks.
 - [removal-leaves-neighbours-touching](../tasks/removal-leaves-neighbours-touching.md) — Removing a list item can leave the blocks either side of it reading as one
 - [renumber-faults-before-quote-fix](../tasks/renumber-faults-before-quote-fix.md) — Five ways renumbering a list writes what does not read back
 - [safari-check-document](../tasks/safari-check-document.md) — The Safari checks, gathered for the pass before 1.0 · done
+- [selection-out-of-code-or-table](../tasks/selection-out-of-code-or-table.md) — A selection from a code block or a table to outside it can be replaced and deleted · done
 - [struck-edge-space](../tasks/struck-edge-space.md) — A struck space at a strike's edge is written outside it
 - [the-readme-in-one-voice](../tasks/the-readme-in-one-voice.md) — The README is in one voice, and shows the editor
 - [touching-code-spans](../tasks/touching-code-spans.md) — Two code spans left touching are written as one

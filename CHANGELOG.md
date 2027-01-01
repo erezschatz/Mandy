@@ -13615,3 +13615,26 @@ and the compiled plan line without this entry, so it is written here with its
 hash already known.
 
 Also fills `62817d7` into the previous entry's header.
+
+## 2027-01-01 — A selection out of a code block or a table can be replaced
+
+A selection with one end in a code block or a table and the other outside it could
+not be typed over, deleted, cut or pasted over, and nothing said so. Select all was
+one in any document that starts with either. It now does what it does elsewhere:
+what was selected goes, and each end keeps the rest. Two ends that are both plain
+text join, and any other two stay two blocks. A code block selected to its end goes,
+and so does a table all of whose cells were selected; part of a table is emptied and
+its grid stays. The text typed lands where the selection began, in the code or the
+cell when it began in one, and in a new paragraph when the block it began in went.
+A selection that starts in a rule or an empty list item works the same way. Where the block taken out stood
+between two others with no blank lines, one is written, so that the two stay apart.
+
+Deleting the paragraph before a rule in a quote no longer leaves a document that
+cannot be saved.
+
+Backspace at the start of a paragraph after a code block or a table still does
+nothing when nothing is selected, and so does a letter over several cells of one
+table. A deletion that would leave indented code straight after a list or other
+indented code is refused, since the file would read the two as one. Enter over
+several cells keeps them, also when the selection ends just below the table, unless
+it covers the whole table, which then goes. `sw.js` is `v1.152`.

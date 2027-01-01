@@ -66,6 +66,23 @@ const marksOf = (leaf) => (leaf.tag || "").split("|")[0].replace(/s/g, "");
 const depth = (leaf) => (leaf.chain.match(/item#/g) || []).length;
 const KNOWN = [
   {
+    // The last cell of a table written with no pipes at its edges, emptied: its
+    // line has one cell fewer, and the table reads as text (docs/older-faults.md).
+    task: "tasks/selection-out-of-code-or-table.md",
+    pin: ["G | O\n--- | ---\nS | T\n", [{ kind: "delete", leaf: 0.3, from: 0, span: 1 }]],
+    match: (r) => r.at === null && r.want.kind === "cell:th" && r.got.kind === "paragraph" && / \| -{3}/.test(r.got.text),
+    shifts: true,
+  },
+  {
+    // The only item left of a list in a quote, emptied: the blank line after it
+    // is written without its `>` and ends the quote (docs/older-faults.md).
+    task: "tasks/selection-out-of-code-or-table.md",
+    pin: ["> 1. aa\n>\n> para\n", [{ kind: "delete", leaf: 0, from: 0, span: 1 }]],
+    match: (r, edit, written) => r.at === null && r.want.kind === r.got.kind && r.want.text === r.got.text &&
+      /^quote#/.test(r.want.chain) && /^quote#/.test(r.got.chain) && />[ \t]*(?:\d+[.)]|[-*+])\n\n>/.test(written || ""),
+    shifts: true,
+  },
+  {
     // A run of spaces the re-wrap breaks at is written as one.
     task: "tasks/wrap-at-a-run-of-spaces.md",
     match: (r) => r.at !== null && r.want.char === " " && r.want.text[r.at - 1] === " " &&
@@ -316,6 +333,25 @@ export function apply(p, edit) {
     input("insertText", r, edit.text, edit.text[0]);
     return true;
   }
+  if (edit.kind === "apart") {
+    // From or into a code block as well as text and cells, typed over or deleted.
+    const text = (b) => b.inlines ? scope.modelInlineText(b.inlines)
+      : b.tokens.find((token) => token.type === "fence" || token.type === "code_block").content.replace(/\n$/, "");
+    const all = scope.modelFlatten(doc).filter((b) => (b.inlines || b.kind === "fence" || b.kind === "code") &&
+      scope.modelDomPosition(editor, b, 0));
+    // One end in code or a cell: that one is picked, and the other is near it.
+    const ends = all.filter((b) => !b.inlines || b.kind === "cell");
+    if (!ends.length) return false;
+    const picked = all.indexOf(ends[Math.min(ends.length - 1, Math.floor(edit.leaf * ends.length))]);
+    const other = picked + [-2, -1, 1, 2, 5][Math.floor(edit.on * 5)];
+    if (!all[other]) return false;
+    const [a, b] = [all[Math.min(picked, other)], all[Math.max(picked, other)]];
+    const r = range(a, Math.floor(edit.from * (text(a).length + 1)), Math.floor(edit.toAt * (text(b).length + 1)), b);
+    if (!r) return false;
+    if (edit.text) input("insertText", r, edit.text, edit.text[0]);
+    else input("deleteContentBackward", r, null, "Backspace");
+    return true;
+  }
   if (edit.kind === "across") {
     // Typed over a selection from this block into one of the two after it.
     const index = leaves.indexOf(block);
@@ -492,7 +528,30 @@ export function fuzzAcross() {
   return { edits, failures };
 }
 
+// The same with an end in a code block or a table, typed over and deleted
+// (tasks/selection-out-of-code-or-table.md).
+export function fuzzApart() {
+  const failures = [];
+  let edits = 0;
+  for (const path of FIXTURES) {
+    const markdown = repoFile(path);
+    const next = random(SEEDS[0]);
+    for (let i = 0; i < EDITS; i++) {
+      const edge = () => { const n = next(); return n < 0.3 ? 0 : n > 0.8 ? 0.999 : next(); };
+      const edit = { kind: "apart", leaf: next(), from: edge(), on: next(), toAt: edge(), text: ["x", "a b", "", ""][Math.floor(next() * 4)] };
+      edits++;
+      const result = replay(markdown, [edit]);
+      if (result) failures.push({ path, edit, failure: result.failure });
+    }
+  }
+  return { edits, failures };
+}
+
 export default function run(check) {
+  const apart = fuzzApart();
+  check(`a selection with an end in code or a table, typed over or deleted, reads back as the tree (${apart.edits} edits)` +
+    apart.failures.map((f) => `\n    ${f.path} ${JSON.stringify(f.edit)}: ${JSON.stringify(f.failure).slice(0, 700)}`).join(""),
+  apart.failures.length === 0);
   const across = fuzzAcross();
   check(`text typed over a selection across blocks reads back as the tree (${across.edits} edits)` +
     across.failures.map((f) => `\n    ${f.path} ${JSON.stringify(f.edit)}: ${JSON.stringify(f.failure).slice(0, 700)}`).join(""),
@@ -690,9 +749,9 @@ export default function run(check) {
     ["the end of a block after an equation, which joins", "ab $x$\n\ncd\n", ["ab \uFFFC", 4], ["cd", 0], "X", "ab $x$Xcd\n", ["ab $x$Xcd"]],
     ["a cell, up to the next", "| p | q |\n| - | - |\n", ["p", 0], ["q", 0], "X", "| X | q |\n| - | - |\n", ["X", "q"]],
     ["a table's last cell, up to a second table", "| p | q |\n| - | - |\n\n| r | s |\n| - | - |\n", ["q", 0], ["r", 0], "X", "| p | X |\n| - | - |\n\n| r | s |\n| - | - |\n", ["p", "X", "r", "s"]],
-    ["a paragraph, up to a later cell, refused", "ab\n\n| p | q |\n| - | - |\n", ["ab", 0], ["q", 0], "X", "ab\n\n| p | q |\n| - | - |\n", ["ab", "p", "q"]],
+    ["a paragraph, up to a later cell", "ab\n\n| p | q |\n| - | - |\n", ["ab", 0], ["q", 0], "X", "X\n\n| | q |\n| - | - |\n", ["X", "q"]],
     ["a whole document of one paragraph", "ab\n", [null, 0], [null, 1], "X", "X\n", ["X"]],
-    ["a paragraph into a table, refused", "ab\n\n| p | q |\n| - | - |\n", ["ab", 1], ["q", 1], "X", "ab\n\n| p | q |\n| - | - |\n", ["ab", "p", "q"]],
+    ["a paragraph to a table's end", "ab\n\n| p | q |\n| - | - |\n", ["ab", 1], ["q", 1], "X", "aX\n", ["aX"]],
     ["two cells, refused", "| pp | qq |\n| - | - |\n", ["pp", 1], ["qq", 1], "X", "| pp | qq |\n| - | - |\n", ["pp", "qq"]],
   ]) {
     for (const how of ["typed", "composed", ...(/refused|bold|line ending/.test(label) ? [] : ["pasted"])]) {
@@ -768,6 +827,118 @@ export default function run(check) {
     const out = scope.modelDocumentMarkdown(scope.modelCurrentDocument(), p.md, 0);
     check(`${inputType} over a whole table between two paragraphs takes the table: ${JSON.stringify(out)}`,
       out === (inputType === "insertParagraph" ? "a\n\nd\n" : "ad\n"));
+  }
+  // A selection from or into a code block or a table, by every key
+  // (tasks/selection-out-of-code-or-table.md): each end keeps what was not
+  // selected, and the text lands where the selection began. An end is the nth
+  // leaf and an offset in it. Wanted: a letter's file, Backspace's, Enter's and
+  // Shift+Enter's, where the last two differ.
+  const CODE = "```\nab\ncd\n```\n", TABLE = "| p | q |\n| - | - |\n| r | s |\n";
+  for (const [label, src, from, to, typed, gone, enter = null, shift = enter] of [
+    ["text into code", `one\n\n${CODE}`, [0, 1], [1, 4], "oX\n\n```\nd\n```\n", "o\n\n```\nd\n```\n"],
+    ["code into text", `${CODE}\ntwo\n`, [0, 4], [1, 1], "```\nab\ncX\n```\n\nwo\n", "```\nab\nc\n```\n\nwo\n", "```\nab\nc\n\n```\n\nwo\n"],
+    ["all of the code into text, which joins", `${CODE}\ntwo\n`, [0, 0], [1, 1], "Xwo\n", "wo\n"],
+    ["part of the code and all of the text", `${CODE}\ntwo\n\nend\n`, [0, 1], [1, 3], "```\naX\n```\n\nend\n", "```\na\n```\n\nend\n"],
+    ["text to the end of code", `one\n\n${CODE}\nend\n`, [0, 1], [1, 5], "oX\n\nend\n", "o\n\nend\n"],
+    ["code into code", `${CODE}\nmid\n\n${CODE}`, [0, 4], [2, 1], "```\nab\ncX\n```\n\n```\nb\ncd\n```\n", "```\nab\nc\n```\n\n```\nb\ncd\n```\n"],
+    ["a line of code, up to the next block", "```\nab\n```\n\ntwo\n", [0, 0], [1, 0], "```\nX\n```\n\ntwo\n", "```\n\n```\n\ntwo\n"],
+    ["text into a table", `one\n\n${TABLE}`, [0, 1], [3, 0], "oX\n\n| | |\n| - | - |\n| r | s |\n", "o\n\n| | |\n| - | - |\n| r | s |\n"],
+    ["a table into text", `${TABLE}\ntwo\n`, [1, 0], [4, 1], "| p | X |\n| - | - |\n| | |\n\nwo\n", "| p | |\n| - | - |\n| | |\n\nwo\n",
+      "| p | |\n| - | - |\n| | |\n\nwo\n"],
+    ["all of a table into text, which joins", `${TABLE}\ntwo\n`, [0, 0], [4, 1], "Xwo\n", "wo\n"],
+    ["a table into another", `${TABLE}\n${TABLE}`, [3, 0], [4, 1], "| p | q |\n| - | - |\n| r | X |\n\n| | q |\n| - | - |\n| r | s |\n",
+      "| p | q |\n| - | - |\n| r | |\n\n| | q |\n| - | - |\n| r | s |\n"],
+    ["a rule and the text after it", "***\n\ntwo\n", [0, 0], [1, 1], "Xwo\n", "wo\n"],
+    ["code in a quote into text", "> ```\n> qc\n> ```\n> two\n", [0, 0], [1, 1], "> Xwo\n", "> wo\n"],
+    ["code in a quote, after a paragraph, into text", "> a\n>\n> ```\n> qc\n> ```\n>\n> two\n>\n> z\n", [1, 0], [2, 1], "> a\n>\n> Xwo\n>\n> z\n", "> a\n>\n> wo\n>\n> z\n"],
+    ["a table in a quote, after a list, into text outside it", "> - a\n>\n> | p | q |\n> | - | - |\n\ntwo\n", [1, 0], [3, 1], "> - a\n>\n> Xwo\n", "> - a\n>\n> wo\n"],
+    ["a rule in a quote, after a paragraph, up to the next", "> a\n>\n> ***\n>\n> b\n>\n> c\n", [1, 0], [2, 1], "> a\n>\n> X\n>\n> c\n", null],
+    ["a paragraph between a list and indented code, into the code", "- a\n\npara\n\n    ind\n", [1, 0], [2, 1], "- a\n\nX\n\n    nd\n", "- a\n\npara\n\n    ind\n"],
+    ["code between two indented blocks, into the second", "    one\n\n```\nq\n```\n\n    ind\n", [1, 0], [2, 1], "    one\n\nX\n\n    nd\n", "    one\n\n```\nq\n```\n\n    ind\n"],
+    ["code and text between two lists of a kind", "1. one\n\n```\nnpm\n```\n\nThen\n\n2. two\n", [1, 0], [2, 4], "1. one\n\nX\n\n2. two\n", null],
+    ["code and text between two lists, into the second", "- a\n\n```\nnpm\n```\n\nmid\n\n- two\n- c\n", [1, 0], [3, 1], "- a\n\nXwo\n\n- c\n", "- a\n\nwo\n\n- c\n"],
+    ["a rule and code between two lists of a kind", "- a\n\n***\n\n```\nnpm\n```\n\n- b\n", [1, 0], [2, 3], "- a\n\nX\n\n- b\n", null],
+    ["a paragraph over a table up to the next", "one\n\n| p | q |\n| - | - |\n\ntwo\n", [0, 0], [3, 0], "X\n\ntwo\n", null],
+    ["a paragraph over a table up to a rule", "one\n\n| p | q |\n| - | - |\n\n***\n", [0, 0], [3, 0], "X\n\n***\n", null],
+    ["a rule straight under indented code, into the next", "    ind\n***\ntwo\n", [1, 0], [2, 1], "    ind\nXwo\n", "    ind\nwo\n"],
+    ["code between two paragraphs, no blank lines", "one\n```\nzz\n```\ntwo\n", [1, 0], [2, 1], "one\n\nXwo\n", "one\n\nwo\n"],
+    ["a rule between two paragraphs in a quote, no blank lines", "> one\n> ***\n> two\n", [1, 0], [2, 1], "> one\n>\n> Xwo\n", "> one\n>\n> wo\n"],
+    ["part of a table over a rule into another, no blank lines", "| p | q |\n| - | - |\n| r | s |\n***\n| t | u |\n| - | - |\n", [2, 0], [5, 1], "| p | q |\n| - | - |\n| X | |\n\n| | u |\n| - | - |\n", "| p | q |\n| - | - |\n| | |\n\n| | u |\n| - | - |\n"],
+    ["a paragraph over a heading into indented code, no blank lines", "para\n# hh\n    ind\n", [0, 1], [2, 1], "pX\n\n    nd\n", "p\n\n    nd\n"],
+    ["part of a fence into the paragraph straight under it", "~~~js\nab\n~~~\ntwo\n", [0, 1], [1, 1], "~~~js\naX\n~~~\nwo\n", "~~~js\na\n~~~\nwo\n"],
+    ["a quote into code, a second quote straight under it", "> text\n```\nab\n```\n> next\n", [0, 2], [1, 2], "> teX\n\n> next\n", "> te\n\n> next\n"],
+    ["a quote's heading into code, a second quote straight under it", "> # hh\n```\nab\n```\n> next\n", [0, 1], [1, 2], "> # hX\n\n> next\n", "> # h\n\n> next\n", "> # h\n\n> next\n", null],
+    ["a quote's table into code, a second quote straight under it", "> | a |\n> | - |\n> | b |\n```\nab\n```\n> next\n", [1, 0], [2, 2], "> | a |\n> | - |\n> | X |\n\n> next\n", "> | a |\n> | - |\n> | |\n\n> next\n"],
+    ["a quote's code into a rule, a second quote straight under it", "> ```\n> ab\n> ```\n***\n> next\n> z\n", [0, 1], [2, 2], "> ```\n> aX\n> ```\n\n> xt\n> z\n", "> ```\n> a\n> ```\n\n> xt\n> z\n", null],
+    ["a quote with a blank line at its end into code, a second quote straight under it", "> text\n>\n```\nab\n```\n> next\n", [0, 2], [1, 2], "> teX\n>\n\n> next\n", "> te\n>\n\n> next\n", null],
+    ["text into code, a quote straight under it", "text\n```\nab\n```\n> next\n", [0, 2], [1, 2], "teX\n> next\n", "te\n> next\n", null],
+    ...["-", "+", "*", "1."].map((mark) => [`text into code, a list straight under it that opens with an empty ${mark} item`,
+      `text\n\`\`\`\nab\n\`\`\`\n${mark}\n${mark.replace("1", "2")} z\n`, [0, 2], [1, 2], `teX\n\n${mark}\n${mark.replace("1", "2")} z\n`, `te\n\n${mark}\n${mark.replace("1", "2")} z\n`, null]),
+    ["text into code, a list straight under it whose first marker stands alone", "text\n```\nab\n```\n-\n  foo\n- z\n", [0, 2], [1, 2], "teX\n\n-\n  foo\n- z\n", "te\n\n-\n  foo\n- z\n", null],
+    ["text into code, a list with text straight under it", "text\n```\nab\n```\n- a\n- z\n", [0, 2], [1, 2], "teX\n- a\n- z\n", "te\n- a\n- z\n", null],
+    // Up to the block after a table from inside it: cells of one table.
+    ["a table's last row, up to the next block", `${TABLE}\ntwo\n`, [2, 0], [4, 0], null, "| p | q |\n| - | - |\n| | |\n\ntwo\n", `${TABLE}\ntwo\n`],
+    ["part of a table's first cell to its end, up to the next block", "| pp | q |\n| - | - |\n\n***\n", [0, 1], [2, 0], null, "| p | |\n| - | - |\n\n***\n", "| pp | q |\n| - | - |\n\n***\n"],
+    ["a whole table, up to the next block", `${TABLE}\ntwo\n`, [0, 0], [4, 0], null, "two\n"],
+    ["code straight under a heading", "# h\n```\nzz\n```\ntwo\n", [1, 0], [2, 1], "# h\nXwo\n", "# h\nwo\n"],
+    ["code up to a rule left first in its quote", "```\nzz\n```\n\n> one\n> ***\n> two\n", [0, 0], [1, 3], "X\n\n> ***\n> two\n", null],
+    ["code in an item into the next", "- ```\n  qc\n  ```\n- two\n", [0, 0], [1, 1], "- Xwo\n", "- wo\n"],
+    ["indented code, up to the next block", "    ind\n\ntwo\n", [0, 0], [1, 0], "    X\n\ntwo\n", "two\n"],
+    ["indented code left beside other indented code, refused", "    ind\n\nmid\n\n    ent\n", [0, 1], [2, 0], "    ind\n\nmid\n\n    ent\n", "    ind\n\nmid\n\n    ent\n"],
+    ["code into the space after a line's break", `${CODE}\ntwo\nmore\n`, [0, 4], [1, 3], "```\nab\ncX\n```\n\nmore\n", "```\nab\nc\n```\n\nmore\n"],
+    ["two cells of one table, refused for text", TABLE, [0, 0], [1, 1], TABLE, "| | |\n| - | - |\n| r | s |\n"],
+  ]) {
+    const run = (inputType, data, want) => {
+      if (want === null) return;
+      const p = page(src);
+      const { document, editor, scope } = p;
+      const leaves = scope.modelFlatten(scope.modelCurrentDocument()).filter((b) => !b.children && b.kind !== "gap");
+      const [a, b] = [from, to].map(([n, at]) => scope.modelDomPosition(editor, leaves[n], at));
+      const r = document.createRange();
+      r.setStart(a.node, a.offset);
+      r.setEnd(b.node, b.offset);
+      document.selection.removeAllRanges();
+      document.selection.addRange(r.cloneRange());
+      if (inputType === "paste") {
+        editor.dispatchEvent(new Event("paste", { clipboardData: { getData: (type) => type === "text/plain" ? data : "" } }));
+      } else if (inputType === "composition") {
+        editor.dispatchEvent(new Event("compositionstart", {}));
+        editor.innerHTML = "";
+        editor.dispatchEvent(new Event("compositionend", { data }));
+      } else {
+        editor.dispatchEvent(new InputEvent("beforeinput", { inputType, data, getTargetRanges: () => [r] }));
+      }
+      const doc = scope.modelCurrentDocument();
+      const out = scope.modelDocumentMarkdown(doc, p.md, 0);
+      const again = page(out);
+      const drawn = (at) => [...at.editor.querySelectorAll("p, li, pre, th, td")].map((el) => el.textContent.trim()).filter(Boolean).join("|");
+      check(`${inputType} over ${label}: ${JSON.stringify(out)}`, out === want && drawn(p) === drawn(again));
+    };
+    run("insertText", "X", typed);
+    if (typed !== null && !/refused/.test(label)) run("paste", "X", typed);
+    run("composition", "X", typed);
+    if (gone !== null) run("deleteContentBackward", null, gone);
+    run("insertParagraph", null, enter);
+    run("insertLineBreak", null, shift);
+  }
+  // A bare caret's Backspace reports a range into the block before, and takes
+  // nothing of a code block or a table.
+  for (const src of [`${CODE}\ntwo\n`, `${TABLE}\ntwo\n`]) {
+    const p = page(src);
+    const { document, editor, scope } = p;
+    const leaves = scope.modelFlatten(scope.modelCurrentDocument()).filter((b) => !b.children && b.kind !== "gap");
+    const [before, block] = leaves.slice(-2);
+    const [a, b] = [scope.modelDomPosition(editor, before, 1), scope.modelDomPosition(editor, block, 0)];
+    const [r, caret] = [document.createRange(), document.createRange()];
+    r.setStart(a.node, a.offset);
+    r.setEnd(b.node, b.offset);
+    caret.setStart(b.node, b.offset);
+    caret.setEnd(b.node, b.offset);
+    document.selection.removeAllRanges();
+    document.selection.addRange(caret);
+    editor.dispatchEvent(new InputEvent("beforeinput", { inputType: "deleteWordBackward", data: null, getTargetRanges: () => [r] }));
+    const out = scope.modelDocumentMarkdown(scope.modelCurrentDocument(), p.md, 0);
+    check(`a caret's Backspace after ${before.kind === "cell" ? "a table" : "code"} changes nothing: ${JSON.stringify(out)}`, out === src);
   }
   // Typed text holding a line ending lands as Paste without formatting lands
   // it, and the document is written and reads back as the tree

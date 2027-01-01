@@ -7996,6 +7996,14 @@ function modelInsertBlockAfter(doc, after, fresh, extra = "") {
   return fresh;
 }
 
+// Whether a block stands on the line of an item's marker.
+function modelOpensItem(block) {
+  for (let node = block; node.parent && node.parent.children[0] === node; node = node.parent) {
+    if (node.parent.kind === "item") return true;
+  }
+  return false;
+}
+
 /**
  * Take a block out of the tree.
  *
@@ -8047,6 +8055,9 @@ function modelRemoveBlock(doc, block) {
   // or a rule taking an item's marker is refused by the emitter, as before.)
   if (heir && heir.kind === "item" && !(heir.children && heir.children.length)) {
     modelTouchItem(heir);
+  } else if (heir && heir.source !== null && !heir.inlines && !heir.children && !modelOpensItem(heir)) {
+    // A rule, a fence or an HTML block that opens no item is written as it was:
+    // it has no marker to take, and touching a rule leaves nothing to write.
   } else if (heir && heir.kind !== "gap") {
     modelSetLeadingAffix(heir, extra);
     modelTouch(heir);
@@ -8117,12 +8128,12 @@ function modelPruneBlock(doc, block) {
  * deletions that go through here are the ones this task fixed; other edits
  * that leave two such lists touching are tasks/lists-left-touching.md.
  */
-function modelPruneJoining(doc, block, keep = null) {
+function modelPruneJoining(doc, block, ...keep) {
   // A blank `>` line inside a quote is a block of its own, and an empty
-  // paragraph writes a blank line; neither parts two lists. `keep` is an
-  // empty block the edit still needs, a deletion's last block, which parts
-  // them until that edit removes it in turn.
-  const parts = (node) => node === keep || !(modelQuoteBlankGap(node) ||
+  // paragraph writes a blank line; neither parts two lists. `keep` is the
+  // empty blocks the edit still needs — a deletion's last, and the one its text
+  // lands in — which part them until that edit removes one in turn.
+  const parts = (node) => keep.includes(node) || !(modelQuoteBlankGap(node) ||
     (node.kind === "paragraph" && !node.children && node.inlines && modelIsEmptyBlock(node)));
   const near = (kin, at, step) => {
     for (let i = at + step; i >= 0 && i < kin.length; i += step) if (parts(kin[i])) return kin[i];
@@ -8489,7 +8500,7 @@ function modelMergeBlocks(doc, first, second) {
   modelHeadingOneLine(first);
   modelTouch(first);
   const moved = modelCarryRest(doc, carry);
-  if (!carry.host) modelPruneJoining(doc, second);
+  if (!carry.host) modelPruneJoining(doc, second, first);
   modelJoinCarried(doc, moved);
   return at;
 }

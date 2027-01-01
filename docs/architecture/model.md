@@ -650,7 +650,14 @@ rather than being special-cased.
 
 Text over a selection that spans blocks is that merge and then the text where it
 closed, drawn as a whole document (`modelInputWriteAcross`), and what the merge
-refuses is refused, as is text across table cells. A selection of whole blocks
+refuses is refused, as is text across the cells of one table. A selection between
+two blocks with no text in common to join — code, a cell, a rule, an empty item —
+is not a merge (`modelInputDeleteApart`): each end keeps what was not selected, a
+block or a table selected whole goes, and where the first one goes an empty
+paragraph takes its place. It runs only for a selection somebody made, never for
+the range a bare caret's Backspace reports. Two blocks it brings together get a
+blank line where a line end alone would let the file read them as one
+(`modelInputPart`). A selection of whole blocks
 that ends at the start of the next, which is a triple-click in Chromium and
 WebKit, leaves the next one out of it (`modelInputReplaced`), for text and a
 paste alike, and takes the blocks before it whole, whatever their kind. A table
@@ -1091,7 +1098,8 @@ byte for byte unless a column widened; one that keeps to none keeps its
 untouched lines and writes the edited row alone.
 
 In a cell, text, the deletes, marks, code spans, links, images and equations
-work; a deletion across cells empties what it covers and never merges; the
+work; a deletion across cells empties what it covers and never merges, and one that
+leaves the table does the same unless it covers every cell, when the table goes; the
 block formats are refused with a notice; Shift+Enter does nothing; and a paste
 or drop is flattened to one line — by `modelCellBlocks` for anything that
 arrives as blocks, and by joining the lines with a space for Paste without
