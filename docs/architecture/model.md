@@ -413,7 +413,16 @@ The decisions in its structure:
   tree and the block is written again until nothing touches, so marks inside
   them brought together are joined too. The tree is not changed,
   so the caret stays inside the mark and the next word typed is in it too;
-  the space reads back outside the mark, which no one can see (D3). Open, in
+  the space reads back outside the mark, which no one can see (D3) for bold
+  and italic. A strike or a link over a space does show, so `modelClearEdges`
+  draws and compares those two as they are written, a link's edge space being
+  written outside it too, unless the file itself wrote it inside and the
+  link's text is unedited (`modelHangs`). Before a softbreak no more than one
+  space is written, since two are a hard break. The write check leaves out the
+  spaces no one sees, bold or italic over a space and spaces beside a line
+  break, and `modelInlineSignature`, the judge of format and link commands, is
+  that same comparison
+  (tasks/struck-edge-space.md). Open, in
   tasks/typed-flanking-marks.md: a delimiter with a letter outside it and
   punctuation inside — typed (`w*e.*w`) or another mark's delimiter
   (`z~~*b*~~`) — which no delimiter can spell.

@@ -347,6 +347,8 @@ handler's two halves off a built event instead.
 composition, a paste and Shift+Enter, and types over a triple-clicked paragraph.
 `selection-out-of-code-or-table.spec.mjs` does it with one end in a code block or a
 table, and with each engine's own Select all.
+`space-at-a-mark-edge.spec.mjs` types a space and then a word at the end of a strike
+and of a link.
 `drag-move.spec.mjs` moves a selection by drag and drop with the mouse, so
 `dragstart`, `dragover` and `drop` are the engine's. Until 2026-12-28 it built
 those events itself, from a try where the mouse moved nothing; why that try

@@ -18,7 +18,16 @@ starting at a word's start, `**x bar.** The` over `bar. Th`, is written
 `**x _bar._** *Th*e` and reads back. Where the format command's result is
 judged and why this one is neither written nor refused is not yet read.
 
-Not started.
 
-- [ ] `**xy b** T`, Italic over `y b T` → what is written reads back with that text italic, or the command is refused and the tree and screen are left as they were
-- [ ] The fuzz's known entry naming this file → comes off, and the full run still passes
+- [x] `**xy b** T`, Italic over `y b T` → what is written reads back with that text italic, or the command is refused and the tree and screen are left as they were
+- [x] The fuzz's known entry naming this file → comes off, and the full run still passes
+
+## What was done
+
+Mended by [struck-edge-space.md](struck-edge-space.md): the format commands are now
+judged by the write check's own comparison, which sees that the first spelling does not
+read back, and the command goes on to one that does. `**xy b** T` with Italic over
+`y b T` is written `**x*y b*** _T_`. The fuzz's known entry is gone.
+
+Status: done
+Reviewed by: unities:validator, the third and fourth readings of struck-edge-space.md

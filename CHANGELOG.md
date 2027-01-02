@@ -13649,7 +13649,7 @@ were.
 
 Also fills `8dc5df2` into the previous entry's header.
 
-## 2027-01-01 — Text over a selection between two lists of a kind is not lost
+## 2027-01-01 — `0e53a4e` — Text over a selection between two lists of a kind is not lost
 
 With a paragraph, or more, between two lists of the same kind, a selection from the
 start of the first paragraph into the second list, or over an item before it, could
@@ -13662,3 +13662,26 @@ where it took everything, and the save warning is up until something is typed th
 since markdown cannot write it. `sw.js` is `v1.153`.
 
 Also fills `b4290d5` into the previous entry's header.
+
+## 2027-01-01 — A strike or a link no longer hangs over a space
+
+A space typed at the end of struck text was drawn with the line through it, and the
+save warning came up, since the file held the space outside the strike. At the end of
+a link it was worse: the space went into the file inside the link, where most readers
+underline it. Deleting the last word of either left the same space behind.
+
+The space is now clear of both, on screen and in the file, and the next word typed
+still goes on in the strike or the link. A link that the file itself wrote over a
+space keeps it until its text is edited, and so does one with nothing else in it. Bold and italic are as they
+were, since nothing shows there.
+
+Two spaces left before a line end inside a paragraph are written as one, since two
+read back as a hard line break.
+
+A space at the end of a bold word no longer keeps Italic, a strike or a link from the
+rest of its paragraph. Italic from inside a bold word to past its end now reaches the
+file, where it was drawn and lost. A picture whose description holds a `*` or the like
+no longer raises the save warning when it is put in, nor does a space beside a hard line
+break. `sw.js` is `v1.154`.
+
+Also fills `0e53a4e` into the previous entry's header.

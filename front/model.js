@@ -395,6 +395,10 @@ function modelInlines(block, md) {
       // file invented. It carries nothing an open did not, which is why it was
       // dropped before there was anything to hand it to.
       if (open) { open.closeToken = token; pos = modelCloseInline(open, content, pos, md); }
+      // A link the file wrote over a space at its edge keeps it there, for as
+      // long as its text is the one read here (`modelHangs`).
+      if (open && modelIsWordedLink(open) && (modelPeelMarkEdge(open.children, -1).peeled.length ||
+        modelPeelMarkEdge(open.children, 1).peeled.length)) open.hangs = modelInlineText(open.children);
       if (stack.length > 1) { stack.pop(); opens.pop(); }
       continue;
     }
@@ -992,7 +996,9 @@ function modelInlineSource(nodes, md, defines) {
 // order. A nested mark is peeled through, so `***e ***` gives up its space to
 // both marks. What counts is the spelling that will be written: a leaf with
 // recorded bytes is cut by its `raw`, since only whitespace actually written
-// beside a delimiter stops it.
+// beside a delimiter stops it. A link is peeled through as a mark is, but for one
+// that would have no text left, which keeps its whitespace and its address, and
+// for one the file itself wrote over a space (`modelHangs`).
 function modelPeelMarkEdge(nodes, side) {
   const core = modelKeepEntities(nodes).slice();
   let peeled = [];
@@ -1006,18 +1012,19 @@ function modelPeelMarkEdge(nodes, side) {
       add([node]);
       continue;
     }
-    if (node.children && MODEL_MARK_KINDS.has(node.kind)) {
+    if (node.children && (MODEL_MARK_KINDS.has(node.kind) || modelIsWordedLink(node))) {
+      if (modelHangs(node)) break;
       const inner = modelPeelMarkEdge(node.children, side);
+      if (!inner.core.length && node.kind === "link") break;
       add(inner.peeled);
       if (!inner.core.length) { core.splice(index, 1); continue; }
-      if (inner.peeled.length) core[index] = Object.assign({}, node, { children: inner.core, origin: node.origin || node });
+      if (inner.peeled.length) core[index] = Object.assign({}, node, { children: inner.core, origin: node.origin || node, hangs: null });
       break;
     }
     if (node.kind !== "text") break;
     const spelling = node.raw ?? node.content;
     const space = spelling.match(edge);
-    const typed = node.content.match(edge);
-    if (!space || !typed) break;
+    if (!space) break;
     if (space[0] === spelling) {
       core.splice(index, 1);
       add([node]);
@@ -1025,13 +1032,49 @@ function modelPeelMarkEdge(nodes, side) {
     }
     const cut = (text, length) => side < 0 ? text.slice(length) : text.slice(0, text.length - length);
     core[index] = Object.assign({}, node, {
-      content: cut(node.content, typed[0].length),
+      content: cut(node.content, space[0].length),
       raw: node.raw == null ? null : cut(node.raw, space[0].length),
     });
-    add([{ kind: "text", content: typed[0], raw: node.raw == null ? null : space[0] }]);
+    add([{ kind: "text", content: space[0], raw: node.raw == null ? null : space[0] }]);
     break;
   }
   return { core, peeled };
+}
+
+// A link with a text of its own, which a bare address in angle brackets has not.
+function modelIsWordedLink(node) {
+  return node.kind === "link" && node.markup !== "autolink";
+}
+
+// Whether a link stands over a space as the file wrote it: an edit to its text, a
+// split included, leaves it none of the file's.
+function modelHangs(node) {
+  return node.hangs != null && node.hangs === modelInlineText(node.children);
+}
+
+// A link once edited is none of the file's for good, also if its text comes back.
+// Every edit draws its block, so `modelInlineTokens` is where this is called, on
+// the tree itself and before `modelClearEdges` copies out of it.
+function modelDropHangs(nodes) {
+  for (const node of nodes || []) {
+    if (node.hangs != null && !modelHangs(node)) node.hangs = null;
+    if (node.children) modelDropHangs(node.children);
+  }
+}
+
+// A strike or a link as it is drawn and written: what stands before it, itself,
+// and what stands after. A line through or under a space hangs over nothing, so
+// whitespace at either edge goes outside; the tree keeps it inside, where the
+// caret is, and the next word typed goes on in the mark
+// (tasks/struck-edge-space.md). A link the file wrote over a space is left as
+// written, and any other node is itself.
+function modelClearEdges(node) {
+  if (!node.children || !(node.kind === "strike" || modelIsWordedLink(node)) || modelHangs(node)) return [node];
+  const front = modelPeelMarkEdge(node.children, -1);
+  const back = modelPeelMarkEdge(front.core, 1);
+  if (!front.peeled.length && !back.peeled.length) return [node];
+  if (!back.core.length) return node.kind === "link" ? [node] : front.peeled.concat(back.peeled);
+  return [...front.peeled, Object.assign({}, node, { children: back.core, origin: node.origin || node, hangs: null }), ...back.peeled];
 }
 
 // An edited text leaf as the leaves it is written as: each entity it was read
@@ -1365,11 +1408,22 @@ function modelInlineSourceInto(emit, nodes, md, defines) {
           emit.out += fence.markup + fence.raw + fence.markup;
         } else emit.out += node.markup + node.raw + node.markup;
         break;
-      case "softbreak":
-        emit.out += node.raw ?? "\n";
+      case "softbreak": {
+        // Two spaces before a line end are a hard break, which this is not, and
+        // spaces there are not seen, so no more than one is written.
+        const end = node.raw ?? "\n";
+        const spaces = / *$/.exec(emit.out)[0].length;
+        const keep = /^ /.test(end) ? 0 : 1;
+        if (spaces > keep) {
+          emit.out = emit.out.slice(0, emit.out.length - spaces + keep);
+          emit.fresh = emit.fresh.map(([from, to]) => [from, Math.min(to, emit.out.length)]).filter(([from, to]) => to > from);
+        }
+        emit.out += end;
         break;
+      }
       case "hardbreak":
-        emit.out += node.raw ?? "  \n";
+        // Alone on its line, two spaces are no break: the parser skips them.
+        emit.out += /\n$/.test(emit.out) && /^ /.test(node.raw ?? " ") ? "\\\n" : node.raw ?? "  \n";
         break;
       case "math":
         emit.out += node.markup + node.content + node.markup;
@@ -1399,6 +1453,11 @@ function modelInlineSourceInto(emit, nodes, md, defines) {
           }
           emit.out += ">";
         } else {
+          const parts = modelClearEdges(node);
+          if (parts.length > 1) {
+            modelInlineSourceInto(emit, parts, md, defines);
+            break;
+          }
           emit.out += "[";
           modelInlineSourceInto(emit, node.children, md, defines);
           emit.out += "]" + (node.tail ?? modelRebuildTail(node.token, "href", defines));
@@ -4394,16 +4453,16 @@ function modelWriteExempt(block, siblings, container) {
  * over it, the address it links to, and the kind of node it is in — so text
  * that stops being code, or an equation that becomes its own `$x$`, differs
  * even where the characters agree. An atom adds what it draws: an equation's
- * TeX, an image's alt and address. That is `modelInlineSignature` with the
- * node's kind added, which the signature leaves out because the format
- * commands it judges never change one.
+ * TeX, an image's alt and address. The format, link, code, image and equation
+ * commands are judged by the same string (`modelInlineSignature`).
  *
  * **Whitespace nobody can see is no difference (D3).** A soft break is a
  * space, the spaces beside one go with it — a re-wrapped paragraph is the same
  * paragraph — and whitespace at a leaf's two edges, which the parser trims, is
  * dropped, as the parser drops it: a space at a block's edge is one the file
  * cannot hold (D91), and every word typed ends in one until the next. A hard
- * break, and whitespace inside a code span, are seen, and kept. A link's or an
+ * break is seen, and kept, but not the spaces beside it; nor is bold or italic
+ * over a space. Whitespace inside a code span is kept. A link's or an
  * image's title, drawn only as a tooltip, is not compared.
  *
  * **A leaf whose content is source** — a fence, an indented code block, an
@@ -4422,7 +4481,7 @@ function modelWriteContent(block) {
   }
   const chars = [];
   (function walk(list, marks, href) {
-    for (const node of list || []) {
+    for (const node of (list || []).flatMap(modelClearEdges)) {
       if (node.children) {
         // A set, not a nesting order: `***a***` reads back as em in strong
         // whatever order the tree holds them in, and a mark inside the same
@@ -4437,7 +4496,12 @@ function modelWriteContent(block) {
       const squeeze = (text) => String(text || "").replace(/\s+/g, " ").trim();
       let kind = node.kind;
       if (node.kind === "math") kind += `(${node.markup || ""}${squeeze(node.content)})`;
-      if (node.kind === "image") kind += `(${squeeze(node.content)}|${(node.token && node.token.attrGet("src")) || ""})`;
+      if (node.kind === "image") {
+        // An image just put in holds its description plain, and one read from a
+        // file as it is spelt, with the escapes the plain one is written with.
+        const alt = node.raw == null ? node.content : node.content.replace(/\\([!-/:-@[-`{-~])/g, "$1");
+        kind += `(${squeeze(alt)}|${(node.token && node.token.attrGet("src")) || ""})`;
+      }
       for (const ch of modelInlineText([node])) {
         const c = ch === "\u00A0" ? " " : ch;
         // Bold or italic over a space draws nothing a reader can tell from
@@ -4453,9 +4517,10 @@ function modelWriteContent(block) {
   const kept = [];
   let afterBreak = false;
   for (const c of chars) {
-    if (c.tag.endsWith("|softbreak")) {
+    // Spaces on either side of a line end are not seen, and the parser drops them.
+    if (/\|(soft|hard)break$/.test(c.tag)) {
       while (blank(kept[kept.length - 1])) kept.pop();
-      kept.push({ ch: " ", tag: c.tag.replace(/softbreak$/, "text") });
+      kept.push(c.tag.endsWith("|softbreak") ? { ch: " ", tag: c.tag.replace(/softbreak$/, "text") } : c);
       afterBreak = true;
       continue;
     }
@@ -4915,7 +4980,8 @@ function modelTextNode(content) {
  * token but its type, so a bare `{ type }` is the whole of what they need.
  */
 function modelInlineTokens(nodes, out = []) {
-  for (const node of nodes || []) {
+  modelDropHangs(nodes);
+  for (const node of (nodes || []).flatMap(modelClearEdges)) {
     if (node.children) {
       if (node.token) out.push(node.token);
       modelInlineTokens(node.children, out);
@@ -5291,23 +5357,6 @@ function modelMarkPreference(doc, kind, fallback) {
   return best || fallback || MODEL_MARK_FALLBACK[kind];
 }
 
-// What a reader can tell about an inline tree: its text, and which of its
-// characters each mark kind covers. Two trees with one signature render the
-// same marks over the same text, however their delimiters are spelt.
-function modelMarkSignature(nodes) {
-  let text = "";
-  const masks = { strong: "", em: "", strike: "" };
-  (function walk(list, path) {
-    for (const node of list || []) {
-      if (node.children) { walk(node.children, path.concat(node.kind)); continue; }
-      const piece = modelInlineText([node]);
-      text += piece;
-      for (const kind of MODEL_MARK_KINDS) masks[kind] += (path.includes(kind) ? "1" : "0").repeat(piece.length);
-    }
-  })(nodes, []);
-  return text + "\u0000" + masks.strong + masks.em + masks.strike;
-}
-
 /**
  * Give (`on`) or take away one mark kind over `[from, to)` of one block, and
  * nothing else. Returns whether the tree changed; false for a block with no
@@ -5554,11 +5603,7 @@ function modelSetMark(block, from, to, kind, on, md, spell, env) {
     return out;
   }
 
-  const readable = (tree) => {
-    const parsed = md.parseInline(modelInlineSource(tree, md, modelDefinesFor(env, md)), { references: (env && env.references) || {} });
-    const again = parsed[0] ? modelInlines({ inline: parsed[0] }, md) : [];
-    return modelMarkSignature(again) === modelMarkSignature(tree);
-  };
+  const readable = (tree) => modelInlineReadable(tree, md, env);
 
   let rebuilt = null;
   for (let guard = 0; ; guard++) {
@@ -5741,20 +5786,10 @@ function modelCodeSpanFence(content) {
   return { markup, raw: pad + content + pad };
 }
 
-// What the parser can tell about an inline tree, links included: its text,
-// which characters each mark covers, and the address each character links to.
+// What a reader can tell about an inline tree, links included: the write check's
+// own answer, so a command is refused over nothing the check would let pass.
 function modelInlineSignature(nodes) {
-  let links = "";
-  (function walk(list, href) {
-    for (const node of list || []) {
-      if (node.children) {
-        walk(node.children, node.kind === "link" ? (node.token && node.token.attrGet("href")) || "" : href);
-        continue;
-      }
-      links += (href === null ? "\u0002" : href + "\u0001").repeat(modelInlineText([node]).length);
-    }
-  })(nodes, null);
-  return modelMarkSignature(nodes) + "\u0000" + links;
+  return modelWriteContent({ inlines: nodes }).content;
 }
 
 // Whether the parser reads `tree`'s source back as the same text, marks and

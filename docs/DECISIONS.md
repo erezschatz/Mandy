@@ -3014,3 +3014,60 @@ empty between the two, which is the fault; dropping them.
 edit needs still writes it.
 
 Source: [tasks/text-lost-between-lists.md](../tasks/text-lost-between-lists.md)
+
+## D205 · 2027-01-01 · A strike and a link do not hang over a space
+
+**Decision** — whitespace at a strike's or a link's inner edge is drawn and written
+outside it, and stays inside in the tree until the file is next opened. Erez's ruling;
+the link is how an underline is met here.
+**Rejected** — leaving the strike as a passing state the write check does not report;
+writing it so that it reads back struck; taking the space out of the strike as it is
+typed, which would end the strike at every word (D84); the strike alone.
+**Why** — a line through nothing, or under it, is a blemish a reader sees.
+
+Source: [tasks/struck-edge-space.md](../tasks/struck-edge-space.md)
+
+## D206 · 2027-01-01 · A link the file wrote over a space keeps it
+
+**Decision** — `[bc ](u)` read from a file stays as written and as drawn, also when
+another word of its paragraph is edited. Once the link's own text is edited, typed in,
+deleted from or split, it is a link like any other, and both its edges are cleared.
+**Rejected** — clearing it with any edit of the paragraph, which was built first.
+**Why** — the file changes only where it was edited (D1); and next to a bracket or a
+delimiter that stands as text, moving the space made the file read otherwise.
+
+Source: [tasks/struck-edge-space.md](../tasks/struck-edge-space.md)
+
+## D207 · 2027-01-01 · No more than one space is written before a line end
+
+**Decision** — where a paragraph's line ends inside it, an edited paragraph is written
+with one space there at the most, whatever left them: text, a strike or a link.
+**Rejected** — keeping a link's spaces inside it at a line end only; leaving links to
+join a fault that plain text and strikes already had.
+**Why** — two spaces there are a hard break in markdown, which nobody asked for, and
+spaces at a line's end are not seen (D3). One rule mends all three.
+
+Source: [tasks/struck-edge-space.md](../tasks/struck-edge-space.md)
+
+## D208 · 2027-01-01 · A format command is judged by the write check's own comparison
+
+**Decision** — `modelInlineSignature`, which says whether the parser reads a format's or
+a link's result back, is the write check's `modelWriteContent`; the second comparison
+beside it is gone.
+**Rejected** — teaching the second one, in turn, each space the write check leaves out.
+**Why** — it refused a format on any word of a paragraph where a bold word or a link in
+one ended in a space, which the write check lets pass, and let pass an italic the file
+did not get (format-across-mark-end.md).
+
+Source: [tasks/struck-edge-space.md](../tasks/struck-edge-space.md)
+
+## D209 · 2027-01-01 · Spaces beside a hard break are not compared
+
+**Decision** — the write check leaves out the spaces on either side of a hard break, as
+it does at a soft line end.
+**Rejected** — trimming them as they are written.
+**Why** — the parser drops them and no one sees them, so the warning was over nothing.
+At the start of a line the screen shows one until the file is opened again, as it does
+after a soft line end.
+
+Source: [tasks/struck-edge-space.md](../tasks/struck-edge-space.md)

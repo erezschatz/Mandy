@@ -81,7 +81,7 @@ up yet rather than tasks.
 - [fault-hunt-stop-rule](../tasks/fault-hunt-stop-rule.md) — The fault hunt: a stop rule for readers, and the open tasks sorted · done
 - [firefox-composition-undo](../tasks/firefox-composition-undo.md) — Firefox under Playwright does not undo a committed composition
 - [firefox-range-ends-at-editor](../tasks/firefox-range-ends-at-editor.md) — In Firefox, a selection ending at the end of a paragraph before a list deletes nothing
-- [format-across-mark-end](../tasks/format-across-mark-end.md) — A mark applied from inside a word across another mark's end is not written
+- [format-across-mark-end](../tasks/format-across-mark-end.md) — A mark applied from inside a word across another mark's end is not written · done
 - [format-bar-click-away](../tasks/format-bar-click-away.md) — Pressing a format button counts as clicking away · done
 - [hand-check-accessibility](../tasks/hand-check-accessibility.md) — The hand check's screen-reader and dictation sections wait for the accessibility phase · done
 - [item-column-opened-on-line](../tasks/item-column-opened-on-line.md) — Code that reads an item's indent as its column misplaces an item opened on its parent's line
@@ -116,7 +116,7 @@ up yet rather than tasks.
 - [renumber-faults-before-quote-fix](../tasks/renumber-faults-before-quote-fix.md) — Five ways renumbering a list writes what does not read back
 - [safari-check-document](../tasks/safari-check-document.md) — The Safari checks, gathered for the pass before 1.0 · done
 - [selection-out-of-code-or-table](../tasks/selection-out-of-code-or-table.md) — A selection from a code block or a table to outside it can be replaced and deleted · done
-- [struck-edge-space](../tasks/struck-edge-space.md) — A struck space at a strike's edge is written outside it
+- [struck-edge-space](../tasks/struck-edge-space.md) — A struck space at a strike's edge is written outside it · recorded, 2 boxes open
 - [text-lost-between-lists](../tasks/text-lost-between-lists.md) — Text over a selection between two lists of a kind is not lost · done
 - [the-readme-in-one-voice](../tasks/the-readme-in-one-voice.md) — The README is in one voice, and shows the editor
 - [touching-code-spans](../tasks/touching-code-spans.md) — Two code spans left touching are written as one

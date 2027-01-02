@@ -128,15 +128,6 @@ const KNOWN = [
       /[^\s*_~\p{L}\p{N}][*_~]+[\p{L}\p{N}]/u.test(written || ""),
   },
   {
-    // A mark applied from inside a word across another mark's end is kept in
-    // the tree and drawn, and the file is written without it.
-    task: "tasks/format-across-mark-end.md",
-    pin: ["**xy b** T\n", [{ kind: "format", leaf: 0, from: 0.15, span: 0.8, mark: "em" }]],
-    match: (r, edit) => edit.kind === "format" && r.at !== null && sameAt(r) &&
-      marksOf(r.got).length < marksOf(r.want).length &&
-      [...marksOf(r.got)].every((m) => marksOf(r.want).includes(m)),
-  },
-  {
     // An autolink whose text is no address, by a character taken out or put in,
     // a part dropped or pasted into, or a mark over part of it: it stays one on
     // screen, and the file reads the angle brackets as text.
@@ -195,13 +186,6 @@ const KNOWN = [
     shifts: true,
     pin: ["|Unit|Mass|\n|:--|--:|\n|A|4|\n", [{ kind: "type", leaf: 0, from: 0.99, text: "b\\" }]],
     match: (r, edit) => edit.kind === "type" && r.want.kind.startsWith("cell") && r.got.kind === "paragraph" && r.want.text.endsWith("\\"),
-  },
-  {
-    // A struck space at a strike's edge is written outside its delimiters.
-    task: "tasks/struck-edge-space.md",
-    pin: ["a ~~bc~~ d\n", [{ kind: "type", leaf: 0, from: 0.6, text: " " }]],
-    match: (r) => r.at !== null && /\s/.test(r.want.char || "x") && r.want.char === r.got.char &&
-      /s/.test((r.want.tag || "").split("|")[0]) && !/s/.test((r.got.tag || "").split("|")[0]),
   },
   {
     // A paragraph whose tightness alone differs.
@@ -275,7 +259,7 @@ export function page(markdown) {
     },
     "; return { configureMarkdownParser, modelLoad, modelDomPosition, modelCurrentDocument," +
       " modelDocumentMarkdown, modelVerifyWrite, sniffMarkdownStyle, modelFlatten, modelInlineText," +
-      " modelInputFormat, setParser: (parser, style) => { md = parser; markdownStyle = style; } };",
+      " modelInputFormat, modelSetLink, modelSetImage, setParser: (parser, style) => { md = parser; markdownStyle = style; } };",
   );
   const md = scope.configureMarkdownParser(markdownit());
   const style = scope.sniffMarkdownStyle(markdown);
@@ -941,6 +925,136 @@ export default function run(check) {
     if (gone !== null) run("deleteContentBackward", null, gone);
     run("insertParagraph", null, enter);
     run("insertLineBreak", null, shift);
+  }
+  // A strike or a link does not hang over a space at its edge, drawn or written,
+  // and the next letter typed goes on in it (tasks/struck-edge-space.md). `|` is the
+  // caret, `<` a Backspace, and each key has the file and the drawing it leaves.
+  for (const [src, keys, ...want] of [
+    ["a ~~bc|~~ d\n", " x", "a ~~bc~~  d\n", "a <s>bc</s>  d", "a ~~bc x~~ d\n", "a <s>bc x</s> d"],
+    ["a ~~bc d|~~ e\n", "<x", "a ~~bc~~  e\n", "a <s>bc</s>  e", "a ~~bc x~~ e\n", "a <s>bc x</s> e"],
+    ["a ~~b **c|**~~ e\n", "<", "a ~~b~~  e\n", "a <s>b</s>  e"],
+    ["a [bc|](u) d\n", " x", "a [bc](u)  d\n", 'a <a href="u">bc</a>  d', "a [bc x](u) d\n", 'a <a href="u">bc x</a> d'],
+    ["a [bc d|](u) e\n", "<", "a [bc](u)  e\n", 'a <a href="u">bc</a>  e'],
+    ["a [b c|](u)d\n", "<", "a [b](u) d\n", 'a <a href="u">b</a> d'],
+    ["a ~~b|c~~ d\n", " ", "a ~~b c~~ d\n", "a <s>b c</s> d"],
+    ["a [b|c](u) d\n", " ", "a [b c](u) d\n", 'a <a href="u">b c</a> d'],
+    ["~~b| c~~ d\n", "<", " ~~c~~ d\n".slice(1), " <s>c</s> d"],
+    ["[b| c](u) d\n", "<", "[c](u) d\n", ' <a href="u">c</a> d'],
+    ["a ~~[bc|](u)~~ d\n", " ", "a ~~[bc](u)~~  d\n", 'a <s><a href="u">bc</a></s>  d'],
+    ["a [~~bc|~~](u) d\n", " ", "a [~~bc~~](u)  d\n", 'a <a href="u"><s>bc</s></a>  d'],
+    ["a **[bc|](u)** d\n", " x", "a **[bc](u)**  d\n", 'a <strong><a href="u">bc</a> </strong> d', "a **[bc x](u)** d\n", 'a <strong><a href="u">bc x</a></strong> d'],
+    ["a *~~bc|~~* d\n", " ", "a *~~bc~~*  d\n", "a <em><s>bc</s> </em> d"],
+    ["a [bc|][r] d\n\n[r]: u\n", " ", "a [bc][r]  d\n\n[r]: u\n", 'a <a href="u">bc</a>  d'],
+    ["a [b c|](u) d\n", "<<", "a [b](u)  d\n", 'a <a href="u">b</a>  d', "a [b](u) d\n", 'a <a href="u">b</a> d'],
+    ["a [ c|](u) d\n", "<", "a [ ](u) d\n", 'a <a href="u"> </a> d'],
+    ["a|b [ ](u) d\n", "x", "axb [ ](u) d\n", 'axb <a href="u"> </a> d'],
+    ["a| [bc ](u) d\n", "x", "ax [bc ](u) d\n", 'ax <a href="u">bc </a> d'],
+    ["a| ~~[bc ](u)~~ d\n", "x", "ax ~~[bc ](u)~~ d\n", 'ax <s><a href="u">bc </a></s> d'],
+    // Edited, such a link is none of the file's.
+    ["a [ bc|](u) d\n", " ", "a  [bc](u)  d\n", 'a  <a href="u">bc</a>  d'],
+    ["a [bc d |](u) e\n", "<<", "a [bc d](u) e\n", 'a <a href="u">bc d</a> e', "a [bc](u)  e\n", 'a <a href="u">bc</a>  e'],
+    ["a [bc |](u) d\n", "< ", "a [bc](u) d\n", 'a <a href="u">bc</a> d', "a [bc](u)  d\n", 'a <a href="u">bc</a>  d'],
+    ["a [bc |](u) d\n", "x ", "a [bc x](u) d\n", 'a <a href="u">bc x</a> d', "a [bc x](u)  d\n", 'a <a href="u">bc x</a>  d'],
+    ["a [ |](u) d\n", "x ", "a  [x](u) d\n", 'a  <a href="u">x</a> d', "a  [x](u)  d\n", 'a  <a href="u">x</a>  d'],
+    // Spaces before a line end inside a paragraph never make a hard break of it.
+    ["a [bc|](u)\nd\n", "  x", "a [bc](u) \nd\n", 'a <a href="u">bc</a> \nd', "a [bc](u) \nd\n", 'a <a href="u">bc</a>  \nd', "a [bc  x](u)\nd\n", 'a <a href="u">bc  x</a>\nd'],
+    ["a [bc d|](u) \ne\n", "<", "a [bc](u) \ne\n", 'a <a href="u">bc</a>'],
+    ["a [bc  d|](u)\ne\n", "<", "a [bc](u) \ne\n", 'a <a href="u">bc</a>'],
+    ["a ~~bc  d|~~\ne\n", "<", "a ~~bc~~ \ne\n", "a <s>bc</s>"],
+    ["d ~~[ j|](u)~~ l\n", " <", "d  ~~[j](u)~~  l\n", "<s><a", "d  ~~[j](u)~~ l\n", "<s><a"],
+    ["d **`q`~~[ j|](u)~~** l\n", " ", "d **`q` ~~[j](u)~~**  l\n", '<s><a href="u">j</a></s> </strong>'],
+    // Nor are the spaces beside a hard break seen.
+    ["a [bc|](u)  \nd\n", " x", "a [bc](u)   \nd\n", 'a <a href="u">bc</a> <br>', "a [bc x](u)  \nd\n", 'a <a href="u">bc x</a><br>'],
+    ["x  \n[b| c](u) d\n", "<", "x  \n [c](u) d\n", ' <a href="u">c</a> d'],
+    ["a [bc  \nd|](u) e\n", "<", "a [bc](u)  \n e\n", 'a <a href="u">bc</a><br>'],
+    ["a [bc&#32; **d|**](u) e\n", "<", "a [bc&#32;](u)  e\n", 'a <a href="u">bc </a>  e'],
+    ["a [bc |](u) d\n", "<", "a [bc](u) d\n", 'a <a href="u">bc</a> d'],
+    ["a bc d| \ne\n", "<", "a bc \ne\n", "a bc"],
+    ["a [bc d|](u)\\\ne\n", "<", "a [bc](u) \\\ne\n", 'a <a href="u">bc</a> <br>'],
+    ["# [bc|](u) d\n", " ", "# [bc](u)  d\n", '<a href="u">bc</a>  d'],
+    ["- ~~bc|~~ d\n", " ", "- ~~bc~~  d\n", "<s>bc</s>  d"],
+    ["| a | b |\n| - | - |\n| c | ~~bc|~~ d |\n", " ", "| a | b |\n| - | - |\n| c | ~~bc~~  d |\n", "<s>bc</s>  d"],
+  ]) {
+    const at = src.indexOf("|", src.startsWith("|") ? src.indexOf("~~") : 0);
+    const clean = src.slice(0, at) + src.slice(at + 1);
+    const p = page(clean);
+    const { document, editor, scope } = p;
+    const marked = page(src.slice(0, at) + "Q" + src.slice(at + 1));
+    const texts = (q) => scope.modelFlatten(q.scope.modelCurrentDocument()).filter((b) => b.inlines);
+    const index = texts(marked).findIndex((b) => scope.modelInlineText(b.inlines).includes("Q"));
+    const block = texts(p)[index];
+    const caret = scope.modelDomPosition(editor, block, scope.modelInlineText(texts(marked)[index].inlines).indexOf("Q"));
+    const r = document.createRange();
+    r.setStart(caret.node, caret.offset);
+    r.setEnd(caret.node, caret.offset);
+    document.selection.removeAllRanges();
+    document.selection.addRange(r);
+    [...keys].forEach((key, i) => {
+      const live = document.selection.getRangeAt(0).cloneRange();
+      if (key === "<") live.setStart(live.startContainer, live.startOffset - 1);
+      editor.dispatchEvent(new InputEvent("beforeinput", { inputType: key === "<" ? "deleteContentBackward" : "insertText", data: key === "<" ? null : key, getTargetRanges: () => [live] }));
+      const doc = scope.modelCurrentDocument();
+      const out = scope.modelDocumentMarkdown(doc, p.md, 0);
+      const drawn = editor.innerHTML.replace(/ data-[\w-]+="[^"]*"/g, "").replace(/&nbsp;|\u00A0/g, " ");
+      const report = scope.modelVerifyWrite(doc, p.md, out);
+      check(`${JSON.stringify(src)}, ${JSON.stringify(keys.slice(0, i + 1))}: ${JSON.stringify(out)} drawn ${drawn}`,
+        out === want[2 * i] && drawn.includes(want[2 * i + 1]) && !report);
+    });
+  }
+  // Commands beside an edge space, each with the file it leaves
+  // (tasks/struck-edge-space.md): a key is typed at the caret, an array is a command.
+  const spaced = [["at", 9], " ", ["at", 0, 4], ["format", "em"], ["link", 7, 9]];
+  for (const [src, steps, out] of [
+    // The space keeps no other word of the paragraph from a format or a link, and
+    // the link can be given another address.
+    ["word a **[bc](u)** d\n", spaced, "_word_ a **[bc](v)**  d\n"],
+    ["word a **[bc](u)**\n", spaced, "_word_ a **[bc](v)**\n"],
+    ["word a ~~[bc](u)~~ d\n", spaced, "_word_ a ~~[bc](v)~~  d\n"],
+    ["word a [bc](u)\nd\n", spaced, "_word_ a [bc](v) \nd\n"],
+    ["word a [bc](u)  \nd\n", spaced, "_word_ a [bc](v)   \nd\n"],
+    ["word a **bc** d\n", spaced, "_word_ a **[bc](v)**  d\n"],
+    ["word a **[bc](u)** d\n", [["at", 9], " ", ["link", 0, 4]], "[word](v) a **[bc](u)**  d\n"],
+    // Nor does an empty line between two hard breaks.
+    ["one  \ntwo\n", [["at", 7], ["break"], ["break"], "x", ["at", 0, 3], ["format", "strong"]], "**one**  \ntwo  \n\\\nx\n"],
+    ["a  \nb  \nc\n", [["at", 2, 3], ["cut"], ["at", 0, 1], ["format", "strike"], ["at", 3, 4], ["format", "em"], ["link", 0, 1]], "~~[a](v)~~  \n\\\n_c_\n"],
+    ["a\nb  \nc d\n", [["at", 2, 3], ["cut"], ["at", 3, 4], ["format", "strong"]], "a\n\\\n**c** d\n"],
+    // A link the file wrote over a space, split by another link or by Enter.
+    ["[ab cd ](u) ef\n", [["link", 3, 9]], "[ab](u) [cd  ef](v)\n"],
+    ["a [bc ](u) d\n", [["at", 5], ["enter"], ["at", 4], " "], "a [bc](u)\n\nd\n"],
+    // Italic from inside a bold word to past its end (tasks/format-across-mark-end.md).
+    ["**xy b** T\n", [["at", 1, 6], ["format", "em"]], "**x*y b*** _T_\n"],
+    // An image put in, whose description is markup, or pairs with text beside it.
+    ["word\n", [["image", 0, "a*b* [c] \\ & &amp; <x>"]], "![a\\*b* [c] \\ & \\&amp; <x>](p.png)word\n"],
+    ["run `npm` now\n", [["image", 0, "the ` key"], ["at", 1, 4], ["format", "strong"]], "![the \\` key](p.png)**run** `npm` now\n"],
+    ["It costs $5 now\n", [["image", 15, "US$"]], "It costs $5 now![US\\$](p.png)\n"],
+    ["x\n", [["image", 1, "b ` key"], ["image", 0, "the ` key"]], "![the \\` key](p.png)x![b ` key](p.png)\n"],
+  ]) {
+    const p = page(src);
+    const { document, editor, scope } = p;
+    const block = () => scope.modelFlatten(scope.modelCurrentDocument()).find((b) => b.inlines);
+    const env = () => scope.modelCurrentDocument().env;
+    let done = true;
+    for (const step of steps) {
+      const [name, a, b] = typeof step === "string" ? ["type"] : step;
+      if (name === "at") {
+        const [start, end] = [a, b ?? a].map((at) => scope.modelDomPosition(editor, block(), at));
+        const r = document.createRange();
+        r.setStart(start.node, start.offset);
+        r.setEnd(end.node, end.offset);
+        document.selection.removeAllRanges();
+        document.selection.addRange(r);
+      } else if (name === "format") scope.modelInputFormat(a);
+      else if (name === "link") done = !!scope.modelSetLink(block(), a, b, "v", p.md, env()) && done;
+      else if (name === "image") done = !!scope.modelSetImage(block(), a, a, { src: "p.png", alt: b, title: "" }, p.md, env()) && done;
+      else {
+        const r = document.selection.getRangeAt(0).cloneRange();
+        editor.dispatchEvent(new InputEvent("beforeinput", { inputType: { enter: "insertParagraph", break: "insertLineBreak", cut: "deleteContentBackward" }[name] || "insertText", data: name === "type" ? step : null, getTargetRanges: () => [r] }));
+      }
+    }
+    const doc = scope.modelCurrentDocument();
+    const text = scope.modelDocumentMarkdown(doc, p.md, 0);
+    check(`${JSON.stringify(src)}, ${JSON.stringify(steps)}: ${JSON.stringify(text)}`,
+      done && text === out && !scope.modelVerifyWrite(doc, p.md, text));
   }
   // A bare caret's Backspace reports a range into the block before, and takes
   // nothing of a code block or a table.
